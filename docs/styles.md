@@ -111,30 +111,37 @@ it. A gradient from top to bottom is
 `{ _tag: "LinearGradient", angle: 90, stops: [{ offset: 0, color: "paper" }, { offset: 1, color: "ink" }] }`.
 
 **What a surface is made of.** A shape says it in your own words (`"metal"`). A diagram uses the look's colour names, so
-a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `success`, `warning` and `danger`: a node that is said to be
-`accent` in the diagram takes the `accent` row. A name of your own with no row is painted as
+a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `accentTint`, `success`, `warning`, `danger` and `dangerTint`:
+a node that is said to be `accent` in the diagram takes the `accent` row. A name of your own with no row is painted as
 `surface`, and `Scene.lint` says which, unless `line.of` has it. The look's own names may be left out: `canvas` is then the
 sheet's colour, `strong` or `edge` that of a line, and any other takes the tone that is as far from the look's canvas as it
-is, as a bare colour does.
+is, as a bare colour does. With no `tones`, `subtle` and `muted` are as `surface`, and one that says something (`accent`,
+`danger`, a colour an author picked) stays as it is.
 
-Every diagram type says what its surfaces are, so no style has to guess. Most say it by the name of their colour. Where
-that name is not what the thing is, the mark says it (`made`): a timeline's period is of its section's category
-(`categorical.0`), whatever it is filled with, and a slip of paper in the canvas's colour is a `surface`. `none` is what
-nothing is drawn for: the box of words that stand by themselves.
+Every diagram type says what its surfaces are, so no style has to guess. Most say it by the name of their colour, which is
+what they are. Where it is not, the mark says it (`made`): the first series of a chart is `categorical.0`, though the look
+draws it in `accent`, a timeline's period is of its section's category, whatever it is filled with, and a slip of paper in
+the canvas's colour is a `surface`. `none` is what nothing is drawn for, and no line round it: the box of words that stand
+by themselves. A colour that a rule of the look gives a thing says more than its type does, and is painted as that colour.
 
 **The line round a surface.** A finish draws its own, in the surface's coats, and the usual border of the drawing is
 left out. A border that says something takes its place, as the coat `border`:
 
 - one in a category's colour is drawn as `line.series` draws that category;
 - one in a colour that `line.of` has a row for (`accent`, `danger`) is drawn by that row;
-- a bold one (2.5 px and more), a `strong` one and one in a colour an author picked are drawn in `line.stroke`.
+- a heavy one (2 px and more, which is a look's `emphasis`), a `strong` one wider than the usual, and one in a colour an
+  author picked are drawn in `line.stroke`, bold.
 
-`line.widths` gives the width, unless the row has one of its own. A dash the drawing gives stays.
+`line.widths` gives the width, unless the row has one of its own; a heavy border is never less than the bold one. A dash the
+drawing gives stays. A ring with the canvas's colour in it, as a merge in a git graph, is its line: as wide and in the
+colour its row says, and whole.
 
 **Words.** Each text takes the first of `words.fill` that has 4.5:1 against what is behind it, the sheet or a surface, in
 light and in dark. On a surface that is dots or hatching, on a picture, or where none of them reads, `words.plate` is laid under
 it. A sheet with a pattern over a plain colour counts as that colour. To say it
-outright, for words on one material, use `words.on: { metal: { fill: "paper" } }`.
+outright, for words on one material, use `words.on: { metal: { fill: "paper" } }`. A picture written with a clear ground
+(`background: "transparent"`) leaves the sheet out, and its words are still those that read on the sheet: lay it on a
+colour near that one.
 
 What is behind words is found when a look is put on, from all the scene holds. After you put one scene in another
 (`Scene.place`, `Scene.overlay`), put the look on again: `Scene.repaint(scene, look)`. In a film that shows words after

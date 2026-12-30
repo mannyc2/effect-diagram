@@ -223,6 +223,18 @@ describe("a part that goes on from each state (`withChaining`)", () => {
       expect(Array.map(way, (p) => p.matchId)).toEqual(["right", ""])
       expect(yield* s.drop).toEqual(Option.none())
     }))
+
+  it.effect("says the words of the last step it made, and none back at the start", () =>
+    Effect.gen(function*() {
+      const { target } = stepped(true, (step) => `One step ${Array.join(step.by, " and ")}`)
+      const labels = (way: ReadonlyArray<Scene.Point>) =>
+        Effect.gen(function*() {
+          const s = yield* Drag.start(target, start)
+          return Array.map(yield* walked(s, way), (p) => p.label)
+        })
+      expect(yield* labels([right, corner])).toEqual(["One step right", "One step down"])
+      expect(yield* labels([right, HELD])).toEqual(["One step right", ""])
+    }))
 })
 
 describe("a drag that switches to a state and goes on (`switchToStateAndFollow`)", () => {
@@ -239,6 +251,8 @@ describe("a drag that switches to a state and goes on (`switchToStateAndFollow`)
       ])
       const s = yield* held(spec)
       yield* walked(s, [down(40), down(80), down(98)])
+      const there = yield* s.latest
+      expect([there.epoch, there.label]).toEqual([1, "Onto the desk"])
       const p = yield* moved(s, down(190), 4)
       expect([told, p.epoch, p.matchId, names(p.choice)]).toEqual([["desk"], 1, "desk>after", "after"])
       expect(yield* s.drop).toEqual(Option.some(after))

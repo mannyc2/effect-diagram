@@ -36,7 +36,11 @@ const wordless: Talk = {
  */
 const down: Talk = {
   participants,
-  steps: [{ from: "a", to: "b", text: "one" }, { from: "b", to: "a", text: "two" }, { from: "c", to: "a", text: "three" }]
+  steps: [{ from: "a", to: "b", text: "one" }, { from: "b", to: "a", text: "two" }, {
+    from: "c",
+    to: "a",
+    text: "three"
+  }]
 }
 
 /** What the board said, each as `words@ms`. */

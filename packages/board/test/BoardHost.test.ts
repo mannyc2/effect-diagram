@@ -29,6 +29,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { measured } from "./fixtures.ts"
 import { handOn } from "./hand.ts"
 import { Kanban } from "./kanban.ts"
+import { until } from "./logs.ts"
 import { Talk } from "./talk.ts"
 
 const DOCS = "cards/docs"
@@ -295,8 +296,13 @@ describe("a film's picture on a board", () => {
         Stream.runForEach(changes, (u) => Effect.sync(() => void heard.push(u))),
         { startImmediately: true }
       )
+      const showing = (scene: Scene.Scene) => screen.show({ index: 0, time: Duration.zero, scene, scroll: 0, cues: [] })
+      // A picture is told to whoever listens by then, and the reader does so some turns after it is forked.
+      const early = Scene.empty(5, 5)
+      const reads = Effect.andThen(s.settle, Effect.sync(() => Array.some(heard, (u) => u === early)))
+      expect(yield* until(Effect.andThen(showing(early), reads))).toBe(true)
       for (const scene of [first, second]) {
-        yield* screen.show({ index: 0, time: Duration.zero, scene, scroll: 0, cues: [] })
+        yield* showing(scene)
         expect(Option.getOrUndefined(shown())).toBe(scene)
         yield* s.settle
       }

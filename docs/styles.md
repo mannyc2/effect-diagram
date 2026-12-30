@@ -12,6 +12,8 @@ A look still holds the fonts and the sizes a drawing is laid out with. A finish 
 ## A diagram in a style
 
 ```ts
+import * as Diagram from "effect-diagram/Diagram"
+import * as Layers from "effect-diagram/Layers"
 import * as Look from "effect-diagram/Look"
 import * as Svg from "effect-diagram/Svg"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -28,9 +30,13 @@ const blueprint = Look.merge(Look.standard, {
   }
 })
 
-const svg = Flowchart.scene(order).pipe(
-  Effect.map((scene) => Svg.write(scene)),
-  Effect.provideService(Look.Current, blueprint)
+const svg = Diagram.draw(Flowchart, {
+  nodes: [{ id: "order", label: "Order" }, { id: "ship", label: "Ship it" }],
+  edges: [{ from: "order", to: "ship" }]
+}).pipe(
+  Effect.map(({ scene }) => Svg.write(scene)),
+  Effect.provideService(Look.Current, blueprint),
+  Effect.provide(Layers.headless)
 )
 ```
 
@@ -54,7 +60,7 @@ Three parts are needed; the rest have defaults.
 | `colors`          | your colours by name, `{ light, dark }`                                                             |
 | `defs`            | gradients, patterns and effects by name (`fills`, `effects`)                                        |
 | `series`          | what a chart's categories become, going round                                                       |
-| `tones`           | from 0 to 1 in even steps: a number a surface tells, and any colour with no row, by how dark it is  |
+| `tones`           | from 0 to 1 in even steps: a number a surface tells, and any colour with no row (0 the canvas, 1 text) |
 | `sheet`, `frame`  | under and over the whole drawing. Both stay still while the camera moves                            |
 | `scale`           | how big lines, dots and hatching are drawn. A small diagram wants about half of what a film wants   |
 
@@ -89,7 +95,7 @@ const print: Look.Override = {
 
 **What a surface is made of.** A shape says it in your own words (`"metal"`). A diagram uses the look's colour names, so
 a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `success`, `warning` and `danger`. A name with no row is
-painted as `surface`. A bare colour with no row takes the tone that is as dark as it is.
+painted as `surface`. A bare colour with no row takes the tone that is as far from the look's canvas as it is.
 
 **Words.** Each text takes the first of `words.fill` that has 4.5:1 against what is behind it, in light and in dark. On a
 pattern, or where none of them reads, `words.plate` is laid under it. To say it outright, for words on one material, use
@@ -198,6 +204,6 @@ const market = Shape.scene({ width: 640, height: 360 }, (brush: Shape.Brush<Mate
 
 ## A number told by colour
 
-`fill: "sequential.3"` says a colour, and a finish that has no such row can only go by how dark it is. If the number is
+`fill: "sequential.3"` says a colour, and a finish that has no such row can only go by how far it is from the canvas. If the number is
 the point, say the number: `made: { tone: 0.6 }` on a mark, or `brush.tone`. A finish then takes the tone from its own
 `tones`, which may be dots or hatching.

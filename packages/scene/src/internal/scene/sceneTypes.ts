@@ -780,7 +780,7 @@ const _finish = /*#__PURE__*/ (() =>
     surfaces: Schema.Record(str, surface),
     /** What the look's categories become (`categorical.1` the first), going round. */
     series: opt(list(surface)),
-    /** From 0 to 1 in even steps: a number a surface tells, and any colour with no row, by how dark it is. */
+    /** From 0 to 1 in even steps: a number a surface tells, or how far a colour with no row is from canvas to text. */
     tones: opt(list(surface)),
     /** Lines, arrowheads and small solid marks. */
     line: Schema.Struct({

@@ -82,7 +82,13 @@ const scaled = (f: Finish): Finish => {
     surfaces: Record.map(f.surfaces, surface),
     ...(f.series && { series: Array.map(f.series, surface) }),
     ...(f.tones && { tones: Array.map(f.tones, surface) }),
-    line: { ...f.line, ...(f.line.widths && { widths: [f.line.widths[0] * k, f.line.widths[1] * k, f.line.widths[2] * k] }) },
+    line: {
+      ...f.line,
+      ...(f.line.widths && { widths: [f.line.widths[0] * k, f.line.widths[1] * k, f.line.widths[2] * k] }),
+      ...(f.line.series && {
+        series: Array.map(f.line.series, (s) => (s.dash ? { ...s, dash: Array.map(s.dash, (d) => d * k) } : s))
+      })
+    },
     ...(fills && {
       defs: {
         ...f.defs,
@@ -160,11 +166,13 @@ const reader = (given: Finish, palette: Palette) => {
     Option.getOrElse(light(palette["canvas"]?.light ?? "#ffffff"), () => 1),
     Option.getOrElse(light(palette["text"]?.light ?? "#111111"), () => 0.2)
   ]
-  /** How dark a colour of the look's is, from its canvas (0) to its text (1); none for one that does not read. */
+  // Below 0 where the canvas is the darker of the two; never so near it that a step means nothing.
+  const span = Math.abs(paper - ink) < 0.1 ? 0.1 : paper - ink
+  /** How far a colour of the look's is from its canvas (0) to its text (1); none for one that does not read. */
   const depth = (name: string): number | undefined =>
     Option.getOrUndefined(Option.map(
       Option.map(Color.rgba(palette[name]?.light ?? name), (c) => Color.oklch(c)[0]),
-      (l) => Math.min(1, Math.max(0, (paper - l) / Math.max(0.1, paper - ink)))
+      (l) => Math.min(1, Math.max(0, (paper - l) / span))
     ))
 
   /** The colour of what clears a space, a gap between two slices or a halo round words: the sheet's. */
@@ -191,7 +199,7 @@ const reader = (given: Finish, palette: Palette) => {
       return inLight(f.series[(Number(series[1]) - 1) % f.series.length] ?? plain, lit)
     }
     if (LINES.has(of)) return [{ fill: lineOf(of).stroke }]
-    // `surface` is what most things are; any other colour of the look's says how much it stands out by how dark it is.
+    // `surface` is what most things are; any other colour of the look's says how much it stands out by how far it is from the canvas.
     const deep = of === "surface" ? undefined : depth(of)
     return inLight((deep === undefined ? undefined : stepOf(tones, deep)) ?? plain, lit)
   }

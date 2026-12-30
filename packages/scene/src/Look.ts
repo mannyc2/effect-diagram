@@ -14,7 +14,7 @@
  * Every visual decision is a token, no type hard-codes a colour or a size, `derive` builds a checked look from one
  * brand colour, and `audit` reports contrast, separation and legibility problems with fixes. The default's values
  * are OKLCH palettes in light and dark named by contrast job, Okabe-Ito categories, five type steps on two text levels,
- * a 4 px grid, four stroke weights, one accent, a 12 px floor, and Geist subset to 11.6 KB, embedded when a page
+ * a 4 px grid, four stroke weights, one accent, a 12 px floor, and Geist subset to 19.9 KB, embedded when a page
  * imports its data.
  *
  * @since 1.0.0

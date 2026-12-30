@@ -108,6 +108,7 @@ describe("a pointer", () => {
     measured(Effect.gen(function*() {
       const session = yield* board()
       yield* SubscriptionRef.update(session.board.camera, (camera) => ({ ...camera, zoom: 2 }))
+      yield* session.settle
       yield* session.move({ x: 130, y: 55 })
       // The middle of the drawing, 160 by 80, stays at (80, 40): the point is 50 right of it and 15 under it.
       expect(last(session.inputs)).toMatchObject(pointer("Move", 180, 70, 1))

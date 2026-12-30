@@ -67,7 +67,8 @@ describe("the edits of a model", () => {
       guide: { use: "Lists.", avoid: "Else.", example: { frames: [], early: [], late: [], first: [], second: [] } }
     }
   )
-  const some = (key: string, n: number) => Array.makeBy(n, (i) => ({ id: `${key}${i}` }))
+  // `Array.makeBy` makes one at the least.
+  const some = (key: string, n: number) => (n === 0 ? [] : Array.makeBy(n, (i) => ({ id: `${key}${i}` })))
   const picks: ReadonlyArray<
     readonly [string, readonly [number, number, number, number, number], ReadonlyArray<string>]
   > = [

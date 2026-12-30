@@ -90,8 +90,10 @@ describe("a law that fails on a model it drew", () => {
       const again = yield* Effect.flip(Testing.roundTrip(upTo(10), from, { replay: first.replay, runs: 0 }))
       expect(again).toEqual(first)
       expect(drawn.length).toBeGreaterThan(0)
-      // Where that model no longer breaks the law, there is nothing else to check.
-      yield* Testing.roundTrip(upTo(Infinity), count, { replay: first.replay })
+      // A token whose model breaks nothing names no failure, which is no pass.
+      const holds = yield* Effect.flip(Testing.roundTrip(upTo(Infinity), count, { replay: first.replay }))
+      expect(holds.message).toContain("PropertyPassed")
+      expect(holds.counterexample).toBeUndefined()
     }))
 
   const throwing = (thrown: unknown): Schema.Codec<number, string> =>

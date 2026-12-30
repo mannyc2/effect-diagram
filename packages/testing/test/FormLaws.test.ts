@@ -94,22 +94,24 @@ describe("patchInverse", () => {
   it.effect("holds of a model with no part to remove or rename", () =>
     Testing.patchInverse(Boxes, { models: [{ nodes: [] }] }))
 
-  const Trimmed = Schema.String.pipe(
-    Schema.decode({ decode: SchemaGetter.transform(String.trim), encode: SchemaGetter.passthrough() })
+  /** A word that loses a space before it each time it is read. */
+  const Losing = Schema.String.pipe(
+    Schema.decode({ decode: SchemaGetter.transform(String.replace(/^ /, "")), encode: SchemaGetter.passthrough() })
   )
   it.effect("fails where taking an edit back does not give the model back, with the edit and its inverse", () =>
     Effect.gen(function*() {
-      // The spaces round its word are lost when the inverse of its removal puts the box back.
-      const example: Model = { nodes: [{ id: "a", label: " A " }] }
-      const Spaced = withNode(Schema.Struct({ id: Part.Id, label: Schema.optionalKey(Trimmed) }), example)
-      const broke = yield* Effect.flip(Testing.patchInverse(Spaced, { runs: 0 }))
+      // One space is lost as the model is read, the other as the inverse puts the box back.
+      const none: Model = { nodes: [] }
+      const Spaced = withNode(Schema.Struct({ id: Part.Id, label: Schema.optionalKey(Losing) }), none)
+      const models = [{ nodes: [{ id: "a", label: "  A" }] }, none]
+      const broke = yield* Effect.flip(Testing.patchInverse(Spaced, { models }))
       expect(broke.law).toBe("patchInverse")
       expect(broke.message).toBe("applying the inverse does not give back the model")
       expect(broke.counterexample).toMatchObject({
-        before: example,
-        after: { nodes: [] },
+        before: { nodes: [{ id: "a", label: " A" }] },
+        after: none,
         patch: [{ op: "remove", path: "/nodes/a" }],
-        inverse: [{ op: "add", value: { id: "a", label: " A " } }]
+        inverse: [{ op: "add", value: { id: "a", label: " A" } }]
       })
     }))
 

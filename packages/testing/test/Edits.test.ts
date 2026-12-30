@@ -11,6 +11,7 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import { Boxes, type Model, Model as BoxesModel } from "./boxes.ts"
 
 /** Every string in a value, its keys too. */
@@ -75,8 +76,10 @@ describe("edits", () => {
     if (b.nodes.length < a.nodes.length) return "removed"
     if (!Patch.same(sorted(a), sorted(b))) return "renamed"
     if (!Patch.same(ids(a), ids(b))) return "moved"
+    // A frame renamed or taken away changes what each box in it says it is in.
+    if (!Patch.same(a.groups, b.groups)) return "another part"
     if (!Patch.same(a.nodes, b.nodes)) return "changed"
-    return Patch.same([a.links, a.groups], [b.links, b.groups]) ? "a field set" : "another part"
+    return Patch.same(a.links, b.links) ? "a field set" : "another part"
   }
   /** Each edit of many runs, with the model it was made on. */
   const made = Effect.map(
@@ -120,7 +123,7 @@ describe("edits", () => {
           expect(fresh).toHaveLength(1)
           expect(gone).toEqual([])
         }
-        if (kind === "renamed") expect(`${fresh[0]}`.replace(/_\d+$/, "")).toBe(gone[0])
+        if (kind === "renamed") expect(String.replace(`${fresh[0]}`, /_\d+$/, "")).toBe(gone[0])
       }
     }))
 
@@ -140,7 +143,7 @@ describe("edits", () => {
       const most = (count: number | undefined) =>
         Effect.map(
           Arbitrary.sampleEffect(Testing.edits(Boxes, START, { count }), { count: 60, seed: 2, size: 30 }),
-          (runs) => Math.max(...Array.map(runs, (run) => run.length))
+          Array.reduce(0, (longest, run) => Math.max(longest, run.length))
         )
       expect(yield* most(undefined)).toBe(8)
       expect(yield* most(3)).toBe(3)

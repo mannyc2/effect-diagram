@@ -312,7 +312,8 @@ const materialsLint = ({ drawn: { finish, palette }, out }: Checked) => {
   const rows = { ...finish?.surfaces, ...finish?.line.of }
   return (m: Mark) => {
     const of = m.made?.of
-    if (finish === undefined || of === undefined || Record.has(rows, of) || Record.has(palette, of)) return
+    if (finish === undefined || of === undefined || !filled(of)) return
+    if (Record.has(rows, of) || Record.has(palette, of)) return
     const near = Option.toArray(Problem.suggest(of, Record.keys(rows)))
     const guess = Array.join(Array.map(near, (name) => `; the nearest is ${name}`), "")
     report(out, "wrong-value", m, `${m.id} is made of ${of}, which the look's finish has no row for${guess}`, {

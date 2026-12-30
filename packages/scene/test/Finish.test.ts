@@ -173,8 +173,8 @@ describe("a finish's words, reveals and checks", () => {
     // #7a1f0c, in light and in dark: near-black is 1.8:1 on it, white 10:1.
     expect(paintOf(out, "on-loud")?.fill).toBe("#ffffff")
     expect(paintOf(out, "on-sheet")?.fill).toBe("line")
-    // Hatching eats words: 3 letters of 8 px at 20 are 24 wide, and the plate goes 0.4 em past them each side.
-    expect(mark(out, "on-box#plate")).toMatchObject({ x: 20 - 6.4, width: 24 + 12.8, paint: { fill: "paper" } })
+    // Hatching eats words: 3 letters of 8 px at 20 are 24 wide, and the plate goes 0.3 em past them each side.
+    expect(mark(out, "on-box#plate")).toMatchObject({ x: 20 - 4.8, width: 24 + 9.6, paint: { fill: "paper" } })
     expect(paintOf(out, "across#plate")).toEqual({ fill: "paper" })
     expect(Option.isNone(Scene.find(out, "on-sheet#plate"))).toBe(true)
   })
@@ -266,28 +266,6 @@ describe("a finish's words, reveals and checks", () => {
     expect([paintOf(out, "card")?.fill, paintOf(out, "word")?.fill]).toEqual(["line", "paper"])
   })
 
-  it("keeps what a drawing says by a line round a thing: its dashes, a colour picked out, the gap between slices", () => {
-    const scene = drawn((pen) => {
-      pen.rect(undefined, "dashed", [0, 0, 40, 20], { fill: "surface", stroke: "border", dash: [3, 3] })
-      pen.rect(undefined, "picked", [50, 0, 40, 20], { fill: "surface", stroke: "accent" }, { made: { of: "kraft" } })
-      pen.rect(undefined, "usual", [100, 0, 40, 20], { fill: "surface", stroke: "border" }, { made: { of: "kraft" } })
-      pen.rect(undefined, "slice", [0, 50, 40, 20], { fill: "categorical.0", stroke: "canvas", strokeWidth: 3 })
-      pen.rect(undefined, "space", [50, 50, 40, 20], { fill: "canvas" })
-    })
-    const out = Scene.finished(scene, { sheet: false })
-    expect(Array.map(out.marks, (m) => [m.id, m.paint?.fill, m.paint?.stroke, m.paint?.strokeWidth])).toEqual([
-      ["dashed", "paper", undefined, undefined],
-      ["dashed#edge", "none", "line", 2],
-      ["picked", "hatch", undefined, undefined],
-      ["picked#border", "none", "#7a1f0c", 2],
-      ["usual", "hatch", undefined, undefined],
-      ["slice", "#aa0000", undefined, undefined],
-      ["slice#border", "none", "paper", 3],
-      ["space", "paper", undefined, undefined]
-    ])
-    expect(paintOf(out, "dashed#edge")?.dash).toEqual([3, 3])
-  })
-
   it("draws a number in the look's own scale where the finish has no tones", () => {
     const { tones: _, ...rest } = ink
     const scene = drawn((pen) => {
@@ -377,5 +355,92 @@ describe("a finish's words, reveals and checks", () => {
       ],
       ["wrong-value", "warning", "box is made of krafft, which the look's finish has no row for; the nearest is kraft"]
     ])
+  })
+})
+
+describe("what a drawing says by its lines", () => {
+  it("keeps what a drawing says by a line round a thing: its dashes, a colour picked out, the gap between slices", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "dashed", [0, 0, 40, 20], { fill: "surface", stroke: "border", dash: [3, 3] })
+      pen.rect(undefined, "picked", [50, 0, 40, 20], { fill: "surface", stroke: "accent" }, { made: { of: "kraft" } })
+      pen.rect(undefined, "usual", [100, 0, 40, 20], { fill: "surface", stroke: "border" }, { made: { of: "kraft" } })
+      pen.rect(undefined, "slice", [0, 50, 40, 20], { fill: "categorical.0", stroke: "canvas", strokeWidth: 3 })
+      pen.rect(undefined, "space", [50, 50, 40, 20], { fill: "canvas" })
+    })
+    const out = Scene.finished(scene, { sheet: false })
+    expect(Array.map(out.marks, (m) => [m.id, m.paint?.fill, m.paint?.stroke, m.paint?.strokeWidth])).toEqual([
+      ["dashed", "paper", undefined, undefined],
+      ["dashed#edge", "none", "line", 2],
+      ["picked", "hatch", undefined, undefined],
+      ["picked#border", "none", "#7a1f0c", 2],
+      ["usual", "hatch", undefined, undefined],
+      ["slice", "#aa0000", undefined, undefined],
+      ["slice#border", "none", "paper", 3],
+      ["space", "paper", undefined, undefined]
+    ])
+    expect(paintOf(out, "dashed#edge")?.dash).toEqual([3, 3])
+  })
+
+  it("keeps a line round a thing in a category's colour, in the look's danger, a bold one and one an author picked", () => {
+    const line = { ...ink.line, of: { accent: "#7a1f0c", danger: { stroke: "#cc0000", dash: [6, 3], strokeWidth: 5 } } }
+    const worn = Look.merge(look, { finish: { line } })
+    const card = (stroke: string, strokeWidth: number) => ({ fill: "surface", stroke, strokeWidth })
+    const scene = drawn((pen) => {
+      const at = (i: number) => [i * 25, 0, 20, 20] as const
+      pen.rect(undefined, "usual", at(0), card("border", 1))
+      pen.rect(undefined, "thick", at(1), card("border", 2.5))
+      pen.rect(undefined, "strong", at(2), card("strong", 1.5))
+      pen.rect(undefined, "series", at(3), card("categorical.1", 1.5))
+      pen.rect(undefined, "danger", at(4), card("danger", 1.5))
+      pen.rect(undefined, "own", at(5), card("#336699", 1))
+      // It says again what the surface is made of.
+      pen.rect(undefined, "same", at(6), card("accent", 1.5), { made: { of: "accent" } })
+    })
+    const out = Scene.finished(Scene.repaint(scene, worn), { sheet: false })
+    // The line round every surface (`edge`) is gone where the drawing's own takes its place.
+    expect(Array.map(out.marks, ({ id, paint }) => [id, paint?.stroke, paint?.strokeWidth, paint?.dash])).toEqual([
+      ["usual", undefined, undefined, undefined],
+      ["usual#edge", "line", 2, undefined],
+      ["thick", undefined, undefined, undefined],
+      ["thick#border", "line", 4, undefined],
+      ["strong", undefined, undefined, undefined],
+      ["strong#border", "line", 2, undefined],
+      ["series", undefined, undefined, undefined],
+      ["series#border", "#aa0000", 2, [4, 2]],
+      ["danger", undefined, undefined, undefined],
+      ["danger#border", "#cc0000", 5, [6, 3]],
+      ["own", undefined, undefined, undefined],
+      ["own#border", "line", 2, undefined],
+      ["same", undefined, undefined, undefined]
+    ])
+  })
+
+  it("draws lines made of something with the dash and the width of their row, at the finish's scale", () => {
+    const of = { rail: { stroke: "#333333", dash: [8, 4], strokeWidth: 6 } }
+    const scene = drawn((pen) => {
+      const across = (y: number) => [0, y, 10, y, 20, y, 30, y]
+      pen.path(undefined, "rail", across(10), { stroke: "edge", strokeWidth: 1 }, { made: { of: "rail" } })
+      pen.path(undefined, "own", across(20), { stroke: "edge", dash: [1, 1] }, { made: { of: "rail" } })
+    })
+    const worn = (scale: number) =>
+      Scene.finished(Scene.repaint(scene, Look.merge(look, { finish: { scale, line: { ...ink.line, of } } })))
+    const rail = { fill: "none", stroke: "#333333", dash: [8, 4], strokeWidth: 6 }
+    expect(paintOf(worn(1), "rail")).toEqual(rail)
+    expect(paintOf(worn(0.5), "rail")).toEqual({ ...rail, dash: [4, 2], strokeWidth: 3 })
+    // A dash the drawing gives says something of its own.
+    expect(paintOf(worn(1), "own")?.dash).toEqual([1, 1])
+  })
+
+  it("draws nothing for what is made of none, and words on it stand on what is under it", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "loud", [0, 0, 100, 30], { fill: "accent" })
+      pen.rect(undefined, "words", [10, 2, 60, 26], { fill: "canvas", stroke: "none" }, { made: { of: "none" } })
+      pen.text(undefined, "word", words("abc"), [20, 5])
+    })
+    const out = Scene.finished(scene, { sheet: false })
+    expect(paintOf(out, "words")).toEqual({ fill: "none" })
+    // As on `accent`: near-black is 1.8:1 there.
+    expect(paintOf(out, "word")?.fill).toBe("#ffffff")
+    expect(Scene.lint(scene)).toEqual([])
   })
 })

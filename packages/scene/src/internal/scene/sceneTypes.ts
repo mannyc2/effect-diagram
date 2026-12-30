@@ -483,7 +483,7 @@ export type Role = Of<typeof role>
 
 const _made = /*#__PURE__*/ (() =>
   Schema.Struct({
-    /** What the surface is made of: an app's own word (`kraft`), or a colour's name. */
+    /** What the surface is made of: an app's own word (`kraft`), a colour's name, or `none` for what no finish draws. */
     of: opt(str),
     /** How it stands to the light; neither, unless given. */
     light: opt(Schema.Literals(["lit", "shade"])),
@@ -781,6 +781,10 @@ export type Surface = Coats | {
 
 const colours = /*#__PURE__*/ (() => Schema.Union([str, list(str)]))()
 
+/** How a finish draws the lines of one thing: their colour, and a dash and a width where these are not as other lines'. */
+const _stroke =
+  /*#__PURE__*/ (() => Schema.Struct({ stroke: str, dash: opt(list(finite)), strokeWidth: opt(finite) }))()
+
 const _finish = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** Colours by name, light and dark: what its paints name, so that a dark drawing takes the dark ones. */
@@ -806,10 +810,10 @@ const _finish = /*#__PURE__*/ (() =>
       widths: opt(Schema.Tuple([finite, finite, finite])),
       /** How their open ends are drawn. */
       cap: opt(Schema.Literals(["butt", "round", "square"])),
-      /** Their colour where they are made of something, or of a colour of the look's (`accent`, `grid`). */
-      of: opt(Schema.Record(str, str)),
-      /** The look's categories as lines (`categorical.0` the first), going round: a line chart's. */
-      series: opt(list(Schema.Struct({ stroke: str, dash: opt(list(finite)) })))
+      /** As they are where they are made of something, or of a colour of the look's (`accent`, `grid`): borders, too. */
+      of: opt(Schema.Record(str, Schema.Union([str, _stroke]))),
+      /** The look's categories as lines (`categorical.0` the first), going round: a line chart's, or a border's. */
+      series: opt(list(_stroke))
     }),
     /** Words: the first colour that reads on what is behind them, else a plate under them. As lines are unless given. */
     words: opt(Schema.Struct({

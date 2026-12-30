@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { cardBy, DESK, flickering, lampAs, PLAIN, saidOf, verdict } from "./lawful.ts"
-import { drawn, HOME, nearest, type Place } from "./places.ts"
+import { HOME, nearest, type Place } from "./places.ts"
 
 type During = (scene: Scene.Scene, preview: Drag.Preview<Place>) => Scene.Scene
 

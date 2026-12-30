@@ -1,14 +1,16 @@
 /**
  * The feel laws on what a drag carries through a change, right at what each allows and just past it: the card through a
  * switch, the start out and back, and an edit from elsewhere, whose marks take a quarter of their way a frame at most and
- * are not there within 100 ms. A sample is a 120th of a second, 8.33 ms.
+ * 150 ms to be there. A sample is a 120th of a second, 8.33 ms.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { ALL, cardBy, chosen, DESK, free, PLAIN, saidOf, shifted, SILL, verdict } from "./lawful.ts"
 import { at, box, CARD, drawn, HOME, LAMP, nearest, type Place, SHELF } from "./places.ts"
 import { isRect } from "./tags.ts"
@@ -72,7 +74,7 @@ describe("chainRoundTrip: out and back", () => {
         choose: ({ distancesPx, pointer }) =>
           Math.hypot(pointer.x - 115, pointer.y - 47) < 25
             ? Option.none()
-            : Option.some(distancesPx.indexOf(Math.min(...distancesPx)))
+            : Option.some(distancesPx.indexOf(Number.ReducerMin.combineAll(distancesPx)))
       })
       const seen = yield* watch("chainRoundTrip", 1, () => away)
       const stops = Array.map(seen.runs, (run) => {
@@ -80,7 +82,9 @@ describe("chainRoundTrip: out and back", () => {
         const last = way.at(-1) ?? NOWHERE
         expect(far(last, seen.press)).toBeLessThan(1e-9)
         for (const p of Array.dropRight(way, 1)) {
-          expect(Math.min(...Array.map(anchorsOf(seen, places, 1), (a) => far(a, p)))).toBeLessThan(1e-6)
+          expect(Number.ReducerMin.combineAll(Array.map(anchorsOf(seen, places, 1), (a) => far(a, p)))).toBeLessThan(
+            1e-6
+          )
         }
         return way.length
       })
@@ -112,8 +116,8 @@ describe("rebase: an edit from elsewhere", () => {
 
   it.effect("moves a mark a quarter of its way and half a px a frame, and no more", () =>
     Effect.gen(function*() {
-      // 50 px: 13 at most. Three such steps, and the rest once 15 samples, 125 ms, are gone.
-      const by = (step: number) => going((since) => since >= 15 ? 50 : Math.min(3, since) * step)
+      // 50 px: 13 at most. Three such steps, and the rest once 18 samples, 150 ms, are gone.
+      const by = (step: number) => going((since) => since >= 18 ? 50 : Math.min(3, since) * step)
       expect(yield* verdict(edited(to350, by(13)), "rebase")).toMatchObject({ ok: true })
       expect(saidOf(yield* verdict(edited(to350, by(13.25)), "rebase"))).toBe(
         "mark lamp jumped 13.25 of its 50.00 px in one frame after a rebase"
@@ -124,23 +128,20 @@ describe("rebase: an edit from elsewhere", () => {
       )
     }))
 
-  it.effect.each([{ samples: 11, ms: "91.7", ok: false }, { samples: 13, ms: "108.3", ok: true }])(
-    "has it there $ms ms after, no sooner than 100: $ok",
-    ({ ms, ok, samples }) =>
-      Effect.gen(function*() {
-        const target = edited(to350, going((since) => since >= samples ? 50 : Math.min(4, since) * 12))
-        const result = yield* verdict(target, "rebase")
-        expect(result.ok).toBe(ok)
-        expect(saidOf(result)).toBe(ok ? undefined : `mark lamp reflowed in ${ms} ms, under 150`)
-      })
-  )
+  it.effect("has it there 150 ms after, and not after 92", () =>
+    Effect.gen(function*() {
+      const there = (samples: number) =>
+        edited(to350, going((since) => since >= samples ? 50 : Math.min(4, since) * 12))
+      expect(yield* verdict(there(18), "rebase")).toMatchObject({ ok: true })
+      expect(saidOf(yield* verdict(there(11), "rebase"))).toMatch(/^mark lamp reflowed in 91\.7 ms/)
+    }))
 
   it.effect("takes a mark a hundredth of its way short for there", () =>
     Effect.gen(function*() {
       const short = (left: number) =>
-        edited(to350, going((since) => since >= 13 ? 50 : Math.min(50 - left, since * 12)))
+        edited(to350, going((since) => since >= 18 ? 50 : Math.min(50 - left, since * 12)))
       expect(yield* verdict(short(0.6), "rebase")).toMatchObject({ ok: true })
-      expect(saidOf(yield* verdict(short(0.4), "rebase"))).toBe("mark lamp reflowed in 41.7 ms, under 150")
+      expect(saidOf(yield* verdict(short(0.4), "rebase"))).toMatch(/^mark lamp reflowed in 41\.7 ms/)
     }))
 
   it.effect("lets a mark that goes under 2 px be there at once", () =>
@@ -159,7 +160,7 @@ describe("rebase: an edit from elsewhere", () => {
 
   /** How many edits the card's drag is handed, a session each. */
   const runs = (lamp?: Drag.Spec<Place>) =>
-    Effect.map(watch("rebase", 1, () => nearest(PLAIN), { lamp }), (seen) => seen.runs.length)
+    Effect.map(watch("rebase", 1, () => nearest(PLAIN), lamp && { lamp }), (seen) => seen.runs.length)
 
   it.effect("is one that changes the picture by 5 px or more, and leaves the card in it", () =>
     Effect.gen(function*() {
@@ -227,23 +228,42 @@ describe("order: when the pictures come in", () => {
 })
 
 describe("small: a place given up", () => {
+  const goneBy = ({ x, y }: Scene.Point) => (x - HOME.x - 6) * 0.8 + (y - HOME.y - 10) * 0.6
   /** The desk from half way there on, and home again only once `hold` px back from half way. */
   const holding = (hold: number) =>
     cardBy(() =>
       chosen(({ pointer, shown }) => {
-        const gone = (pointer.x - HOME.x - 6) * 0.8 + (pointer.y - HOME.y - 10) * 0.6
-        return gone > (Option.getOrElse(shown, () => 0) === 1 ? 35 - hold : 35) ? 1 : 0
+        return goneBy(pointer) > (Option.getOrElse(shown, () => 0) === 1 ? 35 - hold : 35) ? 1 : 0
       })
     )
+  /**
+   * The desk from half way on, and home again more than 5 px back from where it took the desk, said only when asked
+   * twice of one point: within the stickiness the drag asks first whether the match would go back, and holds it if so.
+   */
+  const sly = () =>
+    cardBy(() => {
+      let asked = NOWHERE
+      let took = 0
+      return chosen(({ pointer, shown }) => {
+        const again = far(asked, pointer) === 0
+        asked = pointer
+        const gone = goneBy(pointer)
+        if (Option.getOrElse(shown, () => 0) === 1) return again && gone < took - 5 ? 0 : 1
+        took = gone
+        return gone > 35 ? 1 : 0
+      })
+    })
 
-  it.effect("may be taken again 8 px back, and no sooner", () =>
+  it.effect("may be taken again 8 px back, and the drag holds an operator that would sooner", () =>
     Effect.gen(function*() {
       expect(yield* verdict(holding(11), "small")).toMatchObject({ ok: true })
-      const said = saidOf(yield* verdict(holding(3), "small"))
-      const back = /^the match went (\w*) → (\w*) → \1 in (\d\.\d\d) px$/
-      expect(said).toMatch(back)
-      expect(globalThis.Number(back.exec(said ?? "")?.[3])).toBeGreaterThan(3)
-      expect(globalThis.Number(back.exec(said ?? "")?.[3])).toBeLessThan(8)
+      expect(yield* verdict(holding(3), "small")).toMatchObject({ ok: true })
+    }))
+
+  it.effect("is refused where it is taken again sooner all the same", () =>
+    Effect.gen(function*() {
+      // The law sways across the switch by quarters of the 8 px: 2, 4, and at 6 the operator goes back.
+      expect(saidOf(yield* verdict(sly(), "small"))).toMatch(/^the match went (\w*) → (\w*) → \1 in 6\.00 px$/)
     }))
 })
 
@@ -272,7 +292,7 @@ describe("reach: what a drop lands on", () => {
 
 describe("a card whose key changes with its place", () => {
   /** Its own name at home, another in each place, and one in the hand. */
-  const nameIn = ({ at }: Place) => at === HOME.at ? CARD : at.includes(",") ? "card in hand" : `card at ${at}`
+  const nameIn = ({ at }: Place) => at === HOME.at ? CARD : String.includes(",")(at) ? "card in hand" : `card at ${at}`
   const renamed = (spec: (from: Place) => Drag.Spec<Place>, told: boolean): Drag.Target<Place> => ({
     ...cardBy(spec, {
       render: (place) => {

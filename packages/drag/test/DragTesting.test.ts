@@ -164,8 +164,7 @@ describe("the library's own drags keep every law that reaches them", () => {
           return (distancesPx[now] ?? 0) - (distancesPx[best] ?? 0) < 8 ? now : best
         })
       ),
-      unreached: [],
-      laws: PLACED
+      unreached: FOLLOWING
     },
     { name: "a blend", target: between(), unreached: [] },
     { name: "a blend by its join", target: cardBy(() => joined), unreached: [], laws: [...FOLLOWING, "order"] },

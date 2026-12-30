@@ -426,17 +426,23 @@ describe.each(ZOOMS)("where a law breaks off, flicks or is edited, at zoom $zoom
         return { to: toward(b, o, far(b, o) / 2 - 8), o }
       })
       expect(stops.length).toBeGreaterThanOrEqual(3)
+      const rested = new Set<number>()
       for (const { rests, to } of stops) {
         const entry = Array.filter(into, (e) => far(e.to, to ?? NOWHERE) < 1e-6)[0]
         expect(entry).toBeDefined()
         if (entry === undefined) continue
         const off = Array.map(rests, (r) => far(r.at, entry.to))
-        for (const [i, d] of off.slice(0, 2).entries()) if (d > 1) expect(d).toBeCloseTo([96, 64 / 3 + 1][i] ?? 0, 6)
+        for (const [i, d] of off.slice(0, 2).entries()) {
+          if (d <= 1) continue
+          expect(d).toBeCloseTo([96, 64 / 3 + 1][i] ?? 0, 6)
+          rested.add(i)
+        }
         for (const r of rests.slice(0, 1)) {
           expect((r.at.x - entry.to.x) * (entry.o.x - entry.to.x) + (r.at.y - entry.to.y) * (entry.o.y - entry.to.y))
             .toBeCloseTo(0, 6)
         }
       }
+      expect(rested.size).toBe(2)
     }))
 
   it.effect("rebase: six tenths of the way to a place, then 36 samples there and a rest", () =>

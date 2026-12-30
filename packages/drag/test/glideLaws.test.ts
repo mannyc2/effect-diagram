@@ -9,6 +9,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { ALL, cardBy, DESK, free, lampAs, mixed, PLACES, saidOf, shifted, SILL, verdict } from "./lawful.ts"
 import { at, box, CARD, drawn, HOLD, HOME, type Place } from "./places.ts"
 import { isRect } from "./tags.ts"
@@ -116,7 +117,7 @@ describe("two places under a px apart", () => {
         const result = yield* verdict(target, "betweenExactAtVertices")
         if (ok) return expect(result).toEqual({ law: "betweenExactAtVertices", ok: true, checked: 4 })
         // 0.2 past the one's 337, 7.2 past the other's 330, whichever it comes to first.
-        const [own, other] = saidOf(result)?.includes("lamp is 7.200 px") === true ? [7.2, 0.2] : [0.2, 7.2]
+        const [own, other] = String.includes("lamp is 7.200 px")(saidOf(result) ?? "") ? [7.2, 0.2] : [0.2, 7.2]
         expect(saidOf(result)).toBe(
           `at a listed state's anchor, mark lamp is ${own.toFixed(3)} px off its render and ${
             other.toFixed(3)

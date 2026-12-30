@@ -345,7 +345,8 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
       sample it answers) and `drag/acceptance.test.ts` (a fit over the last 100 ms, nothing after a 40 ms rest).
     - Hull + Delaunay `between`: `drag/acceptance.test.ts` (0.25, 0.45 and 0.3 inside a triangle, 0.75 and 0.25 on
       the hull's nearest edge) and [`drag/between.test.ts`](../packages/drag/test/between.test.ts).
-    - `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`, `Drag.custom`: `drag/acceptance.test.ts`.
+    - `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`: `drag/acceptance.test.ts`; `Drag.custom`:
+      [`drag/DragTesting.test.ts`](../packages/drag/test/DragTesting.test.ts) (an operator of one's own under the feel laws).
     - Swappable `VarySolver`: `drag/acceptance.test.ts` (each layer's answer, and a solver of one's own, is the
       drag's) and [`drag/pinned.test.ts`](../packages/drag/test/pinned.test.ts) (both layers on two-number varies against a constraint).
     - Chain stack: `drag/session.test.ts`, and `chainRoundTrip` in [`laws/drag-feel-real.test.ts`](../packages/effect-diagram/test/laws/drag-feel-real.test.ts).
@@ -355,11 +356,13 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
       [`Drag.test.ts`](../packages/effect-diagram/test/Drag.test.ts) (renders start nearest first, by `Scene.index`).
   - **Built since (deferred to v2.1 in v2.0).** Each is proved under `packages/effect-diagram/test/`.
     - `layerCobyla` is Powell's COBYLA: linear models of the pull and of each constraint over a simplex, stepped within
-      a trust region ([`drag/VarySolver.test.ts`](../packages/drag/test/VarySolver.test.ts): pulls whose answers are worked by hand;
+      a trust region ([`drag/cobyla.test.ts`](../packages/effect-diagram/test/drag/cobyla.test.ts): his test problems reach their
+      published optima; [`drag/VarySolver.test.ts`](../packages/drag/test/VarySolver.test.ts): pulls whose answers are worked by hand;
       [`drag/heldSolves.test.ts`](../packages/drag/test/heldSolves.test.ts): the nearest point of a polygon, each side a constraint). It then closes the last of the distance on the grabbed point's
       own two axes, which values of the distance alone cannot resolve.
     - A drop zone is the convex hull of what its part draws, through its maps and clips, not the box round it
-      ([`drag/dropGround.test.ts`](../packages/drag/test/dropGround.test.ts)). Past it, the distance is still
+      ([`drag/dropGround.test.ts`](../packages/drag/test/dropGround.test.ts),
+      [`drag/hull-zones.test.ts`](../packages/effect-diagram/test/drag/hull-zones.test.ts)). Past it, the distance is still
       to where its state draws the grabbed point ([`drag/zones.test.ts`](../packages/effect-diagram/test/drag/zones.test.ts)). A
       concave part's zone covers its hull's hollows.
     - `between`'s `interpolation: "natural-neighbor"` weighs by Sibson's natural neighbours

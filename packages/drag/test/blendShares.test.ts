@@ -225,6 +225,24 @@ describe("which states a blend shows", () => {
       expect(Number.ReducerMax.combineAll(Array.zipWith(both, alone, apart))).toBeLessThan(0.01)
     }))
 
+  it.effect("outside them all, leave the nearest side's shares as they are", () =>
+    Effect.gen(function*() {
+      // Parcel's six mouths, the fourth a corner of their hull and the fifth 0.085 px from it, inside: 6 px to the right
+      // of them the side from the fourth to the last is nearest, 0.4475 along it, and the fifth weighs nothing.
+      const mouths = [
+        { x: 174.1007, y: 282.2777 },
+        { x: 174.0809, y: 281.5268 },
+        { x: 174.0736, y: 282.4706 },
+        { x: 174.1012, y: 283.5743 },
+        { x: 174.0736, y: 283.6551 },
+        { x: 174.0715, y: 287.2729 }
+      ]
+      for (const interpolation of BOTH) {
+        const found = yield* sharesAt(mouths, [{ x: 180.1007, y: 285.2777 }], { interpolation })
+        expect(rounded(found)).toEqual([[0, 0, 0, 0.5525, 0, 0.4475]])
+      }
+    }))
+
   it.effect("a state is weighed where it is drawn, not where it was expected", () =>
     Effect.gen(function*() {
       const guesses = [{ x: 20, y: 30 }, { x: 170, y: 100 }, { x: 80, y: 190 }]

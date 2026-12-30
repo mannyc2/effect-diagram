@@ -41,7 +41,7 @@ describe("how many places a law tries", () => {
       const seen = yield* watch("order", 1, () => nearest(SIX))
       const ends = Array.dedupeWith(
         Array.map(seen.runs, (run) => run.at(-1)?.at ?? NOWHERE),
-        (a, b) => far(a, b) < 1e-6
+        (a: Point, b: Point) => far(a, b) < 1e-6
       )
       expect(ends).toHaveLength(3)
       for (const end of ends) expect(least(Array.map(anchorsOf(seen, SIX, 1), (a) => far(a, end)))).toBeLessThan(1e-6)

@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Stream from "effect/Stream"
 import { DESK } from "./lawful.ts"
-import { at, cardOf, held, moved } from "./places.ts"
+import { at, cardOf, held, HOME, moved, near } from "./places.ts"
 import { type Interpolation, mixOf } from "./shares.ts"
 
 interface Dot {
@@ -85,12 +85,21 @@ describe("a place with no guess", () => {
 })
 
 describe("a blend of one place", () => {
-  it.effect("is that place, wherever the pointer is", () =>
+  it.effect("comes in by a third a sample at most, and is that place then, wherever the pointer is", () =>
     Effect.scoped(Effect.gen(function*() {
       const s = yield* held(Drag.between([at(DESK)]))
-      for (const [i, to] of [{ x: 130, y: 70 }, { x: 162, y: 92 }, { x: 40, y: 210 }].entries()) {
-        const p = yield* moved(s, to, i + 1, 200 * (i + 1))
-        expect(cardOf(p)).toEqual({ x: DESK.x, y: DESK.y, width: 30, height: 14 })
+      // Each move is over 21.3 px, a third of the 64 a picture takes to come in: the desk is (56, 42) from home.
+      const third = { x: near(HOME.x + 56 / 3), y: HOME.y + 14, width: 30, height: 14 }
+      const desk = { x: DESK.x, y: DESK.y, width: 30, height: 14 }
+      const way = [
+        { to: { x: 130, y: 70 }, shown: third },
+        { to: { x: 162, y: 92 }, shown: { ...third, x: near(HOME.x + 112 / 3), y: HOME.y + 28 } },
+        { to: { x: 40, y: 210 }, shown: desk },
+        { to: { x: 130, y: 70 }, shown: desk },
+        { to: { x: 390, y: 5 }, shown: desk }
+      ]
+      for (const [i, { shown, to }] of way.entries()) {
+        expect(cardOf(yield* moved(s, to, i + 1, 200 * (i + 1)))).toEqual(shown)
       }
     })))
 })

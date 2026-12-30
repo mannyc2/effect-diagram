@@ -19,10 +19,12 @@ describe("a number that moves the point held nowhere", () => {
       guess: ([x = 0, y = 0]) => ({ x: x + HOLD.x, y: y + HOLD.y })
     })
   const way = [down(20), down(60), { x: 60, y: 90 }]
+  // Damped least squares never moves it; COBYLA looks half a miss along it, 47 px at the last and longest move.
+  const cases = Array.map(solvers, ([solver, layer]) => [solver, layer, solver === "COBYLA" ? 47 : 1e-3] as const)
 
-  it.effect.each(solvers)(
+  it.effect.each(cases)(
     "is left near what it was, and a scale of nothing for it is as good as none: %s",
-    ([, layer]) =>
+    ([, layer, most]) =>
       Effect.gen(function*() {
         const drag = (scale?: ReadonlyArray<number>) =>
           Effect.scoped(Effect.gen(function*() {
@@ -36,7 +38,7 @@ describe("a number that moves the point held nowhere", () => {
         for (const [i, { lamp, x, y }] of free.entries()) {
           expect(x + HOLD.x).toBeCloseTo(way[i]?.x ?? 0, 3)
           expect(y + HOLD.y).toBeCloseTo(way[i]?.y ?? 0, 3)
-          expect(Math.abs((lamp?.x ?? 0) - 300)).toBeLessThan(200)
+          expect(Math.abs((lamp?.x ?? 0) - 300)).toBeLessThan(most)
         }
       })
   )

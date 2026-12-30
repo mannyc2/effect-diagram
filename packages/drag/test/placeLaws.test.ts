@@ -260,7 +260,7 @@ describe("rebase: an edit from elsewhere leaves the card in hand and moves the r
         return { ...m, x: 300 + 10 * Math.min(5, pointerSeq - first) }
       })
       const result = yield* verdict(cardBy(() => Drag.during(nearest(PLAIN), soon), { lamp }), "rebase")
-      expect(saidOf(result)).toBe("mark lamp reflowed in 41.7 ms, under 150")
+      expect(saidOf(result)).toMatch(/^mark lamp reflowed in 41\.7 ms/)
     }))
 
   it.effect("checks nothing where no edit changes the picture by 5 px", () =>

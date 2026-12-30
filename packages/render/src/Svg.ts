@@ -51,11 +51,11 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Assets from "./internal/render/assets.ts"
 import { toDataUrl } from "./internal/render/dataUrl.ts"
-import { fontKey } from "./internal/render/faces.ts"
-import { safeHref as safeHrefOf } from "./internal/svg/escape.ts"
-import { containerRules, css, facesOf, fontsOf } from "./internal/svg/style.ts"
+import { num, safeHref as safeHrefOf } from "./internal/svg/escape.ts"
+import { containerRules, css, facesOf } from "./internal/svg/style.ts"
 import { writeSvg } from "./internal/svg/writer.ts"
 import type { Options } from "./internal/svg/writer.ts"
 
@@ -94,14 +94,9 @@ export const writeWithFonts: {
   isScene,
   /*#__PURE__*/ Effect.fn("effect-diagram/Svg/writeWithFonts")(
     function*(scene: Scene.Scene, options: Omit<Options, "font"> = {}) {
-      const fonts = yield* Text.Fonts
-      const used = fontsOf(scene)
-      const src = new Map<string, string | undefined>()
-      for (const f of used) {
-        const k = fontKey(f)
-        if (!src.has(k)) src.set(k, (yield* fonts.inline(f)).src)
-      }
-      return write(scene, { ...options, font: facesOf(Array.map(used, (f) => ({ ...f, src: src.get(fontKey(f)) }))) })
+      const { inline } = yield* Text.Fonts
+      const fonts = yield* Effect.forEach(Scene.fontsOf(scene), (f) => inline(f), { concurrency: 8 })
+      return write(scene, { ...options, font: facesOf(fonts) })
     }
   )
 )
@@ -136,16 +131,24 @@ export const writeSelfContained: {
   })
 )
 
-/** One element holding a drawing per form range, switched by container queries on its own width. Plain. */
+/**
+ * One element holding a drawing per form range, switched by container queries on its own width: every width of a page
+ * from one string, with no script. A form shrunk to the width it starts at grows with its room up to its own size and
+ * no further, so a phone's form keeps its words' size until the next form starts. Font data given (`font`) is embedded
+ * once, for every form. Plain.
+ */
 export const responsive = (
   drawings: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>,
   options: Options = {}
 ): string => {
   const { css: rules, entries } = containerRules(drawings, (q) => `ed-r${Digest.of(q)}`)
+  const later = options.font === undefined || Predicate.isString(options.font) ? options.font : "none"
   const parts = Array.join(
     Array.map(entries, ({ item, name }, i) => {
       const idPrefix = options.idPrefix === undefined ? undefined : `${options.idPrefix}${i}-`
-      return `<div class="${name}">${writeSvg(item.scene, { ...options, size: "fill", idPrefix }, `-${i}`)}</div>`
+      const font = i === 0 ? options.font : later
+      const svg = writeSvg(item.scene, { ...options, font, size: "fill", idPrefix }, `-${i}`)
+      return `<div class="${name}" style="max-width:${num(item.scene.width)}px">${svg}</div>`
     }),
     ""
   )

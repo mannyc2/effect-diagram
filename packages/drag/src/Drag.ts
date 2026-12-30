@@ -8,8 +8,9 @@
  *   (one action over a part, and near where its state draws the held part);
  * - combinators: `closest`, `between`, `whenFar`, `switchToStateAndFollow`, and `custom`, an operator of one's own;
  * - modifiers: `withFloating`, `withSnapRadius`, `onDrop`, `during`, `withChaining`, `withDropTransition`,
- *   `withBranchTransition`. Each holds while a state of the spec it is written round is shown, and nowhere else; the two
- *   transitions are the whole drag's, the first of each its spec names.
+ *   `withBranchTransition`. Each holds while a state of the spec it is written round is shown, and nowhere else; round
+ *   the whole drag, `withFloating` and `during` hold where none of its states is shown too. The two transitions are the
+ *   whole drag's, the first of each its spec names.
  *
  * Distance is read from rendered states, as in the paper: an action's target is where the grabbed point sits when the
  * state it makes is drawn. A press off the grabbed point (a line pressed along it holds its nearer end, a small mark
@@ -302,7 +303,11 @@ export const onDrop: {
     modified(self, { onDrop: [(w, s) => ({ action: f(w.action, s) })] })
 )
 
-/** Maps what the drag shows (a highlighted target, a measuring line), never what a drop does. */
+/**
+ * Maps what the drag shows (a highlighted target, a measuring line), never what a drop does. Round the whole drag it
+ * maps the start's scene too, where the pointer has moved and none of the drag's states is shown; a press held still
+ * shows the start as it is.
+ */
 export const during: {
   <S, A>(f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): (self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): Spec<S, A>

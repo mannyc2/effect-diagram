@@ -70,7 +70,7 @@ const isForms = (u: unknown): u is ReadonlyArray<Form> => Array.isArray(u)
  * between two forms carries the second's fit, which says nothing of its own width, so the one form that keeps its
  * width past the box's (requirement's narrowest, under 357 px) is drawn to the box's width while a change plays.
  */
-const sized = (s: Scene.Scene): string => `max-width:${Number.round(s.width * s.fit.scale, 2)}px`
+const sized = (s: Scene.Scene): string => `max-width:${Number.round(s.width, 2)}px`
 
 /**
  * Starts the morph in the room's box: a layer after the forms, hidden from assistive technology (the forms and their

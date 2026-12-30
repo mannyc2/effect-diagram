@@ -23,6 +23,7 @@
  */
 import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
+import type { Font } from "@effect-diagram/text/Text"
 import * as Arr from "effect/Array"
 import * as Combiner from "effect/Combiner"
 import { constTrue, dual } from "effect/Function"
@@ -75,7 +76,16 @@ export {
   matchMark
 } from "./internal/scene/guards.ts"
 export type { Placed } from "./internal/scene/image.ts"
-export { fillOf, inkOf, leading, type Numbers, numbersOf, type Redrawn } from "./internal/scene/kinds.ts"
+export {
+  fillOf,
+  inkOf,
+  leading,
+  type Numbers,
+  numbersOf,
+  overLeading,
+  piecesAt,
+  type Redrawn
+} from "./internal/scene/kinds.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
 export type { Manifest } from "./internal/scene/manifest.ts"
 export type { PlacementOptions, PlaceOptions, Spanning } from "./internal/scene/place.ts"
@@ -154,8 +164,9 @@ export const isScene = (u: unknown): u is Scene => Predicate.hasProperty(u, Type
 /**
  * Two sets of defs as one, for `effect/Combiner`'s folds: each family (`fills`, `effects`) merged by name, the
  * second's def of a name replacing the first's, the others of both kept, and a family neither has left out. It is
- * associative, and `{}` changes nothing on either side. `place` puts a host's defs over its guest's this way, and
- * `Look.merge` a later look's over an earlier's; `repaint` keeps the same order, the look's over the scene's own.
+ * associative, and `{}` changes nothing on either side. `place` puts a host's defs over its guest's this way, each the
+ * guest would lose first renamed, and `Look.merge` a later look's over an earlier's; `repaint` keeps the same order, the
+ * look's over the scene's own.
  */
 export const CombinerDefs: Combiner.Combiner<SceneDefs> = /*#__PURE__*/ Combiner.make(Places.combineDefs)
 
@@ -218,12 +229,12 @@ export const index = (self: Scene): SpatialIndex => ({
  * Where a ray from inside a mark, along `direction`, meets its outline where it is drawn (its transform and pose
  * applied): the outermost crossing, unless `options.hit` asks for the first, from the centre of the mark's own box
  * unless `options.origin` says otherwise. Exact on each cubic, and worked in the mark's own space, so a mark moved,
- * turned or scaled traces the same point moved, turned or scaled. With `stroke: "outer"` it stops past the stroke's
- * outer edge, and `setback` stops that much farther. With no crossing, where the ray leaves the outline's box. A mark
- * its map flattens (a scale of 0 on one axis or on both, so the map cannot be undone) is traced where it is drawn, as
- * a line or a point, as a mark with no area is: a ray along the line leaves it at its end, and any other ray from the
- * mark where it starts. None when the direction is 0 or not a number, the mark's map is not a number, its outline has
- * no box, or the ray misses that box; never a point that is not a number.
+ * turned or scaled traces the same point moved, turned or scaled. With `stroke: "outer"` it goes on through the stroke
+ * to its far edge, the outer one for a ray from inside, and `setback` goes that much farther. With no crossing, where
+ * the ray leaves the outline's box. A mark its map flattens (a scale of 0 on one axis or on both, so the map cannot be
+ * undone) is traced where it is drawn, as a line or a point, as a mark with no area is: a ray along the line leaves it
+ * at its end, and any other ray from the mark where it starts. None when the direction is 0 or not a number, the mark's
+ * map is not a number, its outline has no box, or the ray misses that box; never a point that is not a number.
  */
 export const trace: {
   (direction: Point, options?: Traces.TraceOptions): (self: Mark) => Option.Option<Point>
@@ -381,10 +392,11 @@ export const repaint: {
 
 /**
  * Checks any scene, whatever drew it, as it is drawn (every group, pose and the camera applied): duplicate ids,
- * groups that loop or that marks name but the scene lacks, see-through groups drawn in more than one run, non-finite
- * numbers, marks outside the scene (those the camera moves may leave it), text over text or over lines, text under
- * `minText` (11 px) as drawn, text outside `safeArea` when given one, press targets under 24 px, and text contrast
- * against what it sits on.
+ * groups that loop or that marks name but the scene lacks, see-through groups drawn in more than one run, pictures no
+ * writer loads, effects the scene does not define, colours that are neither the scene's nor CSS (`Color.rgba`; a call
+ * such as `var(--ink)` passes), of its marks and its defs, non-finite numbers, marks outside the scene (those the camera
+ * moves may leave it), text over text or over lines, text under `minText` (11 px) as drawn, text outside `safeArea` when
+ * given one, press targets under 24 px, and text contrast against what it sits on.
  */
 export const lint: {
   (options?: Lints.LintOptions): (scene: Scene) => ReadonlyArray<Problem.Problem>
@@ -437,6 +449,9 @@ export const worldTransform: {
  * this as its `manifest`, so a film reads no frame twice; `dynamic` (false unless given) says frames may name more.
  */
 export const manifestOf: (scenes: Iterable<Scene>, dynamic?: boolean) => Manifests.Manifest = Manifests.manifestOf
+
+/** The fonts a scene's words are set in, each family, weight, style and file once: what a writer has a file for. */
+export const fontsOf: (scene: Scene) => ReadonlyArray<Font> = Manifests.fontsOf
 
 /**
  * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the
@@ -499,15 +514,17 @@ export const safeImageHref = (href: string): Option.Option<string> => Option.fro
  */
 export const placeImage: (image: Image) => Images.Placed = Images.placeImage
 
-/** A mark moved by `by`: through its transform when it has one, else its geometry. */
+/** A mark moved by `by`, its clip with it: through its transform when it has one or is cut, else its geometry. */
 export const move: {
   (by: Point): (mark: Mark) => Mark
   (mark: Mark, by: Point): Mark
 } = /*#__PURE__*/ dual(2, (mark: Mark, by: Point): Mark => Outlines.move(mark, by.x, by.y))
 /**
  * A scene placed inside another as a group of its own: its marks and groups take the placement's id as a prefix and
- * hang from one root group with the placement's map, and its named points come along, mapped. A scene placed before
- * under the same id is replaced. A character drawn into a film's frame; a prop at its holder's hand.
+ * hang from one root group with the placement's map, and its named points come along, mapped. Its gradients, patterns
+ * and effects come with it: one that is another's by its name in the host takes the prefix too, and one the host has
+ * alike is shared. A token both palettes have is the host's. A scene placed before under the same id is replaced. A
+ * character drawn into a film's frame; a prop at its holder's hand.
  * @stability unstable
  */
 export const place: {

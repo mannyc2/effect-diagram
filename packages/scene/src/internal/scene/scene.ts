@@ -13,7 +13,7 @@ import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
 import { isPattern, isText, matchEffect } from "./guards.ts"
 import { boxesOf, lookupOf } from "./marks.ts"
-import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
+import { bounds, finite, flat, ID, move, moveGroup, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { TypeId } from "./sceneTypes.ts"
 import { placed } from "./space.ts"
@@ -120,7 +120,7 @@ export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene
 }
 
 /** The colours an effect paints with: a shadow's, a glow's, a sticker's outline and its shadow, grain's specks. */
-const effectColours: (e: Scene.EffectDef) => ReadonlyArray<string> = /*#__PURE__*/ matchEffect({
+export const effectColours: (e: Scene.EffectDef) => ReadonlyArray<string> = /*#__PURE__*/ matchEffect({
   Shadow: (e) => [e.color],
   Sticker: (e) => (e.shadow === undefined ? [e.color] : [e.color, e.shadow.color]),
   Glow: (e) => [e.color],
@@ -128,12 +128,15 @@ const effectColours: (e: Scene.EffectDef) => ReadonlyArray<string> = /*#__PURE__
   Grain: (e) => (e.color === undefined ? [] : [e.color])
 })
 
+/** The colours a gradient or a pattern paints with: its stops', or its tile's and the ground's under it. */
+export const fillColours = (f: Scene.FillDef): ReadonlyArray<string> =>
+  isPattern(f)
+    ? f.background === undefined ? [f.color] : [f.color, f.background]
+    : Array.map(f.stops, (s) => s.color)
+
 /** The colours a scene's defs paint with: their stops, tiles, shadows, outlines and glows. */
 const coloursOf = (defs: Scene.Defs): ReadonlyArray<string> => [
-  ...Array.flatMap(Record.values(defs.fills ?? {}), (f) =>
-    isPattern(f)
-      ? f.background === undefined ? [f.color] : [f.color, f.background]
-      : Array.map(f.stops, (s) => s.color)),
+  ...Array.flatMap(Record.values(defs.fills ?? {}), fillColours),
   ...Array.flatMap(Record.values(defs.effects ?? {}), effectColours)
 ]
 
@@ -161,6 +164,7 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   Array.forEach(scene.marks, (m) => {
     add(m.paint?.fill)
     add(m.paint?.stroke)
+    if (isText(m)) Array.forEach(Array.flatten(m.pieces ?? []), ({ fill }) => add(fill))
     wears(m.paint?.effect)
   })
   Array.forEach(scene.groups ?? [], (g) => wears(g.effect))
@@ -191,10 +195,7 @@ export const translate = (scene: Scene.Scene, by: Point): Scene.Scene => {
     ...scene,
     points: Record.map(scene.points, (p) => apply(step, p)),
     ...(scene.groups && {
-      groups: Array.map(
-        scene.groups,
-        (g) => held(g.parent) ? g : { ...g, transform: times(step, g.transform ?? ID) }
-      )
+      groups: Array.map(scene.groups, (g) => held(g.parent) ? g : moveGroup(g, by.x, by.y))
     }),
     marks: Array.map(scene.marks, (m) => (held(m.group) ? m : move(m, by.x, by.y)))
   }

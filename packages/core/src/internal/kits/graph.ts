@@ -45,7 +45,7 @@ export const drawPrepared = (
   const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Effect.map(p.picked.engine.run(p.graph, p.spacing, { engines: p.engines }), (placed) => {
     const at = place(p, placed)
-    const c = canvas(p.m)
+    const c = canvas()
     paintGroupsAndLines(p, at, c)
     paintNodes(p, at, c)
     placeLabels(p, at, c)

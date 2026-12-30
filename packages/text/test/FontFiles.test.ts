@@ -33,7 +33,7 @@ describe("the table FontFiles reads", () => {
   it.effect("has the file's units, ascent and descent, and no kerning", () =>
     Effect.gen(function*() {
       const table = yield* tableOf(font({ unitsPerEm: 2048, ascent: 1900, descent: -500 }))
-      expect([table.unitsPerEm, table.ascent, table.descent, table.kern(65, 66)]).toEqual([2048, 1900, -500, 0])
+      expect([table.unitsPerEm, table.ascent, table.descent, table.kern]).toEqual([2048, 1900, -500, undefined])
     }))
 
   it.effect("gives a glyph its advance, and what the face lacks glyph 0's", () =>

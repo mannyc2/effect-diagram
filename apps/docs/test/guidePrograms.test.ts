@@ -13,6 +13,7 @@ import * as DragTesting from "effect-diagram/DragTesting"
 import * as Frames from "effect-diagram/Frames"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
+import * as Look from "effect-diagram/Look"
 import * as Motion from "effect-diagram/Motion"
 import * as Patch from "effect-diagram/Patch"
 import * as Png from "effect-diagram/Png"
@@ -34,6 +35,7 @@ import * as boardMain from "../examples/code/guide-boards.ts"
 import * as repairMain from "../examples/code/guide-check-and-fix.ts"
 import * as shelvesMain from "../examples/code/guide-dragging.ts"
 import * as reelMain from "../examples/code/guide-motion.ts"
+import * as fitsMain from "../examples/code/guide-responsive.ts"
 import * as cardMain from "../examples/code/guide-visual.ts"
 import * as board from "../guides/boards/board.ts"
 import * as repair from "../guides/check-and-fix/repair.ts"
@@ -42,6 +44,7 @@ import * as providers from "../guides/effect/providers.ts"
 import { guides } from "../guides/index.ts"
 import * as reel from "../guides/motion/reel.ts"
 import * as card from "../guides/visual/card.ts"
+import * as pen from "../guides/visual/pen.ts"
 import { read } from "../src/files.ts"
 import { isDragging, isProse, isRect, isText } from "./tags.ts"
 
@@ -69,6 +72,58 @@ const widestText = (scene: Scene.Scene, group: string): number =>
     0,
     Number.max
   )
+
+describe("Drawings that fit: one page for phones and desktops", () => {
+  it.effect("holds a phone's form and a wide one, none past its own width, with the font in it once", () =>
+    Effect.gen(function*() {
+      const { forms, page } = yield* fitsMain.main
+      expect(forms[0]?.from).toBe(320)
+      expect(forms.length).toBeGreaterThan(1)
+      const caps = Array.map([...String.matchAll(page, /style="max-width:([\d.]+)px"/g)], (m) => m[1])
+      expect(caps).toEqual(Array.map(forms, (f) => `${Number.round(f.scene.width, 2)}`))
+      expect(String.split(page, "@font-face")).toHaveLength(2)
+    }))
+
+  it.effect("stands on the look's own canvas, light and dark, as the drawing does", () =>
+    Effect.gen(function*() {
+      const { page } = yield* fitsMain.main
+      expect(page).toContain(`background: light-dark(${Look.standard.light.canvas}, ${Look.standard.dark?.canvas})`)
+      expect(page).toContain("@media (prefers-color-scheme:dark)")
+    }))
+
+  it.effect("gives a graphic of your own a column to a narrow room and a row to a wide one", () =>
+    Effect.gen(function*() {
+      const { graphic } = yield* fitsMain.main
+      expect(graphic).toContain("@container (width < 720px)")
+      expect(graphic).toContain("@container (min-width:720px)")
+      expect(String.split(graphic, "<svg ")).toHaveLength(3)
+    }))
+})
+
+describe("Graphics of your own: the ferries", () => {
+  it.effect("puts each crossing at its hours, in the phone's 302 px and in the desktop's 672", () =>
+    Effect.gen(function*() {
+      const { forms } = yield* cardMain.main
+      expect(Array.map(forms, (f) => [f.from, f.scene.width])).toEqual([[0, 358], [728, 728]])
+      for (const [form, wide] of Array.zip(forms, [302, 672])) {
+        // Seven to thirteen is six hours, inside a pad of 8: Alma leaves at 7:30 for an hour and a half.
+        const alma = Scene.boundsOf(form.scene, ["Alma"])
+        expect(alma.x).toBeCloseTo(8 + 0.5 / 6 * wide, 6)
+        expect(alma.width).toBeCloseTo(1.5 / 6 * wide, 6)
+        const cora = Scene.boundsOf(form.scene, ["Cora"])
+        expect(cora.x + cora.width).toBeCloseTo(8 + 5.5 / 6 * wide, 6)
+        expect(Scene.lint(form.scene)).toEqual([])
+      }
+    }))
+
+  it.effect("is one page's figure, with a name for who doesn't see it and the letters once", () =>
+    Effect.gen(function*() {
+      const { figure } = yield* cardMain.main
+      expect(figure).toContain(">Three ferries in a morning</title>")
+      expect(figure).toContain(">Alma crosses from 7:30 to 9:00, ")
+      expect(String.split(figure, "@font-face")).toHaveLength(2)
+    }))
+})
 
 describe("Graphics of your own: the cards", () => {
   const prose = proseOf("visual")
@@ -157,6 +212,35 @@ describe("Graphics of your own: the cards", () => {
       expect(Array.map(problems, (p) => p.code)).toEqual(["low-contrast", "low-contrast"])
       expect(problems[0]?.message).toContain("on #ffffff in light is 1.14:1, under 4.5:1")
       expect(prose).toContain("`low-contrast` for each: 1.14:1 on white, under 4.5:1")
+    }))
+
+  it.effect("a pen's note: three lines of words, the command in pieces of its own, and a box that holds them", () =>
+    Effect.gen(function*() {
+      const scene = yield* headless(pen.scene)
+      expect(Array.map(scene.marks, (m) => [m.id, m.part])).toEqual([
+        ["note", "note"],
+        ["note#bar", "note"],
+        ["note#words", "note"]
+      ])
+      const words = Option.getOrThrow(Array.findFirst(scene.marks, isText))
+      // The face that measured them is the bundled one, which a page or a picture draws them with.
+      expect(words.font.family).toBe(Look.standard.metrics.font.family)
+      expect(words.lines).toEqual([
+        "Run bun run ready before you push.",
+        "It checks the types, the tests and",
+        "every drawing."
+      ])
+      expect(Array.map(words.pieces?.[0] ?? [], (piece) => [piece.text, piece.font?.weight, piece.fill])).toEqual([
+        ["Run ", undefined, undefined],
+        ["bun run ready", 600, "accent"],
+        [" before you push.", undefined, undefined]
+      ])
+      // Three lines of 14 × 1.25, and 16 px above and below them; the box stands 8 px inside the scene.
+      const box = rectOf(scene, "note")
+      expect([box.x, box.y, box.width, box.height]).toEqual([8, 8, 280, 3 * 14 * 1.25 + 2 * 16])
+      expect([scene.width, scene.height]).toEqual([296, 100.5])
+      expect(prose).toContain("three lines are 52.5 px, and the box, with 16 px above and below them, is 84.5 px tall")
+      expect(Scene.lint(scene)).toEqual([])
     }))
 })
 

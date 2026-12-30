@@ -306,8 +306,10 @@ export const minimize = (program: Program): Answer => {
   // A step that did not pay asks for the simplex's shape before `rho` is halved: the linear functions may be read badly.
   let mends = false
   // A round that only raises the penalty values no point, so rounds are bounded too.
-  for (let round = 0; round < 4 * program.budget && !done(s); round++) {
+  for (let round = 0; round < 4 * program.budget; round++) {
+    // The best point first: it is the one that may be good enough.
     rebase(s)
+    if (done(s)) break
     const slopes: Array<Vector> = []
     for (let k = 0; k < s.values.length; k++) slopes.push(slopeOf(s, k))
     const off = misshapen(s)

@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
 import * as Layer from "effect/Layer"
 import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 
 // ── The program, as spec 08 writes it ─────────────────────────────────────────
 
@@ -126,5 +127,24 @@ describe("golden program 5: a provider swapped in ten lines", () => {
       elkGraphs.splice(0)
       yield* drawAndExport(model41).pipe(Effect.provide(spyWorker))
       expect(elkGraphs).toContain(41)
+    }))
+
+  it.effect("an ELK that cannot lay out is asked twice, and the library's own layout draws the model then", () =>
+    Effect.gen(function*() {
+      const asked: Array<number> = []
+      engineCalls.splice(0)
+      const broken = Elk.ElkWorker.of({
+        connect: Effect.succeed({
+          layout: (graph: unknown) => {
+            asked.push(nodesOf(graph))
+            return Promise.reject(new Error("ELK is down"))
+          }
+        })
+      })
+      const png = yield* drawAndExport(model41).pipe(Effect.provideService(Elk.ElkWorker, broken))
+      expect([png, asked]).toEqual([ENGINE_BYTES, [41, 41]])
+      // Every step is in the picture the engine was handed.
+      const svg = engineCalls.at(-1)?.svg ?? ""
+      expect(Array.filter(model41.nodes, ({ label }) => !String.includes(svg, `${label}<`))).toEqual([])
     }))
 })

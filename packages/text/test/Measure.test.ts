@@ -28,6 +28,27 @@ describe("a measured label's box", () => {
     expect(measure({ text: "ab ab", font }).width).toBe(44)
   })
 
+  it("sets a monospaced family it has no table for at 0.6 em a letter, thin ones too, and a wide sign at an em", () => {
+    const widthIn = (family: string, text: string) => measure({ text, font: { family, size: 15 } }).width
+    // The faces the SVG writer sends to the system's monospaced stack, by their names.
+    for (const family of ["ui-monospace", "JetBrains Mono", "Source Code Pro", "Courier", "Menlo", "Consolas"]) {
+      expect(widthIn(family, "mov eax, [price]")).toBeCloseTo(16 * 9)
+      expect(widthIn(family, "iiii")).toBeCloseTo(4 * 9)
+      expect(widthIn(family, "日本")).toBeCloseTo(2 * 15)
+    }
+    // Any other family without a table is as wide as the default face, whose `i` is thinner than its `m`.
+    for (const family of ["Somebody Sans", "Arial Unicode MS", "Monotype Corsiva"]) {
+      expect(widthIn(family, "iiii")).toBeLessThan(widthIn(family, "mmmm"))
+    }
+    // Which face draws the signs it has no glyph for is still the fallback's to say.
+    const withNoto = Text.fromTables(new Map([["Noto", { ...Text.builtin, has: () => true }]]))
+    const { pieces } = withNoto({ text: "ab 日本", font: { family: "ui-monospace", size: 15, fallback: ["Noto"] } })
+    expect(Array.map(pieces?.[0] ?? [], (p) => [p.text, p.font?.family])).toEqual([["ab ", undefined], [
+      "日本",
+      "Noto"
+    ]])
+  })
+
   it("counts a tab as four spaces", () => {
     expect(measure({ text: "a\tb", font }).width).toBe((6 + 4 * 2 + 5) * 2)
   })
@@ -77,7 +98,8 @@ describe("a label cut to maxLines", () => {
     ["takes the ellipsis where it just fits", "aaa bbb ccc", 4, "aaa…"],
     ["loses characters to make room for the ellipsis", "aaa bbb ccc", 3, "aa…"],
     ["ends no word in a space before the ellipsis", "ab c\nx", 4, "ab…"],
-    ["ends in no hyphen before the ellipsis", "ab-\ncd", undefined, "ab…"],
+    ["keeps a hyphen of its own before the ellipsis", "ab-\ncd", undefined, "ab-…"],
+    ["takes no hyphen of a cut word before the ellipsis", "abcdefgh", 7, "abcdef…"],
     ["is the ellipsis alone where nothing else fits", "a\nb", 0.5, "…"],
     ["takes an ellipsis without a width", "abc\nd", undefined, "abc…"]
   ]
@@ -138,7 +160,12 @@ describe("layerCanvas", () => {
     ["quotes a family", { family: "Geist ED", size: 14 }, "normal 400 14px \"Geist ED\""],
     ["says style and weight", { family: "A", size: 9, style: "italic", weight: 600 }, "italic 600 9px \"A\""],
     ["leaves a generic family bare", { family: " UI-Monospace ", size: 12 }, "normal 400 12px ui-monospace"],
-    ["escapes quotes and backslashes", { family: "a\"b\\c", size: 8 }, "normal 400 8px \"a\\\"b\\\\c\""]
+    ["escapes quotes and backslashes", { family: "a\"b\\c", size: 8 }, "normal 400 8px \"a\\\"b\\\\c\""],
+    [
+      "names what stands in for a family",
+      { family: "Geist ED", size: 14, fallback: ["Noto Sans SC", "sans-serif"] },
+      "normal 400 14px \"Geist ED\", \"Noto Sans SC\", sans-serif"
+    ]
   ]
   for (const [name, font, expected] of families) {
     it.effect(`${name} in what it asks the canvas for`, () =>

@@ -16,7 +16,7 @@ import { files } from "./host.ts"
 /** The default face's regular weight, which the package ships beside its source. */
 const regular = Effect.map(Path.Path, (path) => path.join(import.meta.dirname, "../../render/fonts/geist-400.ttf"))
 const font = (family: string): Text.Font => ({ family, size: 14 })
-const fonts = (paths: Record<string, string>) =>
+const fonts = (paths: Parameters<typeof FontFiles.layer>[0]) =>
   Effect.provide(Effect.service(Text.Fonts), Layer.provide(FontFiles.layer(paths), files))
 /** The platform's files and paths, to write the fonts a test reads. */
 const local = Layer.merge(files, Path.layer)
@@ -29,8 +29,12 @@ const makeSfnt = (opts: {
   readonly hmtxBytes?: Uint8Array
   readonly cmapBytes?: Uint8Array
   readonly headBytes?: Uint8Array
+  /** The weight and the slant the file says it has. */
+  readonly weight?: number
+  readonly italic?: boolean
 }): Uint8Array => {
-  const head = opts.headBytes ?? new Uint8Array(20)
+  const head = opts.headBytes ?? new Uint8Array(opts.italic === undefined ? 20 : 46)
+  if (opts.italic === true) new DataView(head.buffer).setUint16(44, 2)
   if (opts.headBytes === undefined) new DataView(head.buffer).setUint16(18, opts.unitsPerEm ?? 1000)
   const hhea = new Uint8Array(36)
   const hv = new DataView(hhea.buffer)
@@ -45,7 +49,10 @@ const makeSfnt = (opts: {
     return b
   })()
   const cmap = opts.cmapBytes ?? new Uint8Array([0, 0, 0, 0])
+  const os2 = new Uint8Array(6)
+  new DataView(os2.buffer).setUint16(4, opts.weight ?? 0)
   const tables: ReadonlyArray<readonly [string, Uint8Array]> = [
+    ...(opts.weight === undefined ? [] : [["OS/2", os2] as const]),
     ["cmap", cmap],
     ["head", head],
     ["hhea", hhea],
@@ -247,6 +254,46 @@ it.effect("bounds every read by its own table: a short or lying file is a FontEr
     expect(yield* reason("c4-range.ttf", makeSfnt({ cmapBytes: pastEnd }))).toContain(
       "truncated cmap format 4 glyphIdArray"
     )
+  }).pipe(Effect.provide(local)))
+
+it.effect("reads a family of several files: each weight and slant from the file that says it is the nearest", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "fontfiles-family-" })
+    /** A face whose every character is `advance` thousandths of an em wide. */
+    const write = (name: string, advance: number, weight: number, italic = false) => {
+      const hmtxBytes = new Uint8Array(4)
+      new DataView(hmtxBytes.buffer).setUint16(0, advance)
+      const file = path.join(dir, name)
+      return Effect.as(fs.writeFile(file, makeSfnt({ numHMetrics: 1, hmtxBytes, weight, italic })), file)
+    }
+    const family = yield* fonts({
+      Brand: [
+        yield* write("bold.ttf", 700, 700),
+        yield* write("regular.ttf", 400, 400),
+        yield* write("medium.ttf", 500, 500),
+        yield* write("italic.ttf", 440, 400, true)
+      ]
+    })
+    const measure = Text.fromTables(new Map([["Brand", yield* family.table({ family: "Brand", size: 10 })]]))
+    /** The width of ten characters at 10 px: a tenth of a face's own number. */
+    const wide = (cut: Partial<Text.Font>) =>
+      measure({ text: "aaaaaaaaaa", font: { family: "Brand", size: 10, ...cut } }).width
+    expect(wide({})).toBeCloseTo(40)
+    expect(wide({ weight: 700 })).toBeCloseTo(70)
+    expect(wide({ style: "italic" })).toBeCloseTo(44)
+    // As CSS picks them: 450 looks to 500 first, 300 to what is lighter and then heavier, 600 to what is heavier.
+    expect(wide({ weight: 450 })).toBeCloseTo(50)
+    expect(wide({ weight: 300 })).toBeCloseTo(40)
+    expect(wide({ weight: 600 })).toBeCloseTo(70)
+    // The only italic there is, also at a weight it has not.
+    expect(wide({ weight: 700, style: "italic" })).toBeCloseTo(44)
+    // And the file each is drawn from is the one it is measured with.
+    const src = (cut: Partial<Text.Font>) =>
+      Effect.map(family.inline({ family: "Brand", size: 10, ...cut }), (f) => f.src)
+    expect(yield* src({ weight: 600 })).toBe(yield* src({ weight: 700 }))
+    expect(yield* src({ weight: 700 })).not.toBe(yield* src({}))
   }).pipe(Effect.provide(local)))
 
 /** A font whose every character is `thousandths` of an em wide. */

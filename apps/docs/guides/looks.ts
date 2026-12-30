@@ -20,9 +20,10 @@ export const guide: Guide = {
         text(
           "schemes-what",
           "A scene carries both palettes, light and dark, as colour tokens. Writing it, pick one, " +
-            "`scheme: \"light\"` or `\"dark\"`, or leave the choice to the reader with `\"auto\"`: each colour is " +
-            "then a CSS `light-dark()`, so the page's `color-scheme` and the reader's setting decide. Nothing is " +
-            "laid out again for either."
+            "`scheme: \"light\"` or `\"dark\"`, or leave the choice to the reader with `\"auto\"`: the SVG then holds " +
+            "both, and the reader's own setting (`prefers-color-scheme`) decides. A page with a switch of its own asks " +
+            "for `\"attribute\"`, which goes by `data-theme=\"dark\"` on anything round the drawing. Nothing is laid out " +
+            "again for either."
         ),
         shows("light-dark", "look-light-dark-system"),
         section("tokens", "A theme from design tokens"),

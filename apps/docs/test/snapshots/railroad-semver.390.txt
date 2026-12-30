@@ -7,13 +7,13 @@ edge #565e69 #989fa8
 surface #ffffff #191d23
 text #1a2028 #eceff2
 title Text 16 37.1 start "SemVer 2.0.0 grammar" widths=223.4 font=20/600 "Geist ED" fill=text
-rules/valid-semver#track Path 20 98.3 26.7 98.3 33.3 98.3 40 98.3 40 98.3 42.7 98.3 45.3 98.3 48 98.3 48 98.3 48 98.3 48 98.3 50.7 98.3 53.3 98.3 56 98.3 158.2 98.3 215.2 98.3 272.2 98.3 329.2 98.3 329.2 98.3 329.2 98.3 329.2 98.3 331.8 98.3 334.5 98.3 337.2 98.3 40 98.3 40 98.3 40 98.3 40 98.3 44.4 98.3 48 101.9 48 106.3 48 113 48 119.7 48 126.3 48 130.7 51.6 134.3 56 134.3 56 134.3 56 134.3 56 134.3 158.2 134.3 162.2 134.3 166.2 134.3 170.2 134.3 198.2 134.3 202.2 134.3 206.2 134.3 210.2 134.3 305.2 134.3 310.5 134.3 315.8 134.3 321.2 134.3 325.6 134.3 329.2 130.7 329.2 126.3 329.2 119.7 329.2 113 329.2 106.3 329.2 101.9 332.7 98.3 337.2 98.3 337.2 98.3 337.2 98.3 337.2 98.3 40 98.3 40 98.3 40 98.3 40 98.3 44.4 98.3 48 101.9 48 106.3 48 125 48 143.7 48 162.3 48 166.7 51.6 170.3 56 170.3 56 170.3 56 170.3 56 170.3 158.2 170.3 162.2 170.3 166.2 170.3 170.2 170.3 198.2 170.3 202.2 170.3 206.2 170.3 210.2 170.3 262.1 170.3 281.8 170.3 301.5 170.3 321.2 170.3 325.6 170.3 329.2 166.7 329.2 162.3 329.2 143.7 329.2 125 329.2 106.3 329.2 101.9 332.7 98.3 337.2 98.3 337.2 98.3 337.2 98.3 337.2 98.3 40 98.3 40 98.3 40 98.3 40 98.3 44.4 98.3 48 101.9 48 106.3 48 137 48 167.7 48 198.3 48 202.7 51.6 206.3 56 206.3 56 206.3 56 206.3 56 206.3 56 206.3 58.7 206.3 61.3 206.3 64 206.3 166.2 206.3 170.2 206.3 174.2 206.3 178.2 206.3 206.2 206.3 210.2 206.3 214.2 206.3 218.2 206.3 313.2 206.3 313.2 206.3 313.2 206.3 313.2 206.3 317.6 206.3 321.2 209.9 321.2 214.3 321.2 216.3 321.2 218.3 321.2 220.3 321.2 224.7 317.6 228.3 313.2 228.3 230.1 228.3 147.1 228.3 64 228.3 59.6 228.3 56 231.9 56 236.3 56 238.3 56 240.3 56 242.3 56 246.7 59.6 250.3 64 250.3 64 250.3 64 250.3 64 250.3 92 250.3 96 250.3 100 250.3 104 250.3 155.9 250.3 211 250.3 266.1 250.3 321.2 250.3 321.2 250.3 321.2 250.3 321.2 250.3 321.2 250.3 325.6 250.3 329.2 246.7 329.2 242.3 329.2 197 329.2 151.7 329.2 106.3 329.2 101.9 332.7 98.3 337.2 98.3 337.2 98.3 337.2 98.3 337.2 98.3 337.2 98.3 341.2 98.3 345.2 98.3 349.2 98.3 fill=none stroke=edge strokeWidth=1.5
-rules/valid-semver Rect 16 58.3 337.2 206 fill=none
-rules/version-core#track Path 20 324.3 26.7 324.3 33.3 324.3 40 324.3 97 324.3 101 324.3 105 324.3 109 324.3 137 324.3 141 324.3 145 324.3 149 324.3 206.1 324.3 210.1 324.3 214.1 324.3 218.1 324.3 246.1 324.3 250.1 324.3 254.1 324.3 258.1 324.3 315.4 324.3 319.4 324.3 323.4 324.3 327.4 324.3 fill=none stroke=edge strokeWidth=1.5
-rules/version-core Rect 16 284.3 315.4 54 fill=none
+rules/valid-semver#track Path 20 98.3 26.7 98.3 33.3 98.3 40 98.3 40 98.3 42.7 98.3 45.3 98.3 48 98.3 48 98.3 48 98.3 48 98.3 50.7 98.3 53.3 98.3 56 98.3 158.2 98.3 215.3 98.3 272.4 98.3 329.6 98.3 329.6 98.3 329.6 98.3 329.6 98.3 332.2 98.3 334.9 98.3 337.6 98.3 40 98.3 40 98.3 40 98.3 40 98.3 44.4 98.3 48 101.9 48 106.3 48 113 48 119.7 48 126.3 48 130.7 51.6 134.3 56 134.3 56 134.3 56 134.3 56 134.3 158.2 134.3 162.2 134.3 166.2 134.3 170.2 134.3 198.6 134.3 202.6 134.3 206.6 134.3 210.6 134.3 305.6 134.3 310.9 134.3 316.2 134.3 321.6 134.3 326 134.3 329.6 130.7 329.6 126.3 329.6 119.7 329.6 113 329.6 106.3 329.6 101.9 333.1 98.3 337.6 98.3 337.6 98.3 337.6 98.3 337.6 98.3 40 98.3 40 98.3 40 98.3 40 98.3 44.4 98.3 48 101.9 48 106.3 48 125 48 143.7 48 162.3 48 166.7 51.6 170.3 56 170.3 56 170.3 56 170.3 56 170.3 158.2 170.3 162.2 170.3 166.2 170.3 170.2 170.3 198.6 170.3 202.6 170.3 206.6 170.3 210.6 170.3 262.5 170.3 282.2 170.3 301.9 170.3 321.6 170.3 326 170.3 329.6 166.7 329.6 162.3 329.6 143.7 329.6 125 329.6 106.3 329.6 101.9 333.1 98.3 337.6 98.3 337.6 98.3 337.6 98.3 337.6 98.3 40 98.3 40 98.3 40 98.3 40 98.3 44.4 98.3 48 101.9 48 106.3 48 137 48 167.7 48 198.3 48 202.7 51.6 206.3 56 206.3 56 206.3 56 206.3 56 206.3 56 206.3 58.7 206.3 61.3 206.3 64 206.3 166.2 206.3 170.2 206.3 174.2 206.3 178.2 206.3 206.6 206.3 210.6 206.3 214.6 206.3 218.6 206.3 313.6 206.3 313.6 206.3 313.6 206.3 313.6 206.3 318 206.3 321.6 209.9 321.6 214.3 321.6 216.3 321.6 218.3 321.6 220.3 321.6 224.7 318 228.3 313.6 228.3 230.4 228.3 147.2 228.3 64 228.3 59.6 228.3 56 231.9 56 236.3 56 238.3 56 240.3 56 242.3 56 246.7 59.6 250.3 64 250.3 64 250.3 64 250.3 64 250.3 92.4 250.3 96.4 250.3 100.4 250.3 104.4 250.3 156.3 250.3 211.4 250.3 266.5 250.3 321.6 250.3 321.6 250.3 321.6 250.3 321.6 250.3 321.6 250.3 326 250.3 329.6 246.7 329.6 242.3 329.6 197 329.6 151.7 329.6 106.3 329.6 101.9 333.1 98.3 337.6 98.3 337.6 98.3 337.6 98.3 337.6 98.3 337.6 98.3 341.6 98.3 345.6 98.3 349.6 98.3 fill=none stroke=edge strokeWidth=1.5
+rules/valid-semver Rect 16 58.3 337.6 206 fill=none
+rules/version-core#track Path 20 324.3 26.7 324.3 33.3 324.3 40 324.3 97 324.3 101 324.3 105 324.3 109 324.3 137.4 324.3 141.4 324.3 145.4 324.3 149.4 324.3 206.5 324.3 210.5 324.3 214.5 324.3 218.5 324.3 246.9 324.3 250.9 324.3 254.9 324.3 258.9 324.3 316.2 324.3 320.2 324.3 324.2 324.3 328.2 324.3 fill=none stroke=edge strokeWidth=1.5
+rules/version-core Rect 16 284.3 316.2 54 fill=none
 rules/pre-release#track Path 20 398.3 26.7 398.3 33.3 398.3 40 398.3 306.3 398.3 310.3 398.3 314.3 398.3 318.3 398.3 fill=none stroke=edge strokeWidth=1.5
 rules/pre-release Rect 16 358.3 306.3 54 fill=none
-rules/dot-separated-pre-release-identifiers#track Path 20 472.3 26.7 472.3 33.3 472.3 40 472.3 40 472.3 42.7 472.3 45.3 472.3 48 472.3 48 472.3 48 472.3 48 472.3 50.7 472.3 53.3 472.3 56 472.3 215.6 472.3 259.1 472.3 302.7 472.3 346.3 472.3 346.3 472.3 346.3 472.3 346.3 472.3 349 472.3 351.6 472.3 354.3 472.3 40 472.3 40 472.3 40 472.3 40 472.3 44.4 472.3 48 475.9 48 480.3 48 487 48 493.7 48 500.3 48 504.7 51.6 508.3 56 508.3 56 508.3 56 508.3 56 508.3 56 508.3 58.7 508.3 61.3 508.3 64 508.3 223.6 508.3 227.6 508.3 231.6 508.3 235.6 508.3 263.6 508.3 263.6 508.3 263.6 508.3 263.6 508.3 268 508.3 271.6 511.9 271.6 516.3 271.6 518.3 271.6 520.3 271.6 522.3 271.6 526.7 268 530.3 263.6 530.3 197 530.3 130.5 530.3 64 530.3 59.6 530.3 56 533.9 56 538.3 56 540.3 56 542.3 56 544.3 56 548.7 59.6 552.3 64 552.3 64 552.3 64 552.3 64 552.3 330.3 552.3 333 552.3 335.6 552.3 338.3 552.3 338.3 552.3 338.3 552.3 338.3 552.3 338.3 552.3 342.7 552.3 346.3 548.7 346.3 544.3 346.3 523 346.3 501.7 346.3 480.3 346.3 475.9 349.9 472.3 354.3 472.3 354.3 472.3 354.3 472.3 354.3 472.3 354.3 472.3 358.3 472.3 362.3 472.3 366.3 472.3 fill=none stroke=edge strokeWidth=1.5
+rules/dot-separated-pre-release-identifiers#track Path 20 472.3 26.7 472.3 33.3 472.3 40 472.3 40 472.3 42.7 472.3 45.3 472.3 48 472.3 48 472.3 48 472.3 48 472.3 50.7 472.3 53.3 472.3 56 472.3 215.6 472.3 259.1 472.3 302.7 472.3 346.3 472.3 346.3 472.3 346.3 472.3 346.3 472.3 349 472.3 351.6 472.3 354.3 472.3 40 472.3 40 472.3 40 472.3 40 472.3 44.4 472.3 48 475.9 48 480.3 48 487 48 493.7 48 500.3 48 504.7 51.6 508.3 56 508.3 56 508.3 56 508.3 56 508.3 56 508.3 58.7 508.3 61.3 508.3 64 508.3 223.6 508.3 227.6 508.3 231.6 508.3 235.6 508.3 264 508.3 264 508.3 264 508.3 264 508.3 268.4 508.3 272 511.9 272 516.3 272 518.3 272 520.3 272 522.3 272 526.7 268.4 530.3 264 530.3 197.3 530.3 130.7 530.3 64 530.3 59.6 530.3 56 533.9 56 538.3 56 540.3 56 542.3 56 544.3 56 548.7 59.6 552.3 64 552.3 64 552.3 64 552.3 64 552.3 330.3 552.3 333 552.3 335.6 552.3 338.3 552.3 338.3 552.3 338.3 552.3 338.3 552.3 338.3 552.3 342.7 552.3 346.3 548.7 346.3 544.3 346.3 523 346.3 501.7 346.3 480.3 346.3 475.9 349.9 472.3 354.3 472.3 354.3 472.3 354.3 472.3 354.3 472.3 354.3 472.3 358.3 472.3 362.3 472.3 366.3 472.3 fill=none stroke=edge strokeWidth=1.5
 rules/dot-separated-pre-release-identifiers Rect 16 432.3 354.3 134 fill=none
 rules/build#track Path 20 626.3 26.7 626.3 33.3 626.3 40 626.3 263.2 626.3 267.2 626.3 271.2 626.3 275.2 626.3 fill=none stroke=edge strokeWidth=1.5
 rules/build Rect 16 586.3 263.2 54 fill=none
@@ -21,7 +21,7 @@ rules/pre-release-identifier#track Path 20 700.3 26.7 700.3 33.3 700.3 40 700.3 
 rules/pre-release-identifier Rect 16 660.3 244.9 90 fill=none
 rules/build-identifier#track Path 20 810.3 26.7 810.3 33.3 810.3 40 810.3 40 810.3 42.7 810.3 45.3 810.3 48 810.3 48 810.3 48 810.3 48 810.3 50.7 810.3 53.3 810.3 56 810.3 228.9 810.3 231.6 810.3 234.3 810.3 236.9 810.3 236.9 810.3 236.9 810.3 236.9 810.3 239.6 810.3 242.3 810.3 244.9 810.3 40 810.3 40 810.3 40 810.3 40 810.3 44.4 810.3 48 813.9 48 818.3 48 825 48 831.7 48 838.3 48 842.7 51.6 846.3 56 846.3 56 846.3 56 846.3 56 846.3 112.2 846.3 151.1 846.3 190 846.3 228.9 846.3 233.3 846.3 236.9 842.7 236.9 838.3 236.9 831.7 236.9 825 236.9 818.3 236.9 813.9 240.5 810.3 244.9 810.3 244.9 810.3 244.9 810.3 244.9 810.3 244.9 810.3 248.9 810.3 252.9 810.3 256.9 810.3 fill=none stroke=edge strokeWidth=1.5
 rules/build-identifier Rect 16 770.3 244.9 90 fill=none
-rules/numeric-identifier#track Path 20 920.3 26.7 920.3 33.3 920.3 40 920.3 40 920.3 42.7 920.3 45.3 920.3 48 920.3 48 920.3 48 920.3 48 920.3 50.7 920.3 53.3 920.3 56 920.3 85.3 920.3 136.3 920.3 187.4 920.3 238.4 920.3 238.4 920.3 238.4 920.3 238.4 920.3 241.1 920.3 243.7 920.3 246.4 920.3 40 920.3 40 920.3 40 920.3 40 920.3 44.4 920.3 48 923.9 48 928.3 48 935 48 941.7 48 948.3 48 952.7 51.6 956.3 56 956.3 56 956.3 56 956.3 56 956.3 162.1 956.3 184.9 956.3 207.6 956.3 230.4 956.3 234.8 956.3 238.4 952.7 238.4 948.3 238.4 941.7 238.4 935 238.4 928.3 238.4 923.9 242 920.3 246.4 920.3 246.4 920.3 246.4 920.3 246.4 920.3 40 920.3 40 920.3 40 920.3 40 920.3 44.4 920.3 48 923.9 48 928.3 48 947 48 965.7 48 984.3 48 988.7 51.6 992.3 56 992.3 56 992.3 56 992.3 56 992.3 162.1 992.3 166.1 992.3 170.1 992.3 174.1 992.3 230.4 992.3 230.4 992.3 230.4 992.3 230.4 992.3 234.8 992.3 238.4 988.7 238.4 984.3 238.4 965.7 238.4 947 238.4 928.3 238.4 923.9 242 920.3 246.4 920.3 246.4 920.3 246.4 920.3 246.4 920.3 246.4 920.3 250.4 920.3 254.4 920.3 258.4 920.3 fill=none stroke=edge strokeWidth=1.5
+rules/numeric-identifier#track Path 20 920.3 26.7 920.3 33.3 920.3 40 920.3 40 920.3 42.7 920.3 45.3 920.3 48 920.3 48 920.3 48 920.3 48 920.3 50.7 920.3 53.3 920.3 56 920.3 84.4 920.3 135.7 920.3 187.1 920.3 238.4 920.3 238.4 920.3 238.4 920.3 238.4 920.3 241.1 920.3 243.7 920.3 246.4 920.3 40 920.3 40 920.3 40 920.3 40 920.3 44.4 920.3 48 923.9 48 928.3 48 935 48 941.7 48 948.3 48 952.7 51.6 956.3 56 956.3 56 956.3 56 956.3 56 956.3 162.1 956.3 184.9 956.3 207.6 956.3 230.4 956.3 234.8 956.3 238.4 952.7 238.4 948.3 238.4 941.7 238.4 935 238.4 928.3 238.4 923.9 242 920.3 246.4 920.3 246.4 920.3 246.4 920.3 246.4 920.3 40 920.3 40 920.3 40 920.3 40 920.3 44.4 920.3 48 923.9 48 928.3 48 947 48 965.7 48 984.3 48 988.7 51.6 992.3 56 992.3 56 992.3 56 992.3 56 992.3 162.1 992.3 166.1 992.3 170.1 992.3 174.1 992.3 230.4 992.3 230.4 992.3 230.4 992.3 230.4 992.3 234.8 992.3 238.4 988.7 238.4 984.3 238.4 965.7 238.4 947 238.4 928.3 238.4 923.9 242 920.3 246.4 920.3 246.4 920.3 246.4 920.3 246.4 920.3 246.4 920.3 250.4 920.3 254.4 920.3 258.4 920.3 fill=none stroke=edge strokeWidth=1.5
 rules/numeric-identifier Rect 16 880.3 246.4 126 fill=none
 rules/alphanumeric-identifier#track Path 20 1066.3 26.7 1066.3 33.3 1066.3 40 1066.3 40 1066.3 42.7 1066.3 45.3 1066.3 48 1066.3 48 1066.3 48 1066.3 48 1066.3 50.7 1066.3 53.3 1066.3 56 1066.3 135.1 1066.3 198.7 1066.3 262.3 1066.3 325.8 1066.3 325.8 1066.3 325.8 1066.3 325.8 1066.3 328.5 1066.3 331.1 1066.3 333.8 1066.3 40 1066.3 40 1066.3 40 1066.3 40 1066.3 44.4 1066.3 48 1069.9 48 1074.3 48 1081 48 1087.7 48 1094.3 48 1098.7 51.6 1102.3 56 1102.3 56 1102.3 56 1102.3 56 1102.3 135.1 1102.3 139.1 1102.3 143.1 1102.3 147.1 1102.3 301.8 1102.3 307.1 1102.3 312.5 1102.3 317.8 1102.3 322.2 1102.3 325.8 1098.7 325.8 1094.3 325.8 1087.7 325.8 1081 325.8 1074.3 325.8 1069.9 329.4 1066.3 333.8 1066.3 333.8 1066.3 333.8 1066.3 333.8 1066.3 40 1066.3 40 1066.3 40 1066.3 40 1066.3 44.4 1066.3 48 1069.9 48 1074.3 48 1093 48 1111.7 48 1130.3 48 1134.7 51.6 1138.3 56 1138.3 56 1138.3 56 1138.3 56 1138.3 210.7 1138.3 214.7 1138.3 218.7 1138.3 222.7 1138.3 301.8 1138.3 307.1 1138.3 312.5 1138.3 317.8 1138.3 322.2 1138.3 325.8 1134.7 325.8 1130.3 325.8 1111.7 325.8 1093 325.8 1074.3 325.8 1069.9 329.4 1066.3 333.8 1066.3 333.8 1066.3 333.8 1066.3 333.8 1066.3 40 1066.3 40 1066.3 40 1066.3 40 1066.3 44.4 1066.3 48 1069.9 48 1074.3 48 1105 48 1135.7 48 1166.3 48 1170.7 51.6 1174.3 56 1174.3 56 1174.3 56 1174.3 56 1174.3 56 1174.3 58.7 1174.3 61.3 1174.3 64 1174.3 218.7 1174.3 222.7 1174.3 226.7 1174.3 230.7 1174.3 309.8 1174.3 309.8 1174.3 309.8 1174.3 309.8 1174.3 314.2 1174.3 317.8 1177.9 317.8 1182.3 317.8 1184.3 317.8 1186.3 317.8 1188.3 317.8 1192.7 314.2 1196.3 309.8 1196.3 227.9 1196.3 145.9 1196.3 64 1196.3 59.6 1196.3 56 1199.9 56 1204.3 56 1206.3 56 1208.3 56 1210.3 56 1214.7 59.6 1218.3 64 1218.3 64 1218.3 64 1218.3 64 1218.3 218.7 1218.3 251.7 1218.3 284.8 1218.3 317.8 1218.3 317.8 1218.3 317.8 1218.3 317.8 1218.3 317.8 1218.3 322.2 1218.3 325.8 1214.7 325.8 1210.3 325.8 1165 325.8 1119.7 325.8 1074.3 325.8 1069.9 329.4 1066.3 333.8 1066.3 333.8 1066.3 333.8 1066.3 333.8 1066.3 333.8 1066.3 337.8 1066.3 341.8 1066.3 345.8 1066.3 fill=none stroke=edge strokeWidth=1.5
 rules/alphanumeric-identifier Rect 16 1026.3 333.8 206 fill=none
@@ -31,42 +31,42 @@ rules/valid-semver#1 Rect 56 84.3 102.2 28 r8 fill=surface stroke=border strokeW
 rules/valid-semver#1.label Text 107.1 103.3 middle "version-core" widths=82.2 font=14/400 "Geist ED" fill=text
 rules/valid-semver#2 Rect 56 120.3 102.2 28 r8 fill=surface stroke=border strokeWidth=1
 rules/valid-semver#2.label Text 107.1 139.3 middle "version-core" widths=82.2 font=14/400 "Geist ED" fill=text
-rules/valid-semver#3 Rect 170.2 120.3 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
-rules/valid-semver#3.label Text 184.2 139.3 middle "-" widths=5.9 font=14/400 "ui-monospace" fill=text
-rules/valid-semver#4 Rect 210.2 120.3 95 28 r8 fill=surface stroke=border strokeWidth=1
-rules/valid-semver#4.label Text 257.7 139.3 middle "pre-release" widths=75 font=14/400 "Geist ED" fill=text
+rules/valid-semver#3 Rect 170.2 120.3 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/valid-semver#3.label Text 184.4 139.3 middle "-" widths=8.4 font=14/400 "ui-monospace" fill=text
+rules/valid-semver#4 Rect 210.6 120.3 95 28 r8 fill=surface stroke=border strokeWidth=1
+rules/valid-semver#4.label Text 258.1 139.3 middle "pre-release" widths=75 font=14/400 "Geist ED" fill=text
 rules/valid-semver#5 Rect 56 156.3 102.2 28 r8 fill=surface stroke=border strokeWidth=1
 rules/valid-semver#5.label Text 107.1 175.3 middle "version-core" widths=82.2 font=14/400 "Geist ED" fill=text
-rules/valid-semver#6 Rect 170.2 156.3 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
-rules/valid-semver#6.label Text 184.2 175.3 middle "+" widths=7.8 font=14/400 "ui-monospace" fill=text
-rules/valid-semver#7 Rect 210.2 156.3 51.9 28 r8 fill=surface stroke=border strokeWidth=1
-rules/valid-semver#7.label Text 236.1 175.3 middle "build" widths=31.9 font=14/400 "Geist ED" fill=text
+rules/valid-semver#6 Rect 170.2 156.3 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/valid-semver#6.label Text 184.4 175.3 middle "+" widths=8.4 font=14/400 "ui-monospace" fill=text
+rules/valid-semver#7 Rect 210.6 156.3 51.9 28 r8 fill=surface stroke=border strokeWidth=1
+rules/valid-semver#7.label Text 236.5 175.3 middle "build" widths=31.9 font=14/400 "Geist ED" fill=text
 rules/valid-semver#8 Rect 64 192.3 102.2 28 r8 fill=surface stroke=border strokeWidth=1
 rules/valid-semver#8.label Text 115.1 211.3 middle "version-core" widths=82.2 font=14/400 "Geist ED" fill=text
-rules/valid-semver#9 Rect 178.2 192.3 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
-rules/valid-semver#9.label Text 192.2 211.3 middle "-" widths=5.9 font=14/400 "ui-monospace" fill=text
-rules/valid-semver#10 Rect 218.2 192.3 95 28 r8 fill=surface stroke=border strokeWidth=1
-rules/valid-semver#10.label Text 265.7 211.3 middle "pre-release" widths=75 font=14/400 "Geist ED" fill=text
-rules/valid-semver#11 Rect 64 236.3 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
-rules/valid-semver#11.label Text 78 255.3 middle "+" widths=7.8 font=14/400 "ui-monospace" fill=text
-rules/valid-semver#12 Rect 104 236.3 51.9 28 r8 fill=surface stroke=border strokeWidth=1
-rules/valid-semver#12.label Text 129.9 255.3 middle "build" widths=31.9 font=14/400 "Geist ED" fill=text
+rules/valid-semver#9 Rect 178.2 192.3 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/valid-semver#9.label Text 192.4 211.3 middle "-" widths=8.4 font=14/400 "ui-monospace" fill=text
+rules/valid-semver#10 Rect 218.6 192.3 95 28 r8 fill=surface stroke=border strokeWidth=1
+rules/valid-semver#10.label Text 266.1 211.3 middle "pre-release" widths=75 font=14/400 "Geist ED" fill=text
+rules/valid-semver#11 Rect 64 236.3 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/valid-semver#11.label Text 78.2 255.3 middle "+" widths=8.4 font=14/400 "ui-monospace" fill=text
+rules/valid-semver#12 Rect 104.4 236.3 51.9 28 r8 fill=surface stroke=border strokeWidth=1
+rules/valid-semver#12.label Text 130.3 255.3 middle "build" widths=31.9 font=14/400 "Geist ED" fill=text
 rules/valid-semver#name Text 16 73.3 start "valid-semver" widths=89.4 font=14/600 "Geist ED" fill=text
 rules/valid-semver#start Ellipse 20 98.3 4 4 fill=edge
-rules/valid-semver#end Ellipse 349.2 98.3 4 4 fill=edge
+rules/valid-semver#end Ellipse 349.6 98.3 4 4 fill=edge
 rules/version-core#1 Rect 40 310.3 57 28 r8 fill=surface stroke=border strokeWidth=1
 rules/version-core#1.label Text 68.5 329.3 middle "major" widths=37 font=14/400 "Geist ED" fill=text
-rules/version-core#2 Rect 109 310.3 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
-rules/version-core#2.label Text 123 329.3 middle "." widths=2.8 font=14/400 "ui-monospace" fill=text
-rules/version-core#3 Rect 149 310.3 57.2 28 r8 fill=surface stroke=border strokeWidth=1
-rules/version-core#3.label Text 177.5 329.3 middle "minor" widths=37.2 font=14/400 "Geist ED" fill=text
-rules/version-core#4 Rect 218.1 310.3 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
-rules/version-core#4.label Text 232.1 329.3 middle "." widths=2.8 font=14/400 "ui-monospace" fill=text
-rules/version-core#5 Rect 258.1 310.3 57.3 28 r8 fill=surface stroke=border strokeWidth=1
-rules/version-core#5.label Text 286.8 329.3 middle "patch" widths=37.3 font=14/400 "Geist ED" fill=text
+rules/version-core#2 Rect 109 310.3 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/version-core#2.label Text 123.2 329.3 middle "." widths=8.4 font=14/400 "ui-monospace" fill=text
+rules/version-core#3 Rect 149.4 310.3 57.2 28 r8 fill=surface stroke=border strokeWidth=1
+rules/version-core#3.label Text 177.9 329.3 middle "minor" widths=37.2 font=14/400 "Geist ED" fill=text
+rules/version-core#4 Rect 218.5 310.3 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/version-core#4.label Text 232.7 329.3 middle "." widths=8.4 font=14/400 "ui-monospace" fill=text
+rules/version-core#5 Rect 258.9 310.3 57.3 28 r8 fill=surface stroke=border strokeWidth=1
+rules/version-core#5.label Text 287.6 329.3 middle "patch" widths=37.3 font=14/400 "Geist ED" fill=text
 rules/version-core#name Text 16 299.3 start "version-core" widths=87 font=14/600 "Geist ED" fill=text
 rules/version-core#start Ellipse 20 324.3 4 4 fill=edge
-rules/version-core#end Ellipse 327.4 324.3 4 4 fill=edge
+rules/version-core#end Ellipse 328.2 324.3 4 4 fill=edge
 rules/pre-release#1 Rect 40 384.3 266.3 28 r8 fill=surface stroke=border strokeWidth=1
 rules/pre-release#1.label Text 173.1 403.3 middle "dot-separated-pre-release-identifiers" widths=246.3 font=14/400 "Geist ED" fill=text
 rules/pre-release#name Text 16 373.3 start "pre-release" widths=79.1 font=14/600 "Geist ED" fill=text
@@ -76,8 +76,8 @@ rules/dot-separated-pre-release-identifiers#1 Rect 56 458.3 159.6 28 r8 fill=sur
 rules/dot-separated-pre-release-identifiers#1.label Text 135.8 477.3 middle "pre-release-identifier" widths=139.6 font=14/400 "Geist ED" fill=text
 rules/dot-separated-pre-release-identifiers#2 Rect 64 494.3 159.6 28 r8 fill=surface stroke=border strokeWidth=1
 rules/dot-separated-pre-release-identifiers#2.label Text 143.8 513.3 middle "pre-release-identifier" widths=139.6 font=14/400 "Geist ED" fill=text
-rules/dot-separated-pre-release-identifiers#3 Rect 235.6 494.3 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
-rules/dot-separated-pre-release-identifiers#3.label Text 249.6 513.3 middle "." widths=2.8 font=14/400 "ui-monospace" fill=text
+rules/dot-separated-pre-release-identifiers#3 Rect 235.6 494.3 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/dot-separated-pre-release-identifiers#3.label Text 249.8 513.3 middle "." widths=8.4 font=14/400 "ui-monospace" fill=text
 rules/dot-separated-pre-release-identifiers#4 Rect 64 538.3 266.3 28 r8 fill=surface stroke=border strokeWidth=1
 rules/dot-separated-pre-release-identifiers#4.label Text 197.1 557.3 middle "dot-separated-pre-release-identifiers" widths=246.3 font=14/400 "Geist ED" fill=text
 rules/dot-separated-pre-release-identifiers#name Text 16 447.3 start "dot-separated-pre-release-identifiers" widths=259.8 font=14/600 "Geist ED" fill=text
@@ -102,8 +102,8 @@ rules/build-identifier#2.label Text 84.1 851.3 middle "digits" widths=36.2 font=
 rules/build-identifier#name Text 16 785.3 start "build-identifier" widths=102.2 font=14/600 "Geist ED" fill=text
 rules/build-identifier#start Ellipse 20 810.3 4 4 fill=edge
 rules/build-identifier#end Ellipse 256.9 810.3 4 4 fill=edge
-rules/numeric-identifier#1 Rect 56 906.3 29.3 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
-rules/numeric-identifier#1.label Text 70.6 925.3 middle "0" widths=9.3 font=14/400 "ui-monospace" fill=text
+rules/numeric-identifier#1 Rect 56 906.3 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/numeric-identifier#1.label Text 70.2 925.3 middle "0" widths=8.4 font=14/400 "ui-monospace" fill=text
 rules/numeric-identifier#2 Rect 56 942.3 106.1 28 r8 fill=surface stroke=border strokeWidth=1
 rules/numeric-identifier#2.label Text 109.1 961.3 middle "positive-digit" widths=86.1 font=14/400 "Geist ED" fill=text
 rules/numeric-identifier#3 Rect 56 978.3 106.1 28 r8 fill=surface stroke=border strokeWidth=1

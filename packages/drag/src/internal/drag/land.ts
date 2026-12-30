@@ -326,11 +326,12 @@ export const landVary = <M, A>(
   if (v.wanted === undefined && params !== v.params && !sameNumbers(v, params, v.params)) v.wanted = v.params
 }
 
-/** A start the drag went on from: its state, and the action from the press to it and its keys. */
+/** A start the drag went on from: its state, and the action from the press to it, its keys and its words. */
 export interface Frame<M, A> {
   readonly model: M
   readonly before: A | undefined
   readonly beforeKeys: ReadonlyArray<string>
+  readonly beforeLabel: string
 }
 
 /** The most starts a drag keeps to go back to: a chain through states without end goes on, and holds no more. */
@@ -382,16 +383,23 @@ export const switched = <M, A>(
   if (from === undefined) return undefined
   const { leaf, model, scene } = from
   const spec = leaf.follow !== undefined ? make(leaf.follow(model)) : respec(model, scene, leaf.part)
-  const here: Frame<M, A> = { model: m.model, before: m.before, beforeKeys: m.beforeKeys }
+  const { before, beforeKeys, beforeLabel } = m
+  const here: Frame<M, A> = { model: m.model, before, beforeKeys, beforeLabel }
   const frames = goneOn(stack, here)
   const back = Array.findFirstIndex(frames, (f) => Equal.equals(f.model, model))
   const frame = Option.match(back, {
     onNone: () => ({
-      before: m.before === undefined ? leaf.choice.action : (m.chain ?? later)(m.before, leaf.choice.action),
-      beforeKeys: [...m.beforeKeys, leaf.key],
+      before: before === undefined ? leaf.choice.action : (m.chain ?? later)(before, leaf.choice.action),
+      beforeKeys: [...beforeKeys, leaf.key],
+      beforeLabel: leaf.choice.label,
       stack: frames
     }),
-    onSome: (i) => ({ before: frames[i]?.before, beforeKeys: frames[i]?.beforeKeys ?? [], stack: frames.slice(0, i) })
+    onSome: (i) => ({
+      before: frames[i]?.before,
+      beforeKeys: frames[i]?.beforeKeys ?? [],
+      beforeLabel: frames[i]?.beforeLabel ?? "",
+      stack: frames.slice(0, i)
+    })
   })
   const memory = matchedNow(press({
     ...m,
@@ -400,7 +408,8 @@ export const switched = <M, A>(
     part: leaf.part,
     root: resolve(nodeOf(spec), keys),
     before: frame.before,
-    beforeKeys: frame.beforeKeys
+    beforeKeys: frame.beforeKeys,
+    beforeLabel: frame.beforeLabel
   }))
   memory.anchor = m.anchor
   memory.trail = m.trail

@@ -31,7 +31,7 @@ import * as Plain from "./internal/scene/text.ts"
 import type * as T from "./internal/scene/textTypes.ts"
 import type { Measure, Run, Table } from "./internal/scene/textTypes.ts"
 
-export type { Box, FontFace, Measure, Run, Table } from "./internal/scene/textTypes.ts"
+export type { Box, FontFace, Measure, Piece, Run, Span, Table } from "./internal/scene/textTypes.ts"
 
 /** A font as data, as a text mark and a look's metrics carry it: `family` and `size` required, the rest optional. */
 export const Font = /*#__PURE__*/ Schema.Struct({
@@ -40,7 +40,8 @@ export const Font = /*#__PURE__*/ Schema.Struct({
   weight: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
   style: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["normal", "italic"])),
   lineHeight: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
-  src: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  src: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  fallback: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String))
 })
 
 /**
@@ -79,7 +80,10 @@ export class TextMetrics extends /*#__PURE__*/ Context.Service<TextMetrics, {
 /** The default face's tables, bundled: what `layerBuiltin` measures with. */
 export const builtin: Table = Plain.builtin
 
-/** A `Measure` from tables by family; unknown families fall back to the default face's widths. */
+/**
+ * A `Measure` from tables by family; unknown families fall back to the default face's widths, and those monospaced by
+ * their name (`ui-monospace`, `JetBrains Mono`) to 0.6 em a letter.
+ */
 export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain.fromTables
 
 /**
@@ -88,7 +92,7 @@ export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain
  */
 export const measureBuiltin: Measure = Plain.measure
 
-/** Wraps a label at `maxWidth` with any width function; shared by every layer. */
+/** Breaks a label or a paragraph into lines at `maxWidth` with any width function, as every measure does. */
 export const wrap: {
   (width: (text: string) => number): (run: Run) => ReadonlyArray<string>
   (run: Run, width: (text: string) => number): ReadonlyArray<string>
@@ -108,11 +112,22 @@ const PREPARED_KEPT = 64
 
 const byFamily = /*#__PURE__*/ Order.mapInput(Order.String, (font: Font) => font.family)
 
-/** The fonts whose tables a list needs, one per family: the first that names its file, else the first; by family. */
+/**
+ * The fonts whose tables a list needs, one per family, those that stand in for others among them: the first that names
+ * its file, else the first; by family.
+ */
 const askedOf = (list: ReadonlyArray<Font>): ReadonlyArray<Font> =>
   Array.sort(
     Array.map(
-      Record.values(Array.groupBy(list, (font) => font.family)),
+      Record.values(Array.groupBy(
+        Array.flatMap(
+          list,
+          (
+            { fallback = [], ...font }
+          ) => [font, ...Array.map(fallback, (family) => ({ ...font, family, src: undefined }))]
+        ),
+        (font) => font.family
+      )),
       (same) => Option.getOrElse(Array.findFirst(same, (f) => f.src !== undefined), () => Array.headNonEmpty(same))
     ),
     byFamily
@@ -176,12 +191,13 @@ export const layerCanvas: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.effect(
 )
 
 /**
- * The bundled default face as the `Fonts` service itself: every family measures with its tables; inlining keeps a
+ * The bundled default face as the `Fonts` service itself: every family measures with its tables, one that is
+ * monospaced by its name with a monospaced face's; inlining keeps a
  * data URL, gives the Geist family Geist's file, and drops any other file, which no page could fetch from the SVG.
  * What `FontFiles` answers for a family its files do not name.
  */
 export const fontsBuiltin: typeof Fonts.Service = /*#__PURE__*/ Fonts.of({
-  table: () => Effect.succeed(Plain.builtin),
+  table: (font) => Effect.succeed(Plain.standIn(font.family)),
   inline: (font) =>
     Effect.succeed(
       font.src !== undefined && isFontDataUrl(font.src)

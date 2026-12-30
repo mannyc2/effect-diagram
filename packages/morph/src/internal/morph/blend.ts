@@ -1,32 +1,37 @@
 /**
- * The N-way blend over the union of keyed marks. Every mark of any state is drawn: its opacity is the sum of the
+ * The one blend, of any number of scenes: `Morph.blend`'s, of states whose marks are keyed by id, and a transition's
+ * (`Transition.ts`), of two whose pairs are its keys. Every mark of any state is drawn: its opacity is the sum of the
  * weights of the states that have it (times its own opacity there), so a mark one state lacks fades instead of popping
  * at a crossover; its geometry is the weighted mean across the states that have it, directly (never a scale that
  * distorts corners and strokes); shapes of different kinds or counts are brought to one outline first; transforms
- * blend in polar form; written colours blend in premultiplied OKLab. A text whose words or face differ across the
- * states is drawn once for each, laid in the box they mix to, each at its own presence, its copies under names no
- * mark has; blended again, a copy is a text of its own, fading where it was drawn (`text.ts`). A group is drawn once,
- * its transform, pose and opacity mixed across the states that draw it (`groupSlots`).
+ * blend in polar form; written colours blend in premultiplied OKLab. A key whose marks no blend turns into one
+ * another (a text of other words, another picture, a dash, an effect, a gradient, a clip) is drawn once for each kind,
+ * where the key stands, each at its own presence, its copies under names no mark has; blended again, a copy is a mark
+ * of its own, fading where it was drawn. A group is drawn once, its transform, pose and opacity mixed across the states
+ * that draw it (`groupSlots`).
  *
  * A blend runs every frame over scenes that stay the same, so it is made in two stages. The first reads the scenes
- * into a `BlendPlan`: marks keyed, and each key's read by the engine a transition's pairs are read by (`engine.ts`).
- * The second is arithmetic over the plan at the weights given. Plain.
+ * into a `Lineup`: each key's marks read by the engine (`engine.ts`), under the names they are drawn by. The second is
+ * arithmetic over the lineup at the weights given. Plain.
  */
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import {
   crossedAt,
+  type Drawn,
   type Frame,
   frameOf,
+  type FrameOptions,
   guardedAt,
+  heldBy,
   markAt,
   placeOf,
-  type Reading,
   type Shaping,
   type Slot,
   slotsIn,
@@ -34,7 +39,9 @@ import {
 } from "./engine.ts"
 import { type Holding, holdingOf, type TransformOptions, transformsOf } from "./held.ts"
 import { defined } from "./marks.ts"
-import { type Contrast, floorsOf, guard, type Guarded, namer, paintsOf, type Space } from "./paint.ts"
+import { meanAt, type Means, meansOf } from "./mean.ts"
+import { type Contrast, groundsOf, guard, type Guarded, namer, paintsOf } from "./paint.ts"
+import { isNamed, keyOf, type Matching, type Splits, turnsInto } from "./pair.ts"
 import { asCopy, asMain, type Held } from "./text.ts"
 
 type Mark = Scene.Mark
@@ -52,7 +59,8 @@ interface GroupSlot {
   readonly groups: Array.NonEmptyReadonlyArray<Scene.Group>
   readonly states: ReadonlyArray<number>
   readonly held: Holding | undefined
-  readonly fades: boolean
+  /** Their opacities; none where none of them gives one. */
+  readonly fades: Means | undefined
 }
 
 /** The groups of the states `live` names (by weight, heaviest first), each once, in the order they first come. */
@@ -77,74 +85,95 @@ const groupSlots = (
       states: drawnIn,
       held: holdingOf(groups, groups[0], placeOf(drawnIn, anchor)),
       fades: Array.some(groups, (g) => g.opacity !== undefined)
+        ? meansOf(Array.map(groups, (g) => [g.opacity ?? 1]))
+        : undefined
     }
   })
 }
 
-/** A group's transform, pose and opacity mixed across the states that draw it, by their weights. */
-const mixedGroup = (slot: GroupSlot, ws: ReadonlyArray<number>, options: TransformOptions): Scene.Group => {
-  const first = slot.groups[0]
-  const weights = Array.map(slot.states, (i) => ws[i] ?? 0)
-  const sum = Number.sumAll(weights)
-  if (slot.groups.length < 2 || !(sum > 0)) return first
-  return {
-    ...first,
-    ...slot.held?.(weights, options),
-    ...(slot.fades && {
-      opacity: Array.reduce(slot.groups, 0, (s, g, j) => s + (g.opacity ?? 1) * (weights[j] ?? 0)) / sum
-    })
-  }
+/**
+ * A group's transform, pose and opacity mixed across the states that draw it, by their weights. A curve past its end
+ * moves the group on, and draws no more of it than that end does, as of a mark.
+ */
+const mixedGroup = (
+  { fades, groups: [first, ...others], held, states }: GroupSlot,
+  ws: ReadonlyArray<number>,
+  options: TransformOptions
+): Scene.Group => {
+  const weights = Array.map(states, (i) => ws[i] ?? 0)
+  if (others.length === 0 || !(Number.sumAll(weights) > 0)) return first
+  const opacity = fades && (meanAt(fades, heldBy(states, { ws }))[0] ?? 1)
+  return { ...first, ...held?.(weights, options), ...(opacity !== undefined && { opacity }) }
 }
 
-/** What a mark is matched by across states. */
-export type Match = "id" | "part" | "key" | "row" | "near"
-
-/** The options the blend reads. */
-export interface BlendOptions extends TransformOptions {
-  readonly space?: Space | undefined
-  readonly match?: Match | ReadonlyArray<Match> | ((mark: Mark) => string | undefined) | undefined
+/** The options a blend reads, of two states or any number. */
+export interface BlendOptions extends FrameOptions {
+  readonly match?: Matching | undefined
+  readonly splits?: Splits | undefined
   readonly resample?: number | undefined
   readonly contrast?: Contrast | undefined
   readonly pinnedPoses?: ReadonlyMap<string, Scene.Pose> | undefined
 }
 
-/** A mark's key by one way of matching; none when the mark has nothing to match by that way. */
-const keyBy = (kind: Match, m: Mark): string | undefined => {
-  if (kind === "id") return `#${m.id}`
-  const k = kind === "part" ? m.part : kind === "key" ? m.key : kind === "row" ? m.row : undefined
-  return k === undefined ? undefined : `${kind}\u0000${m.role}\u0000${k}`
-}
-
-/** A mark's key: the first way of matching that gives one, else its id. */
-export const keyOf = (match: BlendOptions["match"]) => (m: Mark): string => {
-  if (typeof match === "function") return match(m) ?? `#${m.id}`
-  for (const kind of match === undefined ? ["id" as const] : Array.ensure(match)) {
-    const k = keyBy(kind, m)
-    if (k !== undefined) return k
-  }
-  return `#${m.id}`
-}
+/** A state's marks by key, in its drawing order. */
+type Keyed = ReadonlyMap<string, Mark>
 
 /** Each state's marks by key, a key a state holds twice told apart by its count. */
-const keyed = (states: ReadonlyArray<Scene.Scene>, key: (m: Mark) => string) =>
+const keyed = (states: ReadonlyArray<Scene.Scene>, key: (m: Mark) => string): ReadonlyArray<Keyed> =>
   Array.map(states, (s) => {
     const seen = new Map<string, number>()
     const out = new Map<string, Mark>()
-    const order: Array<string> = []
     for (const m of s.marks) {
-      const k0 = key(m)
-      const n = seen.get(k0) ?? 0
-      seen.set(k0, n + 1)
-      const k = n === 0 ? k0 : `${k0}\u0001${n}`
-      out.set(k, m)
-      order.push(k)
+      const k = key(m)
+      const n = seen.get(k) ?? 0
+      seen.set(k, n + 1)
+      out.set(n === 0 ? k : `${k}\u0001${n}`, m)
     }
-    return { byKey: out, order }
+    return out
   })
 
-/** The union's keys in drawing order: the anchor's, each other state's new keys after the key before them there. */
+/**
+ * Each state's marks by key, the splits read: the `whole` a state draws stands under the key of each piece that the
+ * state does not draw itself, and no more under its own. So it turns into every piece, and they into it, among any
+ * number of states. A piece has one whole in a state, the first that names it. Only what a state of `live` draws is a
+ * piece, so a state alone is drawn as it is.
+ */
+const parted = (
+  lists: ReadonlyArray<Keyed>,
+  live: ReadonlyArray<number>,
+  splits: Splits
+): ReadonlyArray<Keyed> => {
+  if (splits.length === 0) return lists
+  const drawn = Array.flatMap(live, (i) => Array.fromIterable(lists[i] ?? []))
+  const parts = Array.map(splits, ({ pieces, whole }) => ({
+    keys: new Map(Array.filter(drawn, ([, m]) => isNamed(m, pieces))),
+    whole
+  }))
+  return Array.map(lists, (list) => {
+    const held = new Set(list.keys())
+    const under = new Map<string, ReadonlyArray<string>>()
+    for (const { keys, whole } of parts) {
+      const found = Array.findFirst(list, ([, m]) => isNamed(m, [whole]))
+      if (Option.isNone(found)) continue
+      const [own, mark] = found.value
+      const lacked = Array.flatMap(
+        Array.fromIterable(keys),
+        ([k, piece]) => !held.has(k) && turnsInto(mark, piece) ? [k] : []
+      )
+      if (lacked.length === 0) continue
+      for (const k of lacked) held.add(k)
+      // A whole that is one of its own pieces keeps its key.
+      under.set(own, [...(under.get(own) ?? (keys.has(own) ? [own] : [])), ...lacked])
+    }
+    return new Map(
+      Array.flatMap(Array.fromIterable(list), ([k, m]) => Array.map(under.get(k) ?? [k], (at) => [at, m] as const))
+    )
+  })
+}
+
+/** The union's keys in drawing order: the heaviest state's, each other's new keys after the key before them there. */
 const unionOrder = (
-  states: ReadonlyArray<{ readonly order: ReadonlyArray<string> }>,
+  states: ReadonlyArray<Keyed>,
   ranked: ReadonlyArray<number>
 ): ReadonlyArray<string> => {
   const placed = new Set<string>()
@@ -157,7 +186,7 @@ const unionOrder = (
   }
   for (const i of ranked) {
     let prev: string | undefined
-    for (const k of states[i]?.order ?? []) {
+    for (const k of states[i]?.keys() ?? []) {
       if (!placed.has(k)) put(prev, k)
       prev = k
     }
@@ -171,43 +200,6 @@ const unionOrder = (
   }
   walk(undefined)
   return out
-}
-
-/**
- * A key's texts that cross-fade (`crossedAt`), named: the one drawn most (the earlier of two alike) takes the key's id
- * and what its heaviest text draws (`asMain`); each other is a copy under a name no mark has (`next`), the more drawn
- * named first, so two kinds trade names only where they are drawn alike, in one box and one colour. Each is guarded as
- * the key's texts are, read at its steady state while its kind fades (the kind's presence, given with it).
- */
-const crossfaded = (
-  slot: Slot,
-  weights: ReadonlyArray<number>,
-  frame: Frame,
-  next: (id: string) => string
-): ReadonlyArray<readonly [Mark, number]> => {
-  const { main } = slot
-  const drawn = crossedAt(slot, weights, frame)
-  const most = Order.combine(
-    Order.flip(Order.mapInput(Order.Number, (j: number) => drawn[j]?.mark.paint?.opacity ?? 1)),
-    Order.Number
-  )
-  const names = new Map<number, string>()
-  for (const [r, j] of Array.sort(Array.makeBy(drawn.length, (j) => j), most).entries()) {
-    names.set(j, r === 0 ? main.id : next(main.id))
-  }
-  return Array.map(drawn, ({ mark, presence }, j) => {
-    const name = names.get(j) ?? main.id
-    return [name === main.id ? asMain(mark, name, main) : asCopy(mark, name), presence] as const
-  })
-}
-
-/**
- * The names copies take in one blend: `id~1`, `id~2` and on, each the first that no mark of any state has and no
- * copy has taken before it, so a blend from a blend that draws copies names its own past theirs.
- */
-const namesFor = (states: ReadonlyArray<Scene.Scene>): (id: string) => string => {
-  let next: ((id: string) => string) | undefined
-  return (id) => (next ??= namer(new Set(Array.flatMap(states, (s) => Array.map(s.marks, (m) => m.id)))))(id)
 }
 
 /** The states by weight, heaviest first, the earlier first of two alike. */
@@ -224,165 +216,149 @@ const normalized = (weights: ReadonlyArray<number>, n: number): ReadonlyArray<nu
   return sum > 0 ? Array.map(ws, (w) => w / sum) : undefined
 }
 
-// ── the plan ─────────────────────────────────────────────────────────────────────────────────────────
+// ── lineups and frames ───────────────────────────────────────────────────────────────────────────────
 
-/** The options a plan is read by: the engine's, and how marks match; every other is read by the frame. */
-interface Planning extends Shaping {
-  readonly match: BlendOptions["match"]
+/** A key's slot under the name its mark takes, and its copies'. */
+interface Named {
+  readonly slot: Slot
+  readonly names: ReadonlyArray<string>
 }
 
 /** The states as one order of their weights draws them: each key's slot in drawing order, and the scene's own fields. */
 interface Lineup {
+  readonly states: ReadonlyArray<Scene.Scene>
   readonly live: ReadonlyArray<number>
-  readonly palette: Scene.Scene["palette"]
-  readonly defs: Scene.Scene["defs"]
-  readonly slots: ReadonlyArray<Slot>
+  /** Whether it is a transition's (`Shaping.settled`). */
+  readonly settled: boolean
+  /** The heaviest state, with every state's palette and defs, a heavier's over a lighter's. */
+  readonly top: Scene.Scene
+  readonly keys: ReadonlyArray<Named>
   readonly groups: ReadonlyArray<GroupSlot>
-  readonly camera: ReturnType<typeof transformsOf> | undefined
-}
-
-/** A blend's first stage: some states' marks by key, under some options, and each lineup asked of them so far. */
-interface BlendPlan {
-  readonly shaping: Planning
-  readonly lists: ReturnType<typeof keyed>
-  readonly lineups: Map<string, Lineup>
-}
-
-/** A run of states plans are kept for: those of the states so far, and the runs that go on from them. */
-interface Run {
-  readonly plans: Array<BlendPlan>
-  readonly next: WeakMap<Scene.Scene, Run>
+  /** Their sizes, and their cameras at any weights: none where none of them has one. */
+  readonly size: Means
+  readonly camera: ((weights: ReadonlyArray<number>, options: TransformOptions) => Scene.Matrix) | undefined
 }
 
 /**
- * Plans by their states, scene by scene. Each step is weak, so a plan goes with any one of its scenes and keeps none of
- * them: a drag lets go of the renders it has passed.
+ * The lineup of some states' keys, `ranked` heaviest first, of which `live` are drawn. A mark takes its key's id, but
+ * for one whose id a mark before it has, or another of the heaviest state's; that and each copy takes a name no mark
+ * of any state has (`id~1`, `id~2` and on).
  */
-const runs = /*#__PURE__*/ new WeakMap<Scene.Scene, Run>()
-
-/** Mark arrays a blend has written into (`Morph.blendInto`): what a scene holding one draws may yet change. */
-const buffers = /*#__PURE__*/ new WeakSet<ReadonlyArray<Mark>>()
-
-/** How many plans a run of states keeps (one for each way its callers blend them), the oldest going first. */
-const PLANS = 4
-
-/** How many lineups a plan keeps: two states have two, and a few more as either end is reached. */
-const LINEUPS = 8
-
-const sameMatch = (a: BlendOptions["match"], b: BlendOptions["match"]): boolean =>
-  a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && Array.every(a, (k, i) => k === b[i]))
-
-const sameShaping = (a: Planning, b: Planning): boolean =>
-  a.anchor === b.anchor && a.resample === b.resample && a.guarded === b.guarded && sameMatch(a.match, b.match)
-
-/** The run a list of states ends at; none when one of them may be drawn over, so nothing read of it can be kept. */
-const runOf = (states: ReadonlyArray<Scene.Scene>): Run | undefined => {
-  let at = runs
-  let run: Run | undefined
-  for (const s of states) {
-    if (buffers.has(s.marks)) return undefined
-    run = at.get(s)
-    if (run === undefined) at.set(s, run = { plans: [], next: new WeakMap() })
-    at = run.next
-  }
-  return run
-}
-
-/** The plan of a blend of `states`, read the first time these states are blended so. */
-const planOf = (states: ReadonlyArray<Scene.Scene>, shaping: Planning): BlendPlan => {
-  const run = runOf(states)
-  const known = run === undefined ? Option.none() : Array.findFirst(run.plans, (p) => sameShaping(p.shaping, shaping))
-  if (Option.isSome(known)) return known.value
-  const plan: BlendPlan = { shaping, lists: keyed(states, keyOf(shaping.match)), lineups: new Map() }
-  if (run !== undefined && run.plans.push(plan) > PLANS) run.plans.shift()
-  return plan
-}
-
-/** Every key's slot, in the union's drawing order: the marks of the live states that hold it. */
-const slotsOf = (lists: BlendPlan["lists"], live: ReadonlyArray<number>, reading: Reading): ReadonlyArray<Slot> =>
-  slotsIn(
-    Array.map(unionOrder(lists, reading.ranked), (k) => {
-      const present: Array<Held> = []
-      for (const [i, l] of lists.entries()) {
-        const m = l.byKey.get(k)
-        if (m !== undefined && live.includes(i)) present.push([m, 0, i])
-      }
-      return present
-    }),
-    reading
-  )
-
-/** The plan's lineup for weights `ws`, which rank the states as `ranked`, read the first time it is asked for. */
-const lineupOf = (
-  plan: BlendPlan,
+export const lineUp = (
   states: ReadonlyArray<Scene.Scene>,
-  ws: ReadonlyArray<number>,
-  ranked: ReadonlyArray<number>
+  keys: ReadonlyArray<ReadonlyArray<Held>>,
+  ranked: ReadonlyArray<number>,
+  live: ReadonlyArray<number>,
+  options: Shaping
 ): Lineup => {
-  const live = Array.filter(ranked, (i) => (ws[i] ?? 0) !== 0)
-  const key = `${Array.join(Array.map(ranked, String), ",")}|${Array.join(Array.map(live, String), ",")}`
-  const known = plan.lineups.get(key)
-  if (known !== undefined) return known
+  const [heaviest = 0] = live
+  const top = states[heaviest] ?? Scene.empty(0, 0)
   const lightest = Array.reverse(live)
   const palette = Array.reduce(lightest, {}, (p, i) => ({ ...p, ...states[i]?.palette }))
-  const options = plan.shaping
   // Reading names no mix, so what it would name them in is never read.
-  const reading: Reading = { states, ranked, options, paints: paintsOf(states, palette, new Map()), colours: new Map() }
-  const lineup: Lineup = {
+  const paints = paintsOf(states, palette, new Map())
+  const grounds = options.guarded ? Array.map(states, (s) => groundsOf(s.marks, paints.isToken)) : []
+  const slots = slotsIn(keys, { states, ranked, options, paints, grounds, colours: new Map() })
+  const idsOf = (scenes: ReadonlyArray<Scene.Scene>) =>
+    new Set(Array.flatMap(scenes, (s) => Array.map(s.marks, (m) => m.id)))
+  const own = idsOf([top])
+  const next = namer(idsOf(states))
+  const drawn = new Set<string>()
+  const cameras = Array.map(live, (i) => states[i]?.camera)
+  const camera = transformsOf(Array.map(cameras, (m) => m ?? Geometry.ID))
+  const about = placeOf(live, options.anchor)
+  return {
+    states,
     live,
-    palette,
-    defs: mergeDefs(Array.map(lightest, (i) => states[i]?.defs)),
-    slots: slotsOf(plan.lists, live, reading),
+    settled: options.settled,
+    top: defined({ ...top, palette, defs: mergeDefs(Array.map(lightest, (i) => states[i]?.defs)) }),
+    keys: Array.map(slots, (slot) => {
+      const { id } = slot.main
+      const taken = drawn.has(id) || (own.has(id) && !slot.states.includes(heaviest))
+      const name = taken ? next(id) : id
+      drawn.add(name)
+      return { slot, names: [name, ...Array.map(Array.drop(slot.kinds, 1), () => next(id))] }
+    }),
     groups: groupSlots(states, live, options.anchor),
-    camera: Array.some(live, (i) => states[i]?.camera !== undefined)
-      ? transformsOf(Array.map(live, (i) => states[i]?.camera ?? Geometry.ID))
+    size: meansOf(Array.map(live, (i) => [states[i]?.width ?? 0, states[i]?.height ?? 0])),
+    camera: Array.some(cameras, (m) => m !== undefined)
+      ? (weights, options) => camera(weights, options, about)
       : undefined
   }
-  if (plan.lineups.size >= LINEUPS) {
-    for (const oldest of plan.lineups.keys()) {
-      plan.lineups.delete(oldest)
-      break
-    }
-  }
-  plan.lineups.set(key, lineup)
-  return lineup
 }
 
-/** The blended marks of a lineup, in the union's drawing order, written into `out`. */
-const blendMarks = (
-  out: Array<Mark>,
-  slots: ReadonlyArray<Slot>,
-  states: ReadonlyArray<Scene.Scene>,
+/**
+ * A key's kinds of mark (`crossedAt`), named. The one drawn most (the earlier of two alike) takes the key's name and
+ * what its heaviest mark draws (`asMain`), so two kinds trade names only where they are drawn as much, in one colour
+ * where their colours mix (`Slot.mixes`): what follows a mark by its id sees no jump. Each other is a copy that draws no
+ * part (`asCopy`). In a transition (`settled`) the later mark's kind has the name throughout, and a copy draws the part
+ * it drew.
+ */
+const crossfaded = (
+  { names, slot }: Named,
+  weights: ReadonlyArray<number>,
   frame: Frame,
-  { contrast, pinnedPoses }: BlendOptions
-): void => {
+  settled: boolean
+): ReadonlyArray<Drawn> => {
+  const { kinds, main } = slot
+  const drawn = crossedAt(slot, weights, frame)
+  const most = Order.mapInput(
+    Order.Number,
+    (j: number) => settled ? (kinds[j]?.main === main ? 1 : 0) : drawn[j]?.mark.paint?.opacity ?? 1
+  )
+  const ranks = Array.sort(Array.makeBy(drawn.length, (j) => j), Order.combine(Order.flip(most), Order.Number))
+  return Array.map(drawn, (d, j) => {
+    const r = ranks.indexOf(j)
+    const id = names[r] ?? main.id
+    return { ...d, mark: settled ? { ...d.mark, id } : r === 0 ? asMain(d.mark, id, main) : asCopy(d.mark, id) }
+  })
+}
+
+/** How a lineup's frame is painted, and how far in a mark that enters a transition is, where that is its own. */
+interface Drawing extends BlendOptions {
+  readonly enter?: ((slot: Slot) => number | undefined) | undefined
+}
+
+/** A frame of a lineup at weights `ws`. */
+export const frameAt = (
+  { camera, groups, keys, live, settled, size, states, top }: Lineup,
+  ws: ReadonlyArray<number>,
+  options: Drawing
+): Scene.Scene => {
+  const { contrast, enter, pinnedPoses } = options
+  const mixes = new Map<string, Scene.Swatch>()
+  const frame = frameOf(ws, options, paintsOf(states, top.palette, mixes))
   const texts = new Map<string, Guarded>()
-  const next = namesFor(states)
-  const drawn = new Set<string>()
-  // A mark whose id one drawn before it has (two parts whose heavier marks share one) takes a name no mark has.
-  const draw = (mark: Mark, slot: Slot, weights: ReadonlyArray<number>, presence: number) => {
-    // A pinned pose replaces the blended one, on every text a key cross-fades too.
+  const marks: Array<Mark> = []
+  for (const key of keys) {
+    const { names: [id = ""], slot } = key
+    const share = enter?.(slot)
+    const weights = share === undefined ? weightsOf(slot, frame) : [share]
+    // A pinned pose replaces the blended one, on every mark a key cross-fades too.
     const pose = pinnedPoses?.get(slot.main.part ?? slot.main.id) ?? pinnedPoses?.get(slot.main.id)
-    const held = pose === undefined ? mark : { ...mark, pose }
-    const m = drawn.has(held.id) ? { ...held, id: next(held.id) } : held
-    drawn.add(m.id)
-    out.push(m)
-    if (contrast !== undefined && Scene.isText(m)) {
-      const guarded = guardedAt(slot, weights, floorsOf(contrast.min, slot.ends), frame.paints)
-      if (guarded !== undefined) texts.set(m.id, { ...guarded, presence })
+    // How much of a key is drawn: under 1, it fades, and the guard reads its text at its steady state.
+    const draw = ({ mark, presence, slot, weights }: Drawn) => {
+      marks.push(pose === undefined ? mark : { ...mark, pose })
+      const guarded = contrast && Scene.isText(mark) ? guardedAt(slot, weights, contrast.min, frame.paints) : undefined
+      if (guarded !== undefined) texts.set(mark.id, { ...guarded, presence })
+    }
+    if (slot.kinds.length > 0) Array.forEach(crossfaded(key, weights, frame, settled), draw)
+    else {
+      const m = markAt(slot, weights, frame)
+      draw({ mark: m.id === id ? m : { ...m, id }, presence: Number.sumAll(weights), slot, weights })
     }
   }
-  for (const slot of slots) {
-    const weights = weightsOf(slot, frame)
-    // How much of a key is drawn: under 1, it fades, and the guard reads its text at its steady state.
-    if (slot.kinds.length === 0) {
-      draw(markAt(slot, weights, frame), slot, weights, Number.sumAll(weights))
-    } else for (const [m, presence] of crossfaded(slot, weights, frame, next)) draw(m, slot, weights, presence)
-  }
-  if (contrast !== undefined && texts.size > 0) {
-    const kept = guard(out, texts, contrast, frame.paints)
-    out.length = 0
-    out.push(...kept)
+  // The canvas holds its size between the states: only what is drawn runs past a curve's end.
+  const [width = 0, height = 0] = meanAt(size, heldBy(live, { ws }))
+  const guarded = contrast === undefined ? marks : guard(marks, texts, contrast, frame.paints)
+  return {
+    ...top,
+    width,
+    height,
+    ...(mixes.size > 0 && { palette: { ...top.palette, ...Record.fromEntries(mixes) } }),
+    marks: guarded,
+    ...(groups.length > 0 && { groups: Array.map(groups, (g) => mixedGroup(g, ws, options)) }),
+    ...(camera !== undefined && { camera: camera(Array.map(live, (i) => ws[i] ?? 0), options) })
   }
 }
 
@@ -400,10 +376,42 @@ const mergeDefs = (all: ReadonlyArray<Scene.Scene["defs"]>): Scene.Scene["defs"]
   return out
 }
 
+// ── the lineups kept ─────────────────────────────────────────────────────────────────────────────────
+
+/** A run of states: the lineups read of them, each by what it was asked by, and the runs that go on from them. */
+interface Run {
+  readonly lineups: Array<readonly [asked: Shaping, lineup: Lineup]>
+  readonly next: WeakMap<Scene.Scene, Run>
+}
+
 /**
- * The scene fields of the blend: the heaviest state's, its size, camera and groups blended, palettes merged, with a
- * swatch for each mix of tokens its marks are painted with. Its marks are written into `into`, a buffer its caller
- * writes again, where one is given.
+ * Runs by their states, scene by scene. Each step is weak, so a lineup goes with any one of its scenes and keeps none
+ * of them: a drag lets go of the renders it has passed.
+ */
+const runs = /*#__PURE__*/ new WeakMap<Scene.Scene, Run>()
+
+/** Mark arrays a blend has written into (`Morph.blendInto`): what a scene holding one draws may yet change. */
+const buffers = /*#__PURE__*/ new WeakSet<ReadonlyArray<Mark>>()
+
+/** How many lineups a run keeps, the oldest going first: two states have two, and a few more as an end is reached. */
+const LINEUPS = 16
+
+/** The run a list of states ends at; none when one of them may be drawn over, so nothing read of it can be kept. */
+const runOf = (states: ReadonlyArray<Scene.Scene>): Run | undefined => {
+  let at = runs
+  let run: Run | undefined
+  for (const s of states) {
+    if (buffers.has(s.marks)) return undefined
+    run = at.get(s)
+    if (run === undefined) at.set(s, run = { lineups: [], next: new WeakMap() })
+    at = run.next
+  }
+  return run
+}
+
+/**
+ * Some states blended by weight: the lineup of their order read the first time it is asked for so. The marks are
+ * written into `into`, a buffer its caller writes again, where one is given.
  */
 export const blendScene = (
   states: ReadonlyArray<Scene.Scene>,
@@ -413,27 +421,30 @@ export const blendScene = (
 ): Scene.Scene | undefined => {
   const ws = normalized(weights, states.length)
   if (ws === undefined) return states[0]
-  const ranked = rankedBy(ws, states.length)
-  const top = states[ranked[0] ?? 0]
-  if (top === undefined) return undefined
-  const marks = into ?? []
-  marks.length = 0
   if (into !== undefined) buffers.add(into)
-  const { anchor, contrast, match, resample } = options
-  const plan = planOf(states, { match, anchor, resample, guarded: contrast !== undefined, presence: true })
-  const { camera, defs, groups, live, palette, slots } = lineupOf(plan, states, ws, ranked)
-  const mean = (get: (s: Scene.Scene) => number) =>
-    Array.reduce(live, 0, (sum, i) => sum + get(states[i] ?? top) * (ws[i] ?? 0))
-  const mixes = new Map<string, Scene.Swatch>()
-  blendMarks(marks, slots, states, frameOf(ws, options, paintsOf(states, palette, mixes)), options)
-  return {
-    ...defined(top),
-    width: mean((s) => s.width),
-    height: mean((s) => s.height),
-    palette: mixes.size === 0 ? palette : { ...palette, ...Record.fromEntries(mixes) },
-    marks,
-    ...(defs !== undefined && { defs }),
-    ...(groups.length > 0 && { groups: Array.map(groups, (g) => mixedGroup(g, ws, options)) }),
-    ...(camera !== undefined && { camera: camera(Array.map(live, (i) => ws[i] ?? 0), options) })
+  const { anchor, contrast, match, resample, splits = [] } = options
+  const ranked = rankedBy(ws, states.length)
+  const live = Array.filter(ranked, (i) => ws[i] !== 0)
+  const asked = { anchor, resample, guarded: contrast !== undefined, settled: false, match, splits, ranked, live }
+  const read = (): Lineup => {
+    const lists = parted(keyed(states, keyOf(match)), live, splits)
+    const keys = Array.map(
+      unionOrder(lists, ranked),
+      (k) =>
+        Array.flatMap(lists, (list, i): ReadonlyArray<Held> => {
+          const m = live.includes(i) ? list.get(k) : undefined
+          return m === undefined ? [] : [[m, i]]
+        })
+    )
+    const lineup = lineUp(states, keys, ranked, live, asked)
+    if (run !== undefined && run.lineups.push([asked, lineup]) > LINEUPS) run.lineups.shift()
+    return lineup
   }
+  const run = runOf(states)
+  const known = Array.findFirst(run?.lineups ?? [], ([by]) => Equal.equals(by, asked))
+  const scene = frameAt(Option.match(known, { onNone: read, onSome: ([, lineup]) => lineup }), ws, options)
+  if (into === undefined) return scene
+  into.length = 0
+  for (const m of scene.marks) into.push(m)
+  return { ...scene, marks: into }
 }

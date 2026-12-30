@@ -6,6 +6,8 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 
 /** Whether a UTF-16 unit is a surrogate pair's high half, or its low half: a test of its top six bits. */
@@ -32,14 +34,21 @@ const countCodePoints = (s: string): number => {
 /** The spaces a text starts with, which join no word to the one before. */
 const LEADING = /^ +/
 
+/** The least room a text needs: its widest word or piece, where it is to keep them whole. */
+const leastOf = (text: string, { font, keep }: Text.Run, widthOf: (text: string) => number): number =>
+  keep === undefined
+    ? 0
+    : Number.ReducerMax.combineAll(Array.map(Text.wrap({ text, font, maxWidth: 0, keep }, widthOf), widthOf))
+
 const fixedMeasure = (advance: number): Text.Measure => (run) => {
   const { lineHeight = 1.2, size } = run.font
+  const text = Predicate.isString(run.text) ? run.text : Array.join(Array.map(run.text, (s) => s.text), "")
   // Code points, not UTF-16 units: an emoji is one character wide.
   const widthOf = (count: number) => (count * advance * size) / 16
   const ascent = size * 0.9
   // One line, unwrapped: the words joined back as they were, but the leading spaces, which join nothing.
-  if (run.maxWidth === undefined && !String.includes("\n")(run.text)) {
-    const line = String.replace(run.text, LEADING, "")
+  if (run.maxWidth === undefined && !String.includes("\n")(text)) {
+    const line = String.replace(text, LEADING, "")
     const width = widthOf(countCodePoints(line))
     return {
       width: Math.max(0, width),
@@ -50,16 +59,17 @@ const fixedMeasure = (advance: number): Text.Measure => (run) => {
       truncated: false
     }
   }
+  const room = Math.max(run.maxWidth ?? Infinity, leastOf(text, run, (said) => widthOf(countCodePoints(said))))
   const lines: Array<string> = []
   const counts: Array<number> = []
-  for (const p of String.split(run.text, "\n")) {
+  for (const p of String.split(text, "\n")) {
     // A line's code points, counted as it grows: a line is empty exactly when it counts none.
     let line = ""
     let n = 0
     for (const w of String.split(p, " ")) {
       const wn = countCodePoints(w)
       const next = n > 0 ? n + 1 + wn : wn
-      if (n > 0 && run.maxWidth !== undefined && widthOf(next) > run.maxWidth) {
+      if (n > 0 && widthOf(next) > room) {
         lines.push(line)
         counts.push(n)
         line = w

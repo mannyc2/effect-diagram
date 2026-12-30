@@ -43,7 +43,7 @@ describe("the default face's widths", () => {
 
   it("are a table's of 1000 units an em with no kerning", () => {
     const { unitsPerEm, ascent, descent, kern, advance } = Text.builtin
-    expect([unitsPerEm, ascent, descent, kern(65, 86), advance(0x57)]).toEqual([1000, 1005, -295, 0, 945])
+    expect([unitsPerEm, ascent, descent, kern, advance(0x57)]).toEqual([1000, 1005, -295, undefined, 945])
   })
 
   it("count a tab as four spaces of 250", () => {

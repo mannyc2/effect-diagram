@@ -19,7 +19,6 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import { identity } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
-import * as Number from "effect/Number"
 import type * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
@@ -212,9 +211,12 @@ export const nodeOf = <S, A>(spec: Spec<S, A>): WrittenNode<S, A> => (isMade(spe
 export const nudged = <L>(node: VaryNode<L>, i: number, sign: number, shift = 1, from: Params = node.params): Params =>
   Array.map(from, (x, j) => (j === i ? x + sign * shift * (node.step?.[j] ?? 8) : x))
 
-/** Whether some numbers meet a vary's constraints, to the one tolerance the solver and `reach` share. */
+/**
+ * Whether some numbers meet a vary's constraints, to the one tolerance the solver and `reach` share: one that is no
+ * number there is not met.
+ */
 export const fitsConstraint = <L>(node: VaryNode<L>, q: Params): boolean =>
-  node.constraint === undefined || Array.every(node.constraint(q), Number.isLessThanOrEqualTo(tolerance))
+  node.constraint === undefined || Array.every(node.constraint(q), (c) => c <= tolerance)
 
 export type StateNode<M, A, L> = Extract<Node<M, A, L>, { readonly state: L }>
 

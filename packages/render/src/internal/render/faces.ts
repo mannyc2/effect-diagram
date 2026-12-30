@@ -3,21 +3,12 @@
  * `Text.Fonts`, kept where resvg reads it (TrueType, OpenType). `Png.write` and `Frames` hand them over as bytes, so
  * the SVG they write embeds none.
  */
-import * as Scene from "@effect-diagram/scene/Scene"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
 import { resvgFace } from "./dataUrl.ts"
-
-/** A face's key: its family, weight and style. */
-export const fontKey = (font: Text.Font): string => `${font.family}\n${font.weight ?? 400}\n${font.style ?? "normal"}`
-
-/** Each face a scene's text names, once, into `into`. */
-export const fontsInto = (into: Map<string, Text.Font>, scene: Scene.Scene): void => {
-  for (const m of scene.marks) if (Scene.isText(m)) into.set(fontKey(m.font), m.font)
-}
 
 /** The faces' files resvg reads (TrueType, OpenType), each inlined once through `Text.Fonts`. */
 export const facesOf = (

@@ -26,7 +26,9 @@ export {
 export type { MixOptions, Polar } from "./internal/geometry/affine.ts"
 export { boxOfFlat, center, contains, inflate, isFiniteBox, overlaps, spot, union } from "./internal/geometry/box.ts"
 export {
+  arc,
   bernstein,
+  boxOutline,
   closeExplicitly,
   endTangent,
   evalAt,
@@ -39,6 +41,7 @@ export {
   signedArea,
   split
 } from "./internal/geometry/cubic.ts"
+export type { Corners } from "./internal/geometry/cubic.ts"
 export { markerLength, placeMarker } from "./internal/geometry/marker.ts"
 export { parsePath } from "./internal/geometry/path.ts"
 export type { SubPath } from "./internal/geometry/path.ts"

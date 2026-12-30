@@ -51,7 +51,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 1     | `grammar` | Grammar                                                                                                                                        | `internal/formats/engine.ts`, `pieces.ts`, `statements.ts`                                                                                                                                                                                                                  | doc                                                           |
 | 1     | `scale`   | Scale, Time                                                                                                                                    | (none)                                                                                                                                                                                                                                                                      | doc                                                           |
 | 1     | `text`    | Text, FontFiles, `fonts/geist`                                                                                                                 | `internal/scene/text.ts`, `textTypes.ts`, `geist.ts`                                                                                                                                                                                                                        | (effect only)                                                 |
-| 1     | `scene`   | Scene, Look, Color, Viewport, Camera, Units, Visual, Geometry                                                                                  | `internal/scene/scene.ts`, `marks.ts`, `outline.ts`, `ids.ts`, `trace.ts`, `lint.ts`, `legible.ts`, `space.ts`, `image.ts`, `guards.ts`, `place.ts`, `recent.ts`, `color.ts`, `manifest.ts`, `sceneTypes.ts`, `internal/look/*`, `internal/visual/*`, `internal/geometry/*` | doc, text                                                     |
+| 1     | `scene`   | Scene, Look, Color, Viewport, Camera, Units, Visual, Geometry, Pen                                                                             | `internal/scene/scene.ts`, `marks.ts`, `outline.ts`, `ids.ts`, `trace.ts`, `lint.ts`, `legible.ts`, `space.ts`, `image.ts`, `guards.ts`, `place.ts`, `recent.ts`, `color.ts`, `manifest.ts`, `sceneTypes.ts`, `internal/look/*`, `internal/visual/*`, `internal/geometry/*` | doc, text                                                     |
 | 1     | `layout`  | Layout, Solver, Track, Elk                                                                                                                     | `internal/layout/**`                                                                                                                                                                                                                                                        | doc, text, scene                                              |
 | 2     | `render`  | Svg, Png, Frames, Assets, Video                                                                                                                | `internal/svg/*`, `internal/render/*`                                                                                                                                                                                                                                       | doc, text, scene                                              |
 | 2     | `morph`   | Curve, Spring, Morph, Transition                                                                                                               | `internal/morph/*`                                                                                                                                                                                                                                                          | doc, text, scene                                              |
@@ -90,8 +90,8 @@ runs: these modules, and all that they load, take only types from the three (`im
 checks and draws a state (`apply`, `render`), and `DragTarget.make` makes one of a diagram. A board and an agent
 drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read an engine
 through `Drag` alone, its session and its previews, never its memory, so the real engine and a planted one are checked
-alike (`test/architecture/feel-blind.test.ts` holds their imports to Effect, the scene, their own modules and `Drag`'s
-types). They stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
+alike (`test/architecture/feel-blind.test.ts` holds their imports to Effect, the scene, `Morph`, their own modules and
+`Drag`'s types). They stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
 
 The layers test lists today's violations (its `KNOWN` table), each with the plan phase that removes it. Each is a reach
 into another group's internal modules (LAY-05): `ui/testing.ts` (board) makes its board with `Board.makeRecorded`, as
@@ -129,9 +129,10 @@ entries resolve), `bench/gates/pure.ts` (LAY-08).
   `internal/<domain>/<module>Types.ts` (`layoutTypes.ts`, `dragTypes.ts`), and the public module re-exports them. The
   implementation imports them from there, never from the public module, so the two never import each other (LAY-06).
 - A package's own tests live in `packages/<group>/test`. They import the group and those its row lists by name
-  (`@effect-diagram/scene/Scene`), never an internal module. Tests of the whole library live in
-  `packages/effect-diagram/test` and import a public module by its path there (`effect-diagram/Scene`), as a user would;
-  one of an internal module MAY import it by relative path (docs/testing.md).
+  (`@effect-diagram/scene/Scene`), never an internal module; a package that only the tests import is in the
+  `devDependencies`. The command's run on real files (`@effect/platform-bun/BunFileSystem`). Tests of the whole library
+  live in `packages/effect-diagram/test` and import a public module by its path there (`effect-diagram/Scene`), as a user
+  would; one of an internal module MAY import it by relative path (docs/testing.md).
 
 **Held by:** review; the layers test fails on a file under `src/` outside the known folders, and on what a package's own
 tests may not import.

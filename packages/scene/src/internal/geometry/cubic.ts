@@ -66,6 +66,48 @@ export const lineTo = (out: Array<number>, x: number, y: number): void => {
   out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
 }
 
+/**
+ * Appends an arc round `(cx, cy)`, as cubics of at most a quarter turn, to a chain that ends at the arc's start, or that
+ * is empty and starts there. Angles in radians from twelve o'clock, clockwise.
+ */
+export const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: number, a1: number): Array<number> => {
+  const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 2) - 1e-9))
+  if (out.length === 0) out.push(cx + Math.sin(a0) * r, cy - Math.cos(a0) * r)
+  for (let i = 0; i < n; i++) {
+    const s = a0 + ((a1 - a0) * i) / n
+    const e = a0 + ((a1 - a0) * (i + 1)) / n
+    const k = (4 / 3) * Math.tan((e - s) / 4) * r
+    const x0 = cx + Math.sin(s) * r
+    const y0 = cy - Math.cos(s) * r
+    const x3 = cx + Math.sin(e) * r
+    const y3 = cy - Math.cos(e) * r
+    out.push(x0 + k * Math.cos(s), y0 + k * Math.sin(s), x3 - k * Math.cos(e), y3 - k * Math.sin(e), x3, y3)
+  }
+  return out
+}
+
+/** A radius for each corner of a box, clockwise from the top left. */
+export type Corners = readonly [topLeft: number, topRight: number, bottomRight: number, bottomLeft: number]
+
+/** A box's outline, clockwise from the top left, its corners rounded as quarter ellipses: by one radius, or one each. */
+export const boxOutline = (x: number, y: number, w: number, h: number, radius: number | Corners): Array<number> => {
+  const [a, b, c, d] = typeof radius === "number" ? [radius, radius, radius, radius] : radius
+  const held = (r: number) => Math.max(0, Math.min(r, w / 2, h / 2))
+  const o = [x + held(a), y]
+  /** The corner at `(cx, cy)`, come to along `(dx, dy)` and left a quarter turn clockwise of that. */
+  const corner = (cx: number, cy: number, dx: number, dy: number, radius: number) => {
+    const r = held(radius)
+    const k = r - r * KAPPA
+    lineTo(o, cx - dx * r, cy - dy * r)
+    if (r > 0) o.push(cx - dx * k, cy - dy * k, cx - dy * k, cy + dx * k, cx - dy * r, cy + dx * r)
+  }
+  corner(x + w, y, 1, 0, b)
+  corner(x + w, y + h, 0, 1, c)
+  corner(x, y + h, -1, 0, d)
+  corner(x, y, 0, -1, a)
+  return o
+}
+
 /** A closed chain with its closing segment written out: a straight one back to its start when it ends apart. */
 export const closeExplicitly = (p: ReadonlyArray<number>): ReadonlyArray<number> => {
   const n = p.length

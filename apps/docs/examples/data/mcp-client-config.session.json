@@ -1,5 +1,5 @@
 {
-  "at": "306c364f",
+  "at": "96629806",
   "command": "effect-diagram mcp, sent initialize and tools/list (apps/docs/examples/code/mcp-client-config.ts)",
   "turns": {
     "server": {
@@ -9,7 +9,7 @@
     "tools": [
       {
         "name": "guide",
-        "description": "Which diagram type fits a need (no diagram is an answer), or one type's JSON Schema, example and codes."
+        "description": "What each diagram type is for, to choose one for a need (no diagram is an answer), or one type's example, JSON Schema and codes."
       },
       {
         "name": "check",

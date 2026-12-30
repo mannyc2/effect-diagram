@@ -66,6 +66,13 @@ describe("the bundled face as the services", () => {
         expect(answer).toStrictEqual(expected)
       }))
   }
+
+  it.effect("measures a face that is monospaced by its name at 0.6 em a letter, and any other as the default face", () =>
+    Effect.gen(function*() {
+      const mono = yield* Text.fontsBuiltin.table({ family: "ui-monospace", size: 10 })
+      expect(Array.map([105, 109], (cp) => mono.advance(cp) / mono.unitsPerEm)).toEqual([0.6, 0.6])
+      expect(yield* Text.fontsBuiltin.table({ family: "Inter", size: 10 })).toBe(Text.builtin)
+    }))
 })
 
 describe("isFontDataUrl", () => {

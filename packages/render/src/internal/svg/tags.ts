@@ -7,8 +7,8 @@
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Data from "effect/Data"
 
-/** A mark the writer draws as an element of its own, its picture aside: one case per kind but `Image`. */
-export const { $match: matchDrawn } = /*#__PURE__*/ Data.taggedEnum<Exclude<Scene.Mark, Scene.Image>>()
+/** A mark the writer draws by itself, whatever the drawing: one case per kind but `Image` and `Text`. */
+export const { $match: matchDrawn } = /*#__PURE__*/ Data.taggedEnum<Exclude<Scene.Mark, Scene.Image | Scene.Text>>()
 
 const { $is: isNode, $match: matchNode } = /*#__PURE__*/ Data.taggedEnum<Scene.Nested>()
 

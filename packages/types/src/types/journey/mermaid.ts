@@ -11,6 +11,11 @@ import { Journey } from "./index.ts"
 const lines = /*#__PURE__*/ F.of(Journey)
 const NAME = /*#__PURE__*/ K.bare(/:/)
 const ACTOR = /*#__PURE__*/ K.bare(/[:,]/, "[^,:]*")
+/** What follows a task's actors, less the colon that ends them: Mermaid leaves it out. */
+const REST = /*#__PURE__*/ (() => ({
+  ...K.dropped("what follows a task's actors is not kept"),
+  re: ":?\\s*(\\S.*)"
+}))()
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "journey",
@@ -22,7 +27,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     lines.add(
       "tasks",
       F.line`${F.text("name", NAME)}: ${F.num("score", "a task's score")}${F.opt`: ${F.list("actors", ",", ACTOR)}`}${F
-        .opt`${K.dropped("what follows a task's actors is not kept")}`}`
+        .opt`${REST}`}`
     )
   ]
 }))()

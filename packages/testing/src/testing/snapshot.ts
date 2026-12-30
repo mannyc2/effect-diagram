@@ -5,6 +5,7 @@
  * @since 1.0.0
  */
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
@@ -25,6 +26,10 @@ const rounded = (m: { readonly radius?: number | undefined; readonly width: numb
   const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
   return r > 0 && `r${at([r])}`
 }
+
+/** What a piece of a text says, and what it changes of the text's font and colour. */
+const pieceOf = ({ fill, font, pad = [0, 0], text }: Text.Piece): string =>
+  `(${fieldsOf({ fill, font, pad: Array.some(pad, (n) => n > 0) ? pad : undefined, text })})`
 
 /** A mark's geometry, its words with their widths and font, and an image's fit and source. */
 const shape: (m: Scene.Mark) => ReadonlyArray<unknown> = /*#__PURE__*/ Scene.matchMark({
@@ -50,7 +55,8 @@ const shape: (m: Scene.Mark) => ReadonlyArray<unknown> = /*#__PURE__*/ Scene.mat
     const font = `font=${at([f.size])}/${f.weight ?? 400}${f.style === "italic" ? "/italic" : ""}`
     const leading = m.lines.length > 1 && `leading=${at([Scene.leading(f)])}`
     const widths = Array.some(m.widths, (w) => w > 0) && `widths=${at(Array.map(m.widths, (w) => Math.max(0, w)))}`
-    return [at([m.x, m.y]), m.anchor, quote(Array.join(m.lines, "\n")), widths, font, leading, quote(f.family)]
+    const pieces = m.pieces !== undefined && `pieces=${Array.join(Array.map(Array.flatten(m.pieces), pieceOf), ",")}`
+    return [at([m.x, m.y]), m.anchor, quote(Array.join(m.lines, "\n")), widths, font, leading, quote(f.family), pieces]
   }
 })
 
@@ -92,6 +98,9 @@ const paintOf = (palette: Scene.Scene["palette"], m: Scene.Mark) => {
   return [fill ?? usual, stroke === "none" ? undefined : stroke] as const
 }
 
+/** The colours a text's pieces are set in besides its own. */
+const setIn = (m: Scene.Mark) => Scene.isText(m) ? Array.map(Array.flatten(m.pieces ?? []), ({ fill }) => fill) : []
+
 /** A mark's line, led by its id. */
 const markLine = (palette: Scene.Scene["palette"]) => (m: Scene.Mark): string => {
   const p = m.paint ?? {}
@@ -103,10 +112,12 @@ const markLine = (palette: Scene.Scene["palette"]) => (m: Scene.Mark): string =>
     field("fill", fill),
     field("stroke", stroke),
     stroke && field("strokeWidth", p.strokeWidth ?? 1),
+    stroke && field("strokeScaling", p.strokeScaling, "scale"),
     field("dash", p.dash),
     field("dashOffset", p.dashOffset),
     field("cap", p.cap),
     field("opacity", p.opacity, 1),
+    m.pose && `pose=${valueOf(m.pose)}`,
     field("transform", m.transform),
     ...styled(p, m.clip),
     field("group", m.group),
@@ -158,7 +169,7 @@ const named = <A>(all: Readonly<Record<string, A>>, names: Iterable<string | und
 export const snapshot = (scene: Scene.Scene): string => {
   const { camera, defs = {}, fit, groups = [], marks, palette } = scene
   const { effects = {}, fills = {} } = defs
-  const paints = ["canvas", ...Array.flatMap(marks, (m) => paintOf(palette, m))]
+  const paints = ["canvas", ...Array.flatMap(marks, (m) => [...paintOf(palette, m), ...setIn(m)])]
   const styles = [...Array.map(marks, (m) => m.paint?.effect), ...Array.map(groups, (g) => g.effect)]
   const fillDefs = named(fills, paints)
   const effectDefs = named(effects, Array.flatMap(styles, effectsOf))

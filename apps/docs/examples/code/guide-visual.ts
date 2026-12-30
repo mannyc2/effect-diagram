@@ -3,8 +3,11 @@
 import * as Layers from "effect-diagram/Layers"
 import * as Effect from "effect/Effect"
 import { places, problems, svg } from "../../guides/visual/card.ts"
+import { figure, forms } from "../../guides/visual/ferries.ts"
 
-export const main = Effect.all({ svg, problems, places }, { concurrency: 1 }).pipe(Effect.provide(Layers.headless))
+export const main = Effect.all({ svg, problems, places, figure, forms }, { concurrency: 1 }).pipe(
+  Effect.provide(Layers.headless)
+)
 
 // A script ends with `Effect.runPromise(main)`: `main` asks for nothing more, which its type says
 // (`Effect<..., LayoutError, never>`).

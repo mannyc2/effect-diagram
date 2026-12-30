@@ -6,11 +6,11 @@
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Look from "@effect-diagram/scene/Look"
+import * as Pen from "@effect-diagram/scene/Pen"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as String from "effect/String"
-import { painter, type Words } from "../../kit/Sheet.ts"
+import type { Words } from "../../kit/Sheet.ts"
 import type { Box } from "./dodge.ts"
 import * as D from "./draw.ts"
 import { own, parse, polyline, sizeOf, v } from "./graphGeometry.ts"
@@ -178,7 +178,7 @@ export const measureNodes = (spec: Spec, { look, rail, say, style, unit, words, 
     const laid = (): readonly [size: Pair, spot: Pair, words: Pair] => {
       if (rail) return [[width + 28, Math.max(20, height + 4)], [0, 0.5], [24 + width / 2, -height / 2]]
       if (n.sections !== undefined) {
-        return [[Math.max(wide, inner + 2 * px), head + tall], [0.5, head / 2 / (head + tall)], content.words]
+        return [[Math.max(wide, inner + 2 * px), head + tall], [0.5, 0], [0, py]]
       }
       const over = n.figure ?? (DOTS.includes(shape) ? DOT : undefined)
       if (over === undefined) return [...round(shape, content.room, unit), content.words]
@@ -200,8 +200,9 @@ export const measureNodes = (spec: Spec, { look, rail, say, style, unit, words, 
       h: Math.ceil(size[1]),
       /** Where in it its words and its picture are placed from, as shares of its width and height. */
       spot,
-      /** Its compartments, `head` px down: each one's rule and rows, and their columns' widths. */
+      /** Its compartments, `head` px down and `pad` in: each one's rule and rows, and their columns' widths. */
       head,
+      pad: px,
       bands,
       columns,
       /** Where its picture sits, and its box from its spot unless it is a badge. */
@@ -219,18 +220,13 @@ export const measureNodes = (spec: Spec, { look, rail, say, style, unit, words, 
 export type Canvas = ReturnType<typeof canvas>
 
 /** An empty canvas, for one draw. */
-export const canvas = (m: Look.Metrics) => {
-  const marks: Array<Scene.Mark> = []
-  const over: Array<Scene.Mark> = []
+export const canvas = () => {
   const problems: Array<Problem.Problem> = []
   return {
-    marks,
-    over,
     problems,
     blocked: Array.empty<Box>(),
-    groups: Array.empty<Scene.Group>(),
-    pen: painter(m, marks),
-    words: painter(m, over),
+    pen: Pen.make(),
+    words: Pen.make(),
     say: (code: Problem.Code, at: string, message: string) => void problems.push(Problem.make(code, `/${at}`, message))
   }
 }
@@ -242,7 +238,6 @@ interface Measured {
   readonly nodes: ReturnType<typeof measureNodes>
 }
 type Node = Measured["nodes"][number]
-type Pen = ReturnType<typeof painter>
 
 /** The outline a node's lines end at, in its unit box: none for a box, or for a small mark or a figure over words. */
 export const edgeOf = (n: Node, unit: Measuring["unit"]): ReadonlyArray<number> | undefined =>
@@ -267,7 +262,7 @@ const paintOf = ({ s, shape }: Node, m: Look.Metrics) => {
 const PART = { role: "decoration" } as const
 
 /** A node's shape in its box: circles, a box, or the look's outline, whose later subpaths are stroked details. */
-const paintShape = (p: Measured, n: Node, [left, top, w, h]: Box, pen: Pen) => {
+const paintShape = (p: Measured, n: Node, [left, top, w, h]: Box, pen: Pen.Pen) => {
   const { key, link, shape } = n
   const of = { part: key, ...(link === undefined ? {} : { link }) }
   const paint = paintOf(n, p.look.metrics)
@@ -291,11 +286,11 @@ const paintShape = (p: Measured, n: Node, [left, top, w, h]: Box, pen: Pen) => {
   } else {
     const [sw, sh] = n.figure ?? (dot ? [18, 18] : [w, h])
     const y = n.figure === undefined && dot ? top + 1 : top
-    const open = String.startsWith(own(p.look.shapes, shape)?.path ?? "", "!")
+    const filled = own(p.look.shapes, shape)?.filled !== false
     Array.forEach(p.unit(shape), (sub, j) => {
       const points = Array.map(sub.points, (q, k) => (k % 2 === 0 ? x - sw / 2 + q * sw : y + q * sh))
-      const closed = j === 0 && !open && sub.closed
-      pen.path(of, j === 0 ? "" : `${j}`, points, closed ? paint : detail, {
+      const closed = j === 0 && sub.closed
+      pen.path(of, j === 0 ? "" : `${j}`, points, closed && filled ? paint : detail, {
         role: j === 0 ? "node" : PART.role,
         closed
       })
@@ -304,23 +299,24 @@ const paintShape = (p: Measured, n: Node, [left, top, w, h]: Box, pen: Pen) => {
 }
 
 /**
- * A node's picture: where its measuring put it from the `spot`; as a badge, centred on the box's top right corner; and
- * filling a node that is its box, the whole of it inside the border, with its corners.
+ * Where a node's picture goes, and its corners: where its measuring put it from the `spot`; as a badge, centred on the
+ * box's top right corner; and filling a node that is its box, the whole of it inside the border, with its corners.
  */
-const pictureOf = (n: Node, m: Look.Metrics, [left, top, w, h]: Box, [x, y]: Pair): Scene.Image | undefined => {
-  if (n.picture === undefined) return undefined
-  const { key, link, picture: { at, box, image: { alt, fit, height, href, radius, width } }, shape } = n
-  const part = { _tag: "Image", id: `${key}#image`, ...PART, part: key, href, fit, alt } as const
-  const base = link === undefined ? part : { ...part, link }
-  if (at === "fill" && BOXES.includes(shape)) {
-    const inset = shape === "text" ? 0 : paintOf(n, m).strokeWidth / 2
-    const corner = radius ?? Math.max(0, cornerOf(n, m) - inset)
-    return { ...base, x: left + inset, y: top + inset, width: w - 2 * inset, height: h - 2 * inset, radius: corner }
+const pictureBox = (
+  n: Node,
+  { at, box, image: { height, radius, width } }: NonNullable<Node["picture"]>,
+  m: Look.Metrics,
+  [left, top, w, h]: Box,
+  [x, y]: Pair
+): readonly [Box, radius: number | undefined] => {
+  if (at === "fill" && BOXES.includes(n.shape)) {
+    const inset = n.shape === "text" ? 0 : paintOf(n, m).strokeWidth / 2
+    return [[left + inset, top + inset, w - 2 * inset, h - 2 * inset], radius ?? Math.max(0, cornerOf(n, m) - inset)]
   }
-  if (box !== undefined) return { ...base, x: x + box[0], y: y + box[1], width: box[2], height: box[3], radius }
+  if (box !== undefined) return [[x + box[0], y + box[1], box[2], box[3]], radius]
   const wide = width ?? height ?? 20
   const tall = height ?? width ?? 20
-  return { ...base, x: left + w - wide / 2, y: top - tall / 2, width: wide, height: tall, radius }
+  return [[left + w - wide / 2, top - tall / 2, wide, tall], radius]
 }
 
 /** Nodes: outline, picture, label and compartments. */
@@ -338,16 +334,24 @@ export const paintNodes = (
     c.blocked.push(box)
     if (n.s.hidden === true) return
     // A node with a picture is one group: its marks in one run, its labels among them rather than over the drawing.
-    const card: Array<Scene.Mark> = []
-    const pen = picture === undefined ? c.pen : painter(m, card)
+    const pen = picture === undefined ? c.pen : c.pen.group({ id: key })
     const words = picture === undefined ? c.words : pen
     paintShape(p, n, box, pen)
     const spot: Pair = [left + n.spot[0] * n.w, top + n.spot[1] * n.h]
     const middle = spot[0] + n.place[0]
     const first = spot[1] + n.place[1]
-    const image = pictureOf(n, m, box, spot)
-    if (image !== undefined) card.push(image)
-    if (image !== undefined && picture?.at === "badge") c.blocked.push([image.x, image.y, image.width, image.height])
+    if (picture !== undefined) {
+      const [frame, radius] = pictureBox(n, picture, m, box, spot)
+      const { alt, fit, href } = picture.image
+      pen.image({ part: key, ...(n.link === undefined ? {} : { link: n.link }) }, "image", frame, {
+        ...PART,
+        alt,
+        fit,
+        href,
+        radius
+      })
+      if (picture.at === "badge") c.blocked.push(frame)
+    }
     if (n.label !== "") {
       if (picture?.at === "fill") {
         const back: Box = [middle - text.width / 2 - 4, first - 2, text.width + 8, text.height + 4]
@@ -355,22 +359,18 @@ export const paintNodes = (
       }
       words.text(key, "label", text, [middle, first], { anchor: "middle" })
     }
-    // Compartments: a rule above each, its rows' cells in columns from the left padding.
+    // Compartments: a rule above each, its rows' cells in columns from the node's padding.
     const y = top + n.head
     Array.forEach(n.bands, (band, k) => {
       const rule = D.poly([left, y + band.top, left + n.w, y + band.top])
       pen.path(key, `rule${k}`, rule, { ...paintOf(n, m), fill: "none" }, PART)
       Array.forEach(band.rows, (row, j) => {
-        let x = left + m.space.nodePadding[1]
+        let x = left + n.pad
         Array.forEach(row.cells, (t, q) => {
           words.text(key, `${k}.${j}.${q}`, t, [x, y + row.y])
           x += (n.columns[q] ?? 0) + m.font.size
         })
       })
     })
-    if (picture !== undefined) {
-      c.groups.push({ id: key })
-      c.marks.push(...Array.map(card, (mark) => ({ ...mark, group: key })))
-    }
   })
 }

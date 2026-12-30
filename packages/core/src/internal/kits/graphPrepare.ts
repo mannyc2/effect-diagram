@@ -9,6 +9,7 @@ import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
@@ -26,15 +27,16 @@ const MARKER = /[*_]/
 
 /**
  * Markdown emphasis as the words it marks: the drawing shows the text, not the markers. Every label measured comes
- * through here, most with no marker, so they skip the two replaces.
+ * through here, most with no marker, so they skip the replaces: two stars, two underscores (inside single ones too),
+ * then one of either. A run of underscores alone, a blank to fill in, stays.
  */
 const plain = (s: string) =>
   !MARKER.test(s)
     ? s
-    : String.replace(
+    : pipe(
       String.replace(s, /\*\*(.+?)\*\*/g, "$1"),
-      /(^|[\s(])[*_](\S(?:.*?\S)?)[*_](?=$|[\s).,!?:;])/g,
-      "$1$2"
+      String.replace(/(^|[\s(*])__(?!_+(?:$|[\s).,!?:;*]))(\S(?:.*?\S)??)__(?=$|[\s).,!?:;*])/g, "$1$2"),
+      String.replace(/(^|[\s(])(?!_{2,}(?:$|[\s).,!?:;]))([*_])(\S(?:.*?\S)??)\2(?=$|[\s).,!?:;])/g, "$1$3")
     )
 
 /** A part key's collection: `nodes` in `nodes/review`. */
@@ -149,19 +151,22 @@ export const prepare = (given: Spec, context: DrawAttempt) => {
   const direction = settings.direction ?? "TB"
   const tb = direction === "TB" || direction === "BT"
   const em = m.font.size
+  // Down the page nodes stand side by side in a rank, so their labels wrap sooner: at 10 em by the standard look's 14,
+  // at the same share of a wider wrap, and at one under 10 as it is.
   const wrap = rail
     ? Math.max(10 * em, (room ?? 400) - 72)
-    : (settings.direction === undefined || !tb ? m.label.wrap : 10) * em
-  const words = (text: string, font: Text.Font, maxWidth: number, fill = "text"): Words => {
-    const box = context.measure({ text: plain(text), font, maxWidth })
+    : (settings.direction === undefined || !tb
+      ? m.label.wrap
+      : Number.clamp(10, { minimum: m.label.wrap * 5 / 7, maximum: m.label.wrap })) * em
+  const words = (text: string, font: Text.Font, maxWidth: number, fill = "text", keep?: Text.Run["keep"]): Words => {
+    const box = context.measure({ text: plain(text), font, maxWidth, keep })
     return { given: true, box, font, fill, width: box.width, height: box.height }
   }
   /** As `words`; narrow, at the narrow width, or at the longest word where that is wider, so no word is cut. */
-  const wrapped: typeof words = (text, font, maxWidth, fill) => {
-    if (spec.narrow === undefined) return words(text, font, maxWidth, fill)
-    const longest = Array.map(String.split(plain(text), /\s+/), (w) => words(w, font, Infinity).width)
-    return words(text, font, Math.max(Math.min(maxWidth, spec.narrow), 1, ...longest), fill)
-  }
+  const wrapped: typeof words = (text, font, maxWidth, fill) =>
+    spec.narrow === undefined
+      ? words(text, font, maxWidth, fill)
+      : words(text, font, Math.min(maxWidth, spec.narrow), fill, "words")
   /** A shape's outline in a unit box, as the look (or the type) draws it: a box when it draws nothing. */
   const unit = (shape: string) => {
     const drawn = parse(own(look.shapes, shape)?.path ?? "")

@@ -88,6 +88,8 @@ dist/Part.d.ts
 dist/Part.js
 dist/Patch.d.ts
 dist/Patch.js
+dist/Pen.d.ts
+dist/Pen.js
 dist/Player.d.ts
 dist/Player.js
 dist/Png.d.ts

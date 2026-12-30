@@ -105,11 +105,11 @@ export const tilesFor = (r: Rasterizer["Service"], grains: Scene.Manifest["grain
     return tiles
   })
 
-/** A session over a rasterizer without one: each frame a PNG, one at a time. */
-export const oneByOne = (r: Rasterizer["Service"], scale: number): Session => ({
+/** A session over a rasterizer without one: each frame a PNG, one at a time, every one given the film's fonts. */
+export const oneByOne = (r: Rasterizer["Service"], scale: number, fonts: ReadonlyArray<Uint8Array>): Session => ({
   concurrency: 1,
   render: (svg, images) =>
-    Effect.map(r.rasterize(svg, { scale, ...(images !== undefined && { images }) }), (data) => {
+    Effect.map(r.rasterize(svg, { scale, fonts, ...(images !== undefined && { images }) }), (data) => {
       const size = sizeOf(data)
       return { data, width: size?.width ?? 0, height: size?.height ?? 0 }
     })

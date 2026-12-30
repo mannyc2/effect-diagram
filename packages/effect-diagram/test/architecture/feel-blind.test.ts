@@ -1,9 +1,9 @@
 /**
  * Spec 04 §5's second box, "zero reads of internal `memory`", held: the feel laws (`packages/drag/src/internal/drag/
- * feel/`) are black-box. Every module there imports only Effect, the scene, the feel's own modules and, as types
- * alone, the public `Drag`, so a law reaches an engine only through the `Driver` it is handed (`feel/driver.ts`:
- * `start` and the session it gives, `reach`, `mainMarks`, `grabOf`, `grabPoint` and the feel), and a planted mutant
- * is checked as the real engine is (PAT-20). An import of `../memory.ts`, or of any other module of the engine's,
+ * feel/`) are black-box. Every module there imports only Effect, the scene, the public `Morph` (how any two scenes
+ * blend, which is no engine's), the feel's own modules and, as types alone, the public `Drag`, so a law reaches an
+ * engine only through the `Driver` it is handed (`feel/driver.ts`: `start` and the session it gives, `reach`,
+ * `mainMarks`, `grabOf`, `grabPoint` and the feel), and a planted mutant is checked as the real engine is (PAT-20). An import of `../memory.ts`, or of any other module of the engine's,
  * would let a law read what the engine holds; a value import of `Drag` would let it start the real engine around the
  * driver. A session is its members and nothing else, so no law reaches the actor through one either.
  */
@@ -56,10 +56,11 @@ const places = Effect.gen(function*() {
   return { feel: path.join(src, "internal", "drag", "feel"), drag: path.join(src, "Drag.ts") }
 })
 
-/** Whether a module at `file` under the feel may import `i`: Effect, the scene, the feel's own, `Drag`'s types. */
+/** Whether a module at `file` under the feel may import `i`: Effect, the scene, `Morph`, its own, `Drag`'s types. */
 const allowed = (path: Path.Path, at: { readonly feel: string; readonly drag: string }, file: string, i: Import) => {
   if (i.specifier === "effect" || String.startsWith(i.specifier, "effect/")) return true
   if (String.startsWith(i.specifier, "@effect-diagram/scene/")) return true
+  if (i.specifier === "@effect-diagram/morph/Morph") return true
   if (!String.startsWith(i.specifier, ".")) return false
   const to = path.resolve(path.dirname(file), i.specifier)
   return String.startsWith(to, at.feel + path.sep) || (to === at.drag && i.typeOnly)
@@ -85,7 +86,7 @@ const walk = (
 
 describe("the feel laws read no engine's memory (spec 04 §5, box 2)", () => {
   layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
-    it.effect("every module of the feel imports Effect, the scene, the feel's own modules and Drag's types alone", () =>
+    it.effect("every module of the feel imports Effect, the scene, Morph, its own modules and Drag's types alone", () =>
       Effect.gen(function*() {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
@@ -113,14 +114,18 @@ describe("the feel laws read no engine's memory (spec 04 §5, box 2)", () => {
             rests,
             "import type * as Drag from \"../../../../Drag.ts\"\nimport {\n  check,\n  rest\n} from \"../drive.ts\""
           ),
+          blend: planted(space, "import * as Morph from \"@effect-diagram/morph/Morph\""),
           memory: planted(space, "import { feelOf } from \"../memory.ts\""),
+          copies: planted(space, "import { copiesOf } from \"../copies.ts\""),
           memoryTypes: planted(space, "import type { Memory } from \"../memory.ts\""),
           dragValue: planted(space, "import * as Drag from \"../../../Drag.ts\""),
           dynamic: planted(space, "const m = await import(\"../actor.ts\")"),
           reexport: planted(rests, "export { grabIn } from \"../../memory.ts\"")
         }).toEqual({
           ownAndPublicTypes: [true, true],
+          blend: [true],
           memory: [false],
+          copies: [false],
           memoryTypes: [false],
           dragValue: [false],
           dynamic: [false],

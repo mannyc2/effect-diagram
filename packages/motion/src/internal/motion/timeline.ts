@@ -246,8 +246,8 @@ const actsOf = (
         const made = entrance(ready(step.preset, spot.options), w.end - w.start, i, step.curve)
         return Vis({ ...w, kind, name, order: order++, entrance: made })
       })
-    const stress = (preset: Motion.EmphasisName, duration: number, amount: number) => {
-      const f = emphasis(preset, nonNeg(duration, 0), amount)
+    const stress = (preset: Motion.EmphasisName, duration: number, amount: number, most?: number) => {
+      const f = emphasis(preset, nonNeg(duration, 0), amount, most)
       const at = (x: number) => ({ ...REST, pose: f(x).pose })
       const how = { at, hold: false, by: spot.id, replaces: false, unsaid: false, cuts: [] }
       const posed = each((name, w) => Anim({ ...w, ...how, name, id: idOf(name, w.start) }))
@@ -278,7 +278,7 @@ const actsOf = (
       Emphasis: ({ amount, duration, preset }) => stress(preset, duration, nonNeg(amount, 1)),
       // A highlight dims the rest by `HIGHLIGHT_DIM` at amount 1: this amount leaves the rest at `dimOpacity`.
       Spotlight: ({ dimOpacity = 0.3, duration }) =>
-        stress("highlight", duration, (1 - clamp01(dimOpacity)) / HIGHLIGHT_DIM),
+        stress("highlight", duration, (1 - clamp01(dimOpacity)) / HIGHLIGHT_DIM, 1),
       PassingFlash: (step) => over(flashOf(step, spot, sceneAt(start))),
       Circumscribe: (step) => over(circleOf(step, spot, sceneAt(start))),
       Overlay: ({ at, reduced = at }) => over(at, reduced),

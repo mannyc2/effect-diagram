@@ -589,6 +589,7 @@ describe("Morph: matching and colours", () => {
     }
     const opts: ReadonlyArray<Morph.BlendOptions> = [
       { match: "id" },
+      { match: "id", splits: [{ whole: "box", pieces: ["disc"] }] },
       { match: "part" },
       { match: ["part", "id"] },
       { match: "part", anchor: 1 },

@@ -91,7 +91,7 @@ import { percentOf, zoomed } from "./words.ts"
 const CAPACITY = 256
 
 /**
- * Seams for planted mutants (`test/board/`, `test/interaction/`), each the board's own when absent: how a change
+ * Seams for planted mutants (`test/board/`, `test/laws/interaction/`), each the board's own when absent: how a change
  * commits, how a mark names the history, how a drag in hand meets a change landed under it, and how many rounds the
  * bindings react in. A film's board (`cast.ts`) is made by three more: the drawing it stands at, in place of a fresh
  * one, how long its frames are, and whether its reader asks for less motion.

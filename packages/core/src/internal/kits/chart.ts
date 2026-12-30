@@ -1,24 +1,25 @@
 /**
- * The rest of the chart kit: the widest piece of a label, numbers as people write them, lint warnings, arcs, boxes
- * spread along an axis, and siblings on one scale. Plain: no Effect, no Schema.
+ * The rest of the chart kit: the widest piece of a label, numbers as people write them, lint warnings, boxes spread
+ * along an axis, and siblings on one scale. Plain: no Effect, no Schema.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
-import type * as Text from "@effect-diagram/text/Text"
+import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import { cssColor } from "./chartPaints.ts"
 
-/** The pieces a label never breaks inside: words, split after punctuation as wrapping does. */
-const pieces = (text: string): Array<string> => {
-  const words = Array.filter(String.split(text, /\s+/), (w) => w !== "")
-  return Array.flatMap(words, (w) => String.split(w, /(?<=[-/–—_.:,;|])(?=\S)/))
-}
-
 /** The widest piece of a label: what a column must hold so no word breaks. */
-export const widest = (measure: Text.Measure, font: Text.Font, text: string): number =>
-  Math.max(0, Number.ReducerMax.combineAll(Array.map(pieces(text), (p) => measure({ text: p, font }).width)))
+export const widest = (measure: Text.Measure, font: Text.Font, text: string): number => {
+  const widthOf = (said: string): number => measure({ text: said, font }).width
+  // No line of a label ends at a full stop, so a name's pieces between them are told apart here.
+  const lines = Array.flatMap(
+    String.split(text, /(?<=\.)(?=\S)/),
+    (part) => Text.wrap({ text: part, font, maxWidth: 0, keep: "pieces" }, widthOf)
+  )
+  return Number.ReducerMax.combineAll(Array.map(lines, widthOf))
+}
 
 /** The decimals a number may be written with, 0 to 20: each count's format is made once and kept. */
 const DECIMALS = /*#__PURE__*/ Array.makeBy(21, (digits) => ({ maximumFractionDigits: digits }))
@@ -57,25 +58,6 @@ export const fitted = <A>(list: ReadonlyArray<A>, n: number, fill: A): Array<A> 
   ...list.slice(0, n),
   ...globalThis.Array<A>(Math.max(0, n - list.length)).fill(fill)
 ]
-
-/**
- * An arc as cubics of at most a quarter turn, appended to `out` (which ends at the arc's start). Angles in radians
- * from twelve o'clock, clockwise.
- */
-export const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: number, a1: number): Array<number> => {
-  const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 2) - 1e-9))
-  for (let i = 0; i < n; i++) {
-    const s = a0 + ((a1 - a0) * i) / n
-    const e = a0 + ((a1 - a0) * (i + 1)) / n
-    const k = (4 / 3) * Math.tan((e - s) / 4) * r
-    const x0 = cx + Math.sin(s) * r
-    const y0 = cy - Math.cos(s) * r
-    const x3 = cx + Math.sin(e) * r
-    const y3 = cy - Math.cos(e) * r
-    out.push(x0 + k * Math.cos(s), y0 + k * Math.sin(s), x3 - k * Math.cos(e), y3 - k * Math.sin(e), x3, y3)
-  }
-  return out
-}
 
 /**
  * Places boxes along one axis, in order and `gap` apart, as near their wished starts as that allows (least squares,

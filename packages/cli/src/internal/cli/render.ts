@@ -32,7 +32,7 @@ import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import { isJsonText, parse, pretty, readDiagram, strangeKeys } from "./files.ts"
+import { folded, isJsonText, parse, readDiagram, strangeKeys } from "./files.ts"
 import {
   defaultExport,
   deliver,
@@ -170,7 +170,7 @@ export const command = () =>
         rasterizer.value
       )
       const { shape, wrote } = yield* deliver(frames, { input, to, out, fps, command: "render" })
-      yield* say(to, yield* pretty({ problems, to, ...shape, fps, wrote }))
+      yield* say(to, folded({ problems, to, ...shape, fps, wrote }))
     }, sayAt(undefined))
   ).pipe(
     Command.withDescription(

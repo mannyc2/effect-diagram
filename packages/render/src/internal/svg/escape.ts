@@ -129,13 +129,19 @@ const escapeOutside = (dot: boolean) => (s: string): string => {
 export const ident: (s: string) => string = /*#__PURE__*/ escapeOutside(false)
 export const idOf: (s: string) => string = /*#__PURE__*/ escapeOutside(true)
 export const quoted = (name: string): string => `"${String.replace(xml(name), BAD_QUOTE, "")}"`
+/** Whether a family is a monospaced one, by its name: as text is measured with no table of it (`standIn` in text). */
+export const isMonospaced = (family: string): boolean =>
+  /mono(?!t)|(?<!uni)code|courier|menlo|consolas|inconsolata|monaco/i.test(family)
 /**
- * The `font-family` the writer gives a face: the family quoted, then the system's monospace stack for a family named
- * mono, code or courier and its sans stack for the rest; the sans stack alone for `""`. Plain.
+ * The `font-family` the writer gives a face: the family quoted, then the system's monospace stack for a family that is
+ * monospaced by its name and its sans stack for the rest; the sans stack alone for `""`. The families of `fallback`
+ * stand between the two, each once. Plain.
  * @stability unstable
  */
-export const fontStack = (name: string): string =>
-  name === "" ? SANS : `${quoted(name)}, ${/mono|code|courier/i.test(name) ? MONO : SANS}`
+export const fontStack = (name: string, fallback: ReadonlyArray<string> = []): string => {
+  const system = isMonospaced(name) ? MONO : SANS
+  return Array.join([...Array.map(Array.dedupe(name === "" ? fallback : [name, ...fallback]), quoted), system], ", ")
+}
 /**
  * The CSS custom property a palette token is written as: `--ed-` and the token, escaped as an identifier
  * (`cssVariable("accent")` is `--ed-accent`), which a page sets to rebrand a drawing. Plain.

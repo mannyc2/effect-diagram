@@ -133,7 +133,7 @@ const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, ReadonlyArray<Scene.Bo
   return out
 }
 
-/** Spatial index over `from`'s boxes so `~from` membership checks stay O(1) on large scenes. */
+/** Spatial index over `from`'s boxes so a copy's membership checks stay O(1) on large scenes. */
 interface StoodIndex {
   readonly all: ReadonlyArray<Scene.Box>
   readonly has: (box: Scene.Box) => boolean
@@ -172,10 +172,10 @@ const stoodIndex = (from: ReadonlyMap<string, ReadonlyArray<Scene.Box>>): StoodI
 
 /**
  * The first mark of a frame between two scenes drawn neither where it starts nor where it ends. One that leaves is
- * `from`'s, renamed `id~from` when `to` has that id too; any other is `to`'s, or `from`'s that `to` lacks (`id~n`
- * is a mark's n-th copy). A pair's earlier look is `id~from` too, by the later mark's id whatever the earlier mark's
- * own was (the reduced form pairs two marks that stand in one place and draw alike, by part, key or row when their
- * ids differ): it is drawn where the later mark is, and a mark of `from` stands there.
+ * `from`'s, renamed `id~n` when `to` has that id too; any other is `to`'s, or `from`'s that `to` lacks. A pair's
+ * earlier look is `id~n` too, by the later mark's id whatever the earlier mark's own was (the reduced form pairs two
+ * marks that stand in one place and draw alike): it is drawn where the later mark is, and a mark of `from` stands
+ * there.
  */
 const slid = (
   from: ReadonlyMap<string, ReadonlyArray<Scene.Box>>,
@@ -186,12 +186,12 @@ const slid = (
   const at = (box: Scene.Box, places: ReadonlyArray<Scene.Box>) => Array.some(places, (p) => sameBox(box, p))
   for (const m of Scene.placed(frame).marks) {
     // A mark one of the scenes draws under this very id is itself, whatever its id ends in: a part named `~0`.
-    const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~(from|\d+)$/, "")
+    const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~\d+$/, "")
     const was = from.get(own) ?? []
     const now = to.get(own) ?? []
     if (was.length + now.length === 0) return Option.some(`${m.id} is in neither scene`)
     const box = Scene.bounds([m])
-    if (at(box, was) || (at(box, now) && (!String.endsWith(m.id, "~from") || stood.has(box)))) continue
+    if (at(box, was) || (at(box, now) && (own === m.id || stood.has(box)))) continue
     const where = Array.join(
       Array.map([box.x, box.y, box.width, box.height], (n) => `${Number.round(n, 2)}`),
       ", "

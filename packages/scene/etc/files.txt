@@ -8,6 +8,8 @@ dist/Geometry.d.ts
 dist/Geometry.js
 dist/Look.d.ts
 dist/Look.js
+dist/Pen.d.ts
+dist/Pen.js
 dist/Scene.d.ts
 dist/Scene.js
 dist/Units.d.ts

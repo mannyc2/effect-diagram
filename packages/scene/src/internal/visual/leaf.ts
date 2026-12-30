@@ -217,7 +217,7 @@ export const text = (
   const limit = o.maxWidth ?? (globalThis.Number.isFinite(c.maxW) ? c.maxW : undefined)
   const box = env.measure({ text: node.content, font, maxWidth: limit, maxLines: o.maxLines })
   const [w, h] = fit(c, box.width, box.height)
-  const { ascent, lines, widths } = box
+  const { ascent, lines, pieces, widths } = box
   const anchor = o.align ?? "start"
   const at = { x: setAt(anchor, w), y: ascent }
   const paint = paintFor(node, env.look) ?? {}
@@ -228,6 +228,7 @@ export const text = (
     ...at,
     lines,
     widths,
+    ...(pieces !== undefined && { pieces }),
     font,
     anchor,
     paint
@@ -272,7 +273,8 @@ export const icon = (node: N.IconNode, c: BoxConstraints, who: Named): Laid => {
 export const scene = (node: N.SceneNode, c: BoxConstraints, who: Named): Laid => {
   const s = node.scene
   const [w, h] = fit(c, s.width, s.height)
-  return leafOf(node, who, w, h, { _tag: "Marks", marks: s.marks, groups: s.groups ?? [] })
+  const { defs, groups = [], marks, palette } = s
+  return leafOf(node, who, w, h, { _tag: "Marks", marks, groups, defs, palette })
 }
 
 /** A bulk leaf: its data encoded into marks under their own ids (`ids.ts` qualifies them), at its declared size. */

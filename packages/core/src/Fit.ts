@@ -44,13 +44,17 @@ export interface Options {
   readonly previous?: Visual.PreparedVisual | undefined
 }
 
+/** The sizes a text's words are in: its own, or for one set in pieces what each that shows anything has. */
+const sizesOf = ({ font, lines, pieces }: Scene.Text): ReadonlyArray<number> =>
+  pieces === undefined
+    ? Array.some(lines, (l) => l !== "") ? [font.size] : []
+    : Array.flatMap(Array.flatten(pieces), (p) => String.trim(p.text) === "" ? [] : [p.font?.size ?? font.size])
+
 /** The smallest text drawn, before scaling; 0 when there is none. */
 const smallest = (scene: Scene.Scene): number => {
-  let small: number | undefined
-  for (const m of scene.marks) {
-    if (Scene.isText(m) && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
-  }
-  return small ?? 0
+  let small = Infinity
+  for (const m of scene.marks) if (Scene.isText(m)) small = Math.min(small, ...sizesOf(m))
+  return small === Infinity ? 0 : small
 }
 
 /** One density step tighter than the engines' defaults. */
@@ -187,6 +191,20 @@ const rungsOf = <M>(
 /** A fitting's ladder: what it was asked, its rungs in order, and what trying them has found so far. */
 type Ladder<M> = ReturnType<typeof ladderOf<M>>
 
+/** The forms the author names that the type does not have, each a problem: fitting passes them over. */
+const strangers = (named: ReadonlyArray<string>, forms: ReadonlyArray<string>): ReadonlyArray<Problem.Problem> =>
+  Array.flatMap(named, (name, i) =>
+    name === "as-written" || forms.includes(name) ? [] : [
+      Problem.make(
+        "unhonored",
+        `/layout/forms/${i}`,
+        `no form here is named ${name}: there is ${Array.join(forms, ", ")}`,
+        {
+          expected: forms
+        }
+      )
+    ])
+
 /** The ladder before its first attempt: the forms in the author's order, and the rungs they make. */
 const ladderOf = <M>(
   forms: ReadonlyArray<Form<M>>,
@@ -222,6 +240,7 @@ const ladderOf = <M>(
     width,
     minText: floorOf(options.minText),
     asWritten,
+    strangers: strangers(named, Array.map(listed, (f) => f.name)),
     rungs: rungsOf(order, turns, loose),
     wants,
     /** Each attempt tried, drawn or passed by. */
@@ -330,7 +349,7 @@ const fitted = <M>(
       scale,
       smallestText: smallest(scene) * scale,
       changes,
-      problems: [...moved, ...lost, ...scene.fit.problems]
+      problems: [...ladder.strangers, ...moved, ...lost, ...scene.fit.problems]
     }
   }
 }

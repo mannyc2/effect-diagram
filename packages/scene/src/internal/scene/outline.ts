@@ -7,13 +7,13 @@ import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { applyXY, mapFlat, similarity, times, translation } from "../geometry/affine.ts"
+import { applyXY, ID, mapFlat, similarity, times, translation } from "../geometry/affine.ts"
 import { boxOfAll, center, spot, union } from "../geometry/box.ts"
-import { bernstein, closeExplicitly, evalAt, KAPPA, lineTo, segmentsOf, split } from "../geometry/cubic.ts"
+import { bernstein, boxOutline, closeExplicitly, evalAt, KAPPA, lineTo, segmentsOf, split } from "../geometry/cubic.ts"
 import { rayRings } from "../geometry/ray.ts"
 import { deg, type Vec } from "../geometry/vec.ts"
 import { isBoxed, isEllipse, isPath, isText, matchClip } from "./guards.ts"
-import { drawnBy, leading, numbersOf } from "./kinds.ts"
+import { drawnBy, leading, numbersOf, overLeading } from "./kinds.ts"
 import type * as Scene from "./sceneTypes.ts"
 
 export { applyXY as apply, ID, times } from "../geometry/affine.ts"
@@ -70,23 +70,6 @@ export const closedAll = (o: Outline): Outline => ({
   contours: Array.map(o.contours, (c) => (c.closed ? c : { ...c, closed: true }))
 })
 
-/** A box's outline, clockwise from the top left, its corners rounded as quarter ellipses. */
-const rectOutline = (x: number, y: number, w: number, h: number, radius: number): Array<number> => {
-  const r = Math.max(0, Math.min(radius, w / 2, h / 2))
-  const k = r * KAPPA
-  const o = [x + r, y]
-  const corner = (...c: Array<number>) => r > 0 && o.push(...c)
-  lineTo(o, x + w - r, y)
-  corner(x + w - r + k, y, x + w, y + r - k, x + w, y + r)
-  lineTo(o, x + w, y + h - r)
-  corner(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h)
-  lineTo(o, x + r, y + h)
-  corner(x + r - k, y + h, x, y + h - r + k, x, y + h - r)
-  lineTo(o, x, y + r)
-  corner(x, y + r - k, x + r - k, y, x + r, y)
-  return o
-}
-
 /** A text mark's box: from above the first baseline to below the last. */
 export const textBox = (m: Scene.Text): Box => {
   // pattern-exception: PAT-04 — every text mark's box, in every bounds and lint (bench: widest line of 200k marks, 1.4 ms native reduce, 2.9 ms Array.reduce)
@@ -94,7 +77,10 @@ export const textBox = (m: Scene.Text): Box => {
   const w = m.widths.length === 1 ? Math.max(0, m.widths[0] ?? 0) : Math.max(0, Number.ReducerMax.combineAll(m.widths))
   const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
   const h = m.lines.length === 0 ? 0 : leading(m.font) * (m.lines.length - 1) + m.font.size * 1.2
-  return { x, y: m.y - m.font.size * 0.95, width: w, height: Math.max(0, h) }
+  const box = { x, y: m.y - m.font.size * 0.95, width: w, height: Math.max(0, h) }
+  if (m.pieces === undefined) return box
+  const over = overLeading(m)
+  return { ...box, y: box.y - (over[0] ?? 0), height: box.height + Number.sumAll(over) }
 }
 
 /** The box of a mark drawn as one: a rectangle, an image, a text or an icon. */
@@ -116,7 +102,7 @@ const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<n
 /** A clip as an outline, in the space of what it cuts. */
 export const clipOutline: (c: Scene.ClipShape) => Outline = /*#__PURE__*/ matchClip({
   Outline: (c) => c.outline,
-  Rect: (c) => one(rectOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), true),
+  Rect: (c) => one(boxOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), true),
   Ellipse: (c) => one(ellipseOutline(c.cx, c.cy, Math.max(0, c.rx), Math.max(0, c.ry)), true)
 })
 
@@ -160,7 +146,7 @@ export const outline = (mark: Mark, segments?: number): Outline => {
   if (isEllipse(mark)) return one(finer(ellipseOutline(mark.cx, mark.cy, mark.rx, mark.ry), segments), true)
   const b = square(mark)
   const r = isBoxed(mark) ? mark.radius ?? 0 : 0
-  return one(finer(rectOutline(b.x, b.y, b.width, b.height, r), segments), true)
+  return one(finer(boxOutline(b.x, b.y, b.width, b.height, r), segments), true)
 }
 
 /** A mark's outline as it is drawn: a path's own, uncopied; any other mark's made from its shape. */
@@ -526,10 +512,30 @@ export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
   return applyXY(similarity(-rotate, 1), (point.x - x) / scale, (point.y - y) / scale)
 }
 
-/** A mark moved by dx, dy: through its transform when it has one, else its geometry. */
+/** What is posed about a point, posed about that point moved; about a share of its box, as it is. */
+const poseMoved = <A extends { readonly pose?: Scene.Pose | undefined }>(posed: A, by: Matrix): A => {
+  const { pose } = posed
+  return typeof pose?.origin === "object" && "x" in pose.origin
+    ? { ...posed, pose: { ...pose, origin: applyXY(by, pose.origin.x, pose.origin.y) } }
+    : posed
+}
+
+/**
+ * A mark moved by dx, dy: its geometry, or through its transform when it has one or is cut, as its clip is in its own
+ * coordinates.
+ */
 export const move = (m: Mark, dx: number, dy: number): Mark => {
   const by = translation(dx, dy)
-  return m.transform === undefined
-    ? drawnBy(m, { places: Array.map(numbersOf(m).places, (p) => mapFlat(by, p)) })
-    : { ...m, transform: times(by, m.transform) }
+  return poseMoved(
+    m.transform === undefined && m.clip === undefined
+      ? drawnBy(m, { places: Array.map(numbersOf(m).places, (p) => mapFlat(by, p)) })
+      : { ...m, transform: times(by, m.transform ?? ID) },
+    by
+  )
+}
+
+/** A group moved by dx, dy with all it holds: its marks, its clip and the groups in it, all in its own coordinates. */
+export const moveGroup = (g: Scene.Group, dx: number, dy: number): Scene.Group => {
+  const by = translation(dx, dy)
+  return poseMoved({ ...g, transform: times(by, g.transform ?? ID) }, by)
 }

@@ -53,7 +53,10 @@ const optRef = /*#__PURE__*/ opt(ref)
 
 export const GuideParams = /*#__PURE__*/ Schema.Struct({
   type: /*#__PURE__*/ field(Schema.String, "A type's name: its JSON Schema, example and codes"),
-  need: /*#__PURE__*/ field(Schema.String, "What the picture must show, in words: which type fits")
+  need: /*#__PURE__*/ field(
+    Schema.String,
+    "What the picture must show, in words: the types that share its words come first"
+  )
 })
 export type GuideParams = typeof GuideParams.Type
 
@@ -78,8 +81,8 @@ export const GuideResult = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Type", {
     type: Schema.String,
     advice: Schema.String,
-    schema: GuideSchema,
     example: Schema.String,
+    schema: GuideSchema,
     codes: GuideCodes
   }),
   /*#__PURE__*/ Schema.TaggedStruct("Refused", { advice: Schema.String })

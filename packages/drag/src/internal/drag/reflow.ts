@@ -5,11 +5,11 @@
  * throughout. The time is the drag's (the actor's: the samples' `t`, run on by the `Clock` between them, a tick a
  * frame), so a `TestClock` drives a reflow as it drives the renders, and where it stands still the samples do. Plain.
  */
-import * as Morph from "@effect-diagram/morph/Morph"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
+import { blendOf, copiesOf, drawing, withMarks } from "./copies.ts"
 import { grabIn, heldAt, type Hold, hyp, type Memory } from "./memory.ts"
 
 /** How long the marks an edit moved take to get where they go, ms. */
@@ -46,8 +46,10 @@ export const progressOf = (reflow: Reflow, now: number): number =>
   Number.clamp((now - reflow.startedAt) / REFLOW_MS, { minimum: 0, maximum: 1 })
 
 /** A scene's marks outside the held part, by id. */
-const outside = (scene: Scene.Scene, part: string): ReadonlyMap<string, Scene.Mark> =>
-  new Map(Array.flatMap(scene.marks, (mark) => (mark.part === part ? [] : [[mark.id, mark] as const])))
+const outside = (scene: Scene.Scene, part: string): ReadonlyMap<string, Scene.Mark> => {
+  const held = drawing(scene, [part])
+  return new Map(Array.flatMap(scene.marks, (mark) => (held(mark) ? [] : [[mark.id, mark] as const])))
+}
 
 /** Whether two scenes differ outside the held part: an edit moved, added or took away a mark the drag does not hold. */
 export const movesOutside = (from: Scene.Scene, to: Scene.Scene, part: string): boolean => {
@@ -65,21 +67,23 @@ const asTheirs = (mark: Scene.Mark, theirs: Scene.Mark): Scene.Mark => ({
 
 /**
  * The scene `progress` of the way from `from` to `to`: every mark outside the held part blended by id
- * (`Morph.between`: geometry in a straight line, a mark only one of them has fading), the held part's marks as `to`
+ * (`Morph.blend`: geometry in a straight line, a mark only one of them has fading), the held part's marks as `to`
  * draws them throughout, where the blend first draws the held part; `to` itself once there. A mark is its id, so where
  * a scene numbers its marks by place (as `Visual` does) and an edit reorders the parts, an id `to` gives the held part
- * is the held part's from the first frame, and one the held part had that `to` gives another part is that part's.
+ * is the held part's from the first frame, and one the held part had that `to` gives another part is that part's. A
+ * copy the blend made of a held mark (`copiesOf`) is left out with it.
  */
 export const reflowed = (from: Scene.Scene, to: Scene.Scene, part: string, progress: number): Scene.Scene => {
   if (progress >= 1) return to
   const theirs = new Map(Array.map(to.marks, (mark) => [mark.id, mark] as const))
-  const held = Array.filter(to.marks, (mark) => mark.part === part)
+  const held = Array.filter(to.marks, drawing(to, [part]))
   const heldIds = new Set(Array.map(held, (mark) => mark.id))
-  const mixed = Morph.between(from, to, progress, { match: "id" })
+  const mixed = blendOf([from, to], [1 - progress, progress])
+  const copies = copiesOf(mixed)
   const others: Array<Scene.Mark> = []
   let at: number | undefined
   for (const mark of mixed.marks) {
-    const heldId = heldIds.has(mark.id)
+    const heldId = heldIds.has(copies.get(mark.id) ?? mark.id)
     if (!heldId && mark.part !== part) {
       others.push(mark)
       continue
@@ -90,5 +94,5 @@ export const reflowed = (from: Scene.Scene, to: Scene.Scene, part: string, progr
     if (own !== undefined) others.push(asTheirs(mark, own))
   }
   const i = at ?? others.length
-  return { ...mixed, marks: [...Array.take(others, i), ...held, ...Array.drop(others, i)] }
+  return withMarks(mixed, [...Array.take(others, i), ...held, ...Array.drop(others, i)])
 }

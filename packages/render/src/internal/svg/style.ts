@@ -38,8 +38,6 @@ export const face = (f: Text.FontFace): string => {
   };font-style:${style};font-display:block}`
 }
 
-export const fontsOf = (scene: Scene.Scene) => Array.flatMap(scene.marks, (m) => (Scene.isText(m) ? [m.font] : []))
-
 /** One face per family, style and file, with the weights drawn. */
 export const facesOf = (fonts: ReadonlyArray<Text.Font>): Array<Text.FontFace> => {
   const by = new Map<string, Text.FontFace>()

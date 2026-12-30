@@ -3,13 +3,13 @@
  * else the members' marks mixed), a floating part on the pointer as it was pressed, what a drop there does and the
  * match's id. Also where the keyboard goes next, as a snapshot a session reads without the actor. Plain.
  */
-import * as Morph from "@effect-diagram/morph/Morph"
 import * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Iterable from "effect/Iterable"
 import * as Option from "effect/Option"
 import { onSegment } from "./between.ts"
+import { blendOf, drawing, withMarks } from "./copies.ts"
 import type { Choice, Preview } from "./dragTypes.ts"
 import { leafCenter, missedAt, snappedOf } from "./glide.ts"
 import { activeLeaf, heaviestOf, matchIdOf } from "./match.ts"
@@ -51,49 +51,37 @@ const unmapped = (m: Scene.Matrix, d: Point): Point | undefined => {
   return Math.abs(det) > 1e-12 ? { x: (m[3] * d.x - m[2] * d.y) / det, y: (m[0] * d.y - m[1] * d.x) / det } : undefined
 }
 
-/** A scene with no camera: where a mark's own maps are read alone. */
-const BARE = /*#__PURE__*/ Scene.empty(0, 0)
-
 /**
- * A mark moved so it is drawn `d` further on in the scene's space. `Scene.move` moves its own points (or its
- * transform's place), which its groups' maps and the scene's camera then turn and scale, so `d` is taken back through
- * them first; a pose about its own box moves with the mark, and one about a fixed point turns the move too. Where a map
- * flattens the mark, no move draws it elsewhere, and it stays.
+ * A mark moved so it is drawn `d` further on in the scene's space. `Scene.move` moves it in its group, whose maps and
+ * the scene's camera then turn and scale it, so `d` is taken back through them first. Where a map flattens the mark, no
+ * move draws it elsewhere, and it stays.
  */
 const movedBy = (scene: Scene.Scene, mk: Mark, d: Point): Mark => {
-  const fixed = mk.pose?.origin !== undefined && typeof mk.pose.origin === "object" && "x" in mk.pose.origin
-  if (mk.group === undefined && scene.camera === undefined && !fixed) return Scene.move(mk, d)
-  const outer = unmapped(Scene.worldTransform(scene, { ...mk, transform: undefined, pose: undefined }), d)
-  const own = outer === undefined || !fixed
-    ? outer
-    : unmapped(Scene.worldTransform(BARE, { ...mk, group: undefined, transform: undefined }), outer)
+  if (mk.group === undefined && scene.camera === undefined) return Scene.move(mk, d)
+  const own = unmapped(Scene.worldTransform(scene, { ...mk, transform: undefined, pose: undefined }), d)
   return own === undefined ? mk : Scene.move(mk, own)
 }
 
 /** Moves some parts' marks (their labels and heads too) so each is drawn a delta further on (`movedBy`). */
-const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scene.Scene =>
-  (d.x === 0 && d.y === 0) || parts.length === 0
-    ? scene
-    : {
-      ...scene,
-      marks: Array.map(
-        scene.marks,
-        (mk) => (mk.part !== undefined && parts.includes(mk.part) ? movedBy(scene, mk, d) : mk)
-      )
-    }
+const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scene.Scene => {
+  if ((d.x === 0 && d.y === 0) || parts.length === 0) return scene
+  const draws = drawing(scene, parts)
+  return withMarks(scene, Array.map(scene.marks, (mk) => (draws(mk) ? movedBy(scene, mk, d) : mk)))
+}
 
 /**
  * Some parts' marks drawn after every other mark, each kept in its order: a drawing paints its marks in the scene's
  * order, so a part on the pointer shows over the state behind it (`Drag.withFloating`).
  */
 const overAll = (scene: Scene.Scene, parts: ReadonlyArray<string>): Scene.Scene => {
-  // One pass a frame: every frame of a floating or varied part is drawn through here.
+  // Two passes a frame: every frame of a floating or varied part is drawn through here.
+  const draws = drawing(scene, parts)
   const marks: Array<Mark> = []
   const over: Array<Mark> = []
-  for (const mk of scene.marks) (mk.part !== undefined && parts.includes(mk.part) ? over : marks).push(mk)
+  for (const mk of scene.marks) (draws(mk) ? over : marks).push(mk)
   if (over.length === 0) return scene
   for (const mk of over) marks.push(mk)
-  return { ...scene, marks }
+  return withMarks(scene, marks)
 }
 
 /**
@@ -103,7 +91,7 @@ const overAll = (scene: Scene.Scene, parts: ReadonlyArray<string>): Scene.Scene 
 export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): Scene.Scene | undefined => {
   const heaviest = heaviestOf(weights)
   if (heaviest === undefined || weights.length === 1) return heaviest?.[0]
-  return Morph.blend(Array.map(weights, ([s]) => s), Array.map(weights, ([, w]) => w), { match: "id" })
+  return blendOf(Array.map(weights, ([s]) => s), Array.map(weights, ([, w]) => w))
 }
 
 /** A leaf's or a vary's newest render. */
@@ -259,7 +247,7 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const follows = Array.union(d.from.follows, placed.follows)
   return {
     ...placed,
-    scene: d.fade <= 0 ? from : overAll(Morph.between(from, placed.scene, d.fade, { match: "id" }), follows),
+    scene: d.fade <= 0 ? from : overAll(blendOf([from, placed.scene], [1 - d.fade, d.fade]), follows),
     follows,
     // Where the match places the held part no more, it stays where the scene faded from drew it.
     off: placed.held === undefined ? d.from.off : placed.off

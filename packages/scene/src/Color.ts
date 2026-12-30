@@ -298,6 +298,17 @@ export const fromOklab = (L: number, a: number, b: number, alpha = 1): string =>
   written([L, a, b, Number.clamp(finite(alpha) ? alpha : 1, { minimum: 0, maximum: 1 })], "srgb")
 
 /**
+ * The blend of colours already read (`toOklab`), each by its weight, as `mixMany` blends the colours they were read
+ * from: a morph reads its colours once and blends them every frame.
+ */
+export const mixOklab = (
+  labs: ReadonlyArray<Oklab>,
+  weights: ReadonlyArray<number>,
+  gamut: "srgb" | "p3" = "srgb"
+): Option.Option<string> =>
+  Option.map(Option.fromUndefinedOr(Perceptual.blend(labs, weights)), (c) => written(c, gamut))
+
+/**
  * The blend of any number of colours, each by its weight (scaled to sum to one), in premultiplied OKLab, mapped into
  * the gamut (sRGB unless given). Two colours blend exactly as `mix` blends them in OKLab, so a blend stays continuous
  * as a third weight leaves zero. None when a colour does not read, the counts differ, or the weights do not sum above
@@ -308,13 +319,7 @@ export const mixMany = (
   weights: ReadonlyArray<number>,
   options?: { readonly gamut?: "srgb" | "p3" | undefined }
 ): Option.Option<string> =>
-  Option.map(
-    Option.flatMap(
-      Option.all(Array.map(colors, toOklab)),
-      (labs) => Option.fromUndefinedOr(Perceptual.blend(labs, weights))
-    ),
-    (c) => written(c, options?.gamut ?? "srgb")
-  )
+  Option.flatMap(Option.all(Array.map(colors, toOklab)), (labs) => mixOklab(labs, weights, options?.gamut))
 
 /**
  * Two colours blended at `t` (0 is `from`, 1 is `to`): in premultiplied OKLab unless `space` is `"oklch"`, mapped into

@@ -13,6 +13,7 @@ import * as DragTesting from "effect-diagram/DragTesting"
 import * as Frames from "effect-diagram/Frames"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
+import * as Look from "effect-diagram/Look"
 import * as Motion from "effect-diagram/Motion"
 import * as Patch from "effect-diagram/Patch"
 import * as Png from "effect-diagram/Png"
@@ -42,6 +43,7 @@ import * as providers from "../guides/effect/providers.ts"
 import { guides } from "../guides/index.ts"
 import * as reel from "../guides/motion/reel.ts"
 import * as card from "../guides/visual/card.ts"
+import * as pen from "../guides/visual/pen.ts"
 import { read } from "../src/files.ts"
 import { isDragging, isProse, isRect, isText } from "./tags.ts"
 
@@ -157,6 +159,35 @@ describe("Graphics of your own: the cards", () => {
       expect(Array.map(problems, (p) => p.code)).toEqual(["low-contrast", "low-contrast"])
       expect(problems[0]?.message).toContain("on #ffffff in light is 1.14:1, under 4.5:1")
       expect(prose).toContain("`low-contrast` for each: 1.14:1 on white, under 4.5:1")
+    }))
+
+  it.effect("a pen's note: three lines of words, the command in pieces of its own, and a box that holds them", () =>
+    Effect.gen(function*() {
+      const scene = yield* headless(pen.scene)
+      expect(Array.map(scene.marks, (m) => [m.id, m.part])).toEqual([
+        ["note", "note"],
+        ["note#bar", "note"],
+        ["note#words", "note"]
+      ])
+      const words = Option.getOrThrow(Array.findFirst(scene.marks, isText))
+      // The face that measured them is the bundled one, which a page or a picture draws them with.
+      expect(words.font.family).toBe(Look.standard.metrics.font.family)
+      expect(words.lines).toEqual([
+        "Run bun run ready before you push.",
+        "It checks the types, the tests and",
+        "every drawing."
+      ])
+      expect(Array.map(words.pieces?.[0] ?? [], (piece) => [piece.text, piece.font?.weight, piece.fill])).toEqual([
+        ["Run ", undefined, undefined],
+        ["bun run ready", 600, "accent"],
+        [" before you push.", undefined, undefined]
+      ])
+      // Three lines of 14 × 1.25, and 16 px above and below them; the box stands 8 px inside the scene.
+      const box = rectOf(scene, "note")
+      expect([box.x, box.y, box.width, box.height]).toEqual([8, 8, 280, 3 * 14 * 1.25 + 2 * 16])
+      expect([scene.width, scene.height]).toEqual([296, 100.5])
+      expect(prose).toContain("three lines are 52.5 px, and the box, with 16 px above and below them, is 84.5 px tall")
+      expect(Scene.lint(scene)).toEqual([])
     }))
 })
 

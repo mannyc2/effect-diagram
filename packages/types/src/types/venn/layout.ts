@@ -7,8 +7,8 @@
  *
  * @since 1.0.0
  */
-import { arc } from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
@@ -297,7 +297,7 @@ export const circles = (subsets: ReadonlyArray<Subset>): Array<Circle> => {
   return out
 }
 
-const whole = (c: Circle) => arc([c.x, c.y - c.r], c.x, c.y, c.r, 0, TAU)
+const whole = (c: Circle) => Geometry.arc([], c.x, c.y, c.r, 0, TAU)
 
 /** The closed outline of the region all the given circles share, or undefined when they share none. */
 export const region = (list: ReadonlyArray<Circle>): Array<number> | undefined => {
@@ -355,7 +355,7 @@ export const region = (list: ReadonlyArray<Circle>): Array<number> | undefined =
       }
     }
     if (best === undefined) D.lines(points, to.x, to.y)
-    else arc(points, best.c.x, best.c.y, best.c.r, best.start + Math.PI / 2, best.start + best.sweep + Math.PI / 2)
+    else Geometry.arc(points, best.c.x, best.c.y, best.c.r, best.start + TAU / 4, best.start + best.sweep + TAU / 4)
   })
   return points
 }

@@ -44,13 +44,17 @@ export interface Options {
   readonly previous?: Visual.PreparedVisual | undefined
 }
 
+/** The sizes a text's words are in: its own, or for one set in pieces what each that shows anything has. */
+const sizesOf = ({ font, lines, pieces }: Scene.Text): ReadonlyArray<number> =>
+  pieces === undefined
+    ? Array.some(lines, (l) => l !== "") ? [font.size] : []
+    : Array.flatMap(Array.flatten(pieces), (p) => String.trim(p.text) === "" ? [] : [p.font?.size ?? font.size])
+
 /** The smallest text drawn, before scaling; 0 when there is none. */
 const smallest = (scene: Scene.Scene): number => {
-  let small: number | undefined
-  for (const m of scene.marks) {
-    if (Scene.isText(m) && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
-  }
-  return small ?? 0
+  let small = Infinity
+  for (const m of scene.marks) if (Scene.isText(m)) small = Math.min(small, ...sizesOf(m))
+  return small === Infinity ? 0 : small
 }
 
 /** One density step tighter than the engines' defaults. */

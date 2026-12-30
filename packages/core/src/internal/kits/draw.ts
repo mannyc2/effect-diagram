@@ -9,7 +9,6 @@ import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type { Box } from "./dodge.ts"
@@ -56,16 +55,9 @@ export const fontOf = (m: Look.Metrics, step: Step, s: FontStyle = {}): Text.Fon
 export const strokeWidth = (m: Look.Metrics, w: Look.Style["strokeWidth"], fallback: number): number =>
   Option.getOrElse(Look.widthOf(m, w), () => fallback)
 
-/** Measures `text` wrapped at `maxWidth` without breaking any individual whitespace-delimited word. */
-export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, maxWidth?: number): Text.Box => {
-  const max = maxWidth !== undefined && globalThis.Number.isFinite(maxWidth) ? maxWidth : undefined
-  const t = measure({ text, font, maxWidth: max })
-  if (max === undefined || t.lines.length < 2) return t
-  const widest = Number.ReducerMax.combineAll(
-    Array.map(String.split(text, /\s+/), (w) => measure({ text: w, font }).width)
-  )
-  return widest <= max ? t : measure({ text, font, maxWidth: widest })
-}
+/** Measures `text` wrapped at `maxWidth`, or at its longest word where that is wider: no word is cut. */
+export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, maxWidth?: number): Text.Box =>
+  measure({ text, font, maxWidth, keep: "words" })
 
 const lineTo = Geometry.lineTo
 

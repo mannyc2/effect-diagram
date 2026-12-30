@@ -451,7 +451,7 @@ const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, 
 /**
  * Contrast never below: a text on a card, each state's colours its own (the text at a WCAG contrast of at least 4.5
  * on its card in both, before its opacity), written out or as palette tokens and drawn at an opacity of 0.5 to 1,
- * blended with `contrast: { min: 4.5, policy: "hold" }` by `Morph.between` and (written out) by a `Transition`, stands
+ * blended with `contrast: { min: 4.5, policy: "hold" }` by `Morph.between` and by a `Transition`, stands
  * on the card, composited at its opacity and read by WCAG 2's maths worked here, at the floor or over it at 64 shares
  * of the way from 0 to 1: 4.5, or the lower end's own contrast when that is under it; or, where a text that faint can
  * reach no floor so high on the card under it, at the most black or white would read there. A frame with no text on a
@@ -484,8 +484,7 @@ export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<voi
       return Option.map(
         Option.orElse(
           wrong("blend", Morph.between(from, to, t, { contrast })),
-          // A transition draws a token changed as two copies fading, card and text (spec 03, open): only written colours.
-          () => c.tokened ? Option.none() : wrong("transition", tr.sample(t * 1000))
+          () => wrong("transition", tr.sample(t * 1000))
         ),
         (said) => `${k} of ${SAMPLES - 1} of the way ${said}`
       )

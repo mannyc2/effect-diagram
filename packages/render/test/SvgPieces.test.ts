@@ -122,6 +122,8 @@ describe("a scene as elements", () => {
     expect(Svg.fontStack("")).toBe("system-ui, sans-serif")
     expect(Svg.fontStack("Inter")).toBe(`"Inter", system-ui, sans-serif`)
     expect(Svg.fontStack("Geist Mono")).toBe(`"Geist Mono", ui-monospace, monospace`)
+    expect(Svg.fontStack("Inter", ["Noto Sans SC", "Inter"])).toBe(`"Inter", "Noto Sans SC", system-ui, sans-serif`)
+    expect(Svg.fontStack("", ["Noto Sans SC"])).toBe(`"Noto Sans SC", system-ui, sans-serif`)
 
     expect(Svg.safeText("a\u0000b\uD800c")).toBe("abc")
     expect(Svg.safeText(`<a & "b">`)).toBe(`<a & "b">`)

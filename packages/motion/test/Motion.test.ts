@@ -419,21 +419,21 @@ describe("Motion", () => {
   it.effect("handles numeric paint lerp, palette conflicts, and out-of-order timelines", () =>
     Effect.gen(function*() {
       const { rail, wide } = yield* charts
-      // Numeric-only paint change lerps opacity directly without a `~from` copy.
+      // Numeric-only paint change lerps opacity directly without a copy.
       const fadedScene = {
         ...wide,
         marks: Array.map(wide.marks, (m) => (m.id === "nodes/a" ? { ...m, paint: { ...m.paint, opacity: 0.2 } } : m))
       }
       const midOp = Transition.between(wide, fadedScene, { curve: "linear" }).at(100)
-      expect(Array.filter(midOp.marks, (m) => String.startsWith(m.id, "nodes/a~from"))).toEqual([])
+      expect(Array.filter(midOp.marks, (m) => String.startsWith(m.id, "nodes/a~"))).toEqual([])
       expect(Option.getOrUndefined(Array.findFirst(midOp.marks, (m) => m.id === "nodes/a"))?.paint?.opacity)
         .toBeCloseTo(
           0.6,
           6
         )
 
-      // A token the two looks define apart is kept as the earlier's under `~from`, and the mark blends from the one
-      // to the other in one piece (M6; two copies faded before). #111111 and #eeeeee have OKLab lightness 0.1776 and
+      // A token the two looks define apart keeps the later's name for the later's, and the mark blends from the one to
+      // the other in one piece (M6; two copies faded before). #111111 and #eeeeee have OKLab lightness 0.1776 and
       // 0.9491; halfway is 0.5634, linear 0.1788, which sRGB writes 0.4599 × 255 = 117.3: #757575.
       const s1: Scene.Scene = {
         ...Scene.empty(20, 20),
@@ -442,7 +442,6 @@ describe("Motion", () => {
       }
       const s2: Scene.Scene = { ...s1, palette: { accent: { light: "#eeeeee" } } }
       const cross = Transition.between(s1, s2, { curve: "linear" }).at(100)
-      expect(cross.palette["accent~from"]).toEqual({ light: "#111111" })
       expect(cross.palette["accent"]).toEqual({ light: "#eeeeee" })
       expect(Array.map(cross.marks, (m) => m.id)).toEqual(["r"])
       expect(cross.palette[cross.marks[0]?.paint?.fill ?? ""]).toEqual({ light: "#757575", dark: "#757575" })

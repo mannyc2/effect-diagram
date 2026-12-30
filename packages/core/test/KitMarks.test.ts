@@ -11,9 +11,9 @@ type Pen = ReturnType<typeof Sheet.painter>
 
 /** The marks a pen draws. */
 const drawn = (draw: (pen: Pen) => void): ReadonlyArray<Scene.Mark> => {
-  const out = Array.empty<Scene.Mark>()
-  draw(Sheet.painter(look.metrics, out))
-  return out
+  const pen = Sheet.painter(look.metrics)
+  draw(pen)
+  return pen.drawn().marks
 }
 const fill = { fill: "surface" }
 /** The lines a path is made of, each as its points; an arrow's is its line, then its heads. */

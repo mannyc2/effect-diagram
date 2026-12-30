@@ -4,6 +4,7 @@
  */
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as Geometry from "@effect-diagram/scene/Geometry"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -30,6 +31,23 @@ describe("Chart.widest", () => {
   it("splits a word where wrapping would", () => {
     expect(Array.map(["-", "/", "–", "—", "_", ".", ":", ",", ";", "|"], (mark) => widest(`abc${mark}de`)))
       .toEqual(Array.replicate(4, 10))
+  })
+
+  it("is by how wide each piece is, not how long, where a name is cut at its full stops alone", () => {
+    // An m is 20 px wide and any other character 10: `v2.` is 30 and `mmmm` 80.
+    const wide = Text.fromTables(
+      new Map([["Geist ED", { unitsPerEm: 14, ascent: 12, descent: -2, advance: (cp) => (cp === 0x6d ? 20 : 10) }]])
+    )
+    expect(Chart.widest(wide, { family: "Geist ED", size: 14 }, "v2.mmmm")).toBe(80)
+  })
+
+  it("takes any measure, one that knows nothing of words among them", () => {
+    const plain: Text.Measure = ({ text }) => {
+      const width = 10 * text.length
+      const lines = [typeof text === "string" ? text : ""]
+      return { width, height: 14, ascent: 12, lines, widths: [width], truncated: false }
+    }
+    expect(Chart.widest(plain, font, "a well-known b")).toBe(50)
   })
 })
 
@@ -141,6 +159,10 @@ describe("the warnings of kit/Chart", () => {
 })
 
 describe("Chart.arc", () => {
+  it("is Geometry's own", () => {
+    expect(Chart.arc).toBe(Geometry.arc)
+  })
+
   const right = Math.PI / 2
   /** An arc round (100, 200), 50 from it, from one quarter to another, and what is asked of its points. */
   const arc = (from: number, to: number) => {

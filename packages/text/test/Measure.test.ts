@@ -77,7 +77,8 @@ describe("a label cut to maxLines", () => {
     ["takes the ellipsis where it just fits", "aaa bbb ccc", 4, "aaa…"],
     ["loses characters to make room for the ellipsis", "aaa bbb ccc", 3, "aa…"],
     ["ends no word in a space before the ellipsis", "ab c\nx", 4, "ab…"],
-    ["ends in no hyphen before the ellipsis", "ab-\ncd", undefined, "ab…"],
+    ["keeps a hyphen of its own before the ellipsis", "ab-\ncd", undefined, "ab-…"],
+    ["takes no hyphen of a cut word before the ellipsis", "abcdefgh", 7, "abcdef…"],
     ["is the ellipsis alone where nothing else fits", "a\nb", 0.5, "…"],
     ["takes an ellipsis without a width", "abc\nd", undefined, "abc…"]
   ]
@@ -138,7 +139,12 @@ describe("layerCanvas", () => {
     ["quotes a family", { family: "Geist ED", size: 14 }, "normal 400 14px \"Geist ED\""],
     ["says style and weight", { family: "A", size: 9, style: "italic", weight: 600 }, "italic 600 9px \"A\""],
     ["leaves a generic family bare", { family: " UI-Monospace ", size: 12 }, "normal 400 12px ui-monospace"],
-    ["escapes quotes and backslashes", { family: "a\"b\\c", size: 8 }, "normal 400 8px \"a\\\"b\\\\c\""]
+    ["escapes quotes and backslashes", { family: "a\"b\\c", size: 8 }, "normal 400 8px \"a\\\"b\\\\c\""],
+    [
+      "names what stands in for a family",
+      { family: "Geist ED", size: 14, fallback: ["Noto Sans SC", "sans-serif"] },
+      "normal 400 14px \"Geist ED\", \"Noto Sans SC\", sans-serif"
+    ]
   ]
   for (const [name, font, expected] of families) {
     it.effect(`${name} in what it asks the canvas for`, () =>

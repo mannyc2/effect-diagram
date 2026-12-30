@@ -1,4 +1,4 @@
-mindmap 225x3796
+mindmap 225x3836
 accentLine #587dce #5b7ec8
 accentTint #eff4fd #1a2438
 border #808790 #6e757e
@@ -33,67 +33,68 @@ lines/g3 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 1130 28 1130 28 1132
 lines/Scene Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1170 52 1170 52 1172.7 55.3 1176 58 1176 60 1176 62 1176 64 1176 fill=none stroke=edge strokeWidth=1.5
 lines/Visual Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1210 52 1210 52 1212.7 55.3 1216 58 1216 60 1216 62 1216 64 1216 fill=none stroke=edge strokeWidth=1.5
 lines/Look Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1250 52 1250 52 1252.7 55.3 1256 58 1256 60 1256 62 1256 64 1256 fill=none stroke=edge strokeWidth=1.5
-lines/Color Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1290 52 1290 52 1292.7 55.3 1296 58 1296 60 1296 62 1296 64 1296 fill=none stroke=edge strokeWidth=1.5
-lines/Geometry Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1330 52 1330 52 1332.7 55.3 1336 58 1336 60 1336 62 1336 64 1336 fill=none stroke=edge strokeWidth=1.5
-lines/Camera Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1370 52 1370 52 1372.7 55.3 1376 58 1376 60 1376 62 1376 64 1376 fill=none stroke=edge strokeWidth=1.5
-lines/Viewport Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1410 52 1410 52 1412.7 55.3 1416 58 1416 60 1416 62 1416 64 1416 fill=none stroke=edge strokeWidth=1.5
-lines/Units Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1450 52 1450 52 1452.7 55.3 1456 58 1456 60 1456 62 1456 64 1456 fill=none stroke=edge strokeWidth=1.5
-lines/Text Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1490 52 1490 52 1492.7 55.3 1496 58 1496 60 1496 62 1496 64 1496 fill=none stroke=edge strokeWidth=1.5
-lines/FontFiles Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1530 52 1530 52 1532.7 55.3 1536 58 1536 60 1536 62 1536 64 1536 fill=none stroke=edge strokeWidth=1.5
-lines/fonts_geist Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1570 52 1570 52 1572.7 55.3 1576 58 1576 60 1576 62 1576 64 1576 fill=none stroke=edge strokeWidth=1.5
-lines/g4 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 1618 28 1618 28 1620.7 31.3 1624 34 1624 36 1624 38 1624 40 1624 fill=none stroke=edge strokeWidth=1.5
-lines/Svg Path 52 1640 52 1640 52 1641 52 1641 52 1641 52 1658 52 1658 52 1660.7 55.3 1664 58 1664 60 1664 62 1664 64 1664 fill=none stroke=edge strokeWidth=1.5
-lines/Png Path 52 1640 52 1640 52 1641 52 1641 52 1641 52 1698 52 1698 52 1700.7 55.3 1704 58 1704 60 1704 62 1704 64 1704 fill=none stroke=edge strokeWidth=1.5
-lines/Frames Path 52 1640 52 1640 52 1641 52 1641 52 1641 52 1738 52 1738 52 1740.7 55.3 1744 58 1744 60 1744 62 1744 64 1744 fill=none stroke=edge strokeWidth=1.5
-lines/Video Path 52 1640 52 1640 52 1641 52 1641 52 1641 52 1778 52 1778 52 1780.7 55.3 1784 58 1784 60 1784 62 1784 64 1784 fill=none stroke=edge strokeWidth=1.5
-lines/Assets Path 52 1640 52 1640 52 1641 52 1641 52 1641 52 1818 52 1818 52 1820.7 55.3 1824 58 1824 60 1824 62 1824 64 1824 fill=none stroke=edge strokeWidth=1.5
-lines/g5 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 1866 28 1866 28 1868.7 31.3 1872 34 1872 36 1872 38 1872 40 1872 fill=none stroke=edge strokeWidth=1.5
-lines/Board Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 1906 52 1906 52 1908.7 55.3 1912 58 1912 60 1912 62 1912 64 1912 fill=none stroke=edge strokeWidth=1.5
-lines/Board_EventLog Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 1946 52 1946 52 1948.7 55.3 1952 58 1952 60 1952 62 1952 64 1952 fill=none stroke=edge strokeWidth=1.5
-lines/BoardView Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 1986 52 1986 52 1988.7 55.3 1992 58 1992 60 1992 62 1992 64 1992 fill=none stroke=edge strokeWidth=1.5
-lines/Drag Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 2026 52 2026 52 2028.7 55.3 2032 58 2032 60 2032 62 2032 64 2032 fill=none stroke=edge strokeWidth=1.5
-lines/DragTesting Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 2066 52 2066 52 2068.7 55.3 2072 58 2072 60 2072 62 2072 64 2072 fill=none stroke=edge strokeWidth=1.5
-lines/DragTarget Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 2106 52 2106 52 2108.7 55.3 2112 58 2112 60 2112 62 2112 64 2112 fill=none stroke=edge strokeWidth=1.5
-lines/Stage Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 2146 52 2146 52 2148.7 55.3 2152 58 2152 60 2152 62 2152 64 2152 fill=none stroke=edge strokeWidth=1.5
-lines/ToolState Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 2186 52 2186 52 2188.7 55.3 2192 58 2192 60 2192 62 2192 64 2192 fill=none stroke=edge strokeWidth=1.5
-lines/A11y Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 2226 52 2226 52 2228.7 55.3 2232 58 2232 60 2232 62 2232 64 2232 fill=none stroke=edge strokeWidth=1.5
-lines/ui Path 52 1888 52 1888 52 1889 52 1889 52 1889 52 2266 52 2266 52 2268.7 55.3 2272 58 2272 60 2272 62 2272 64 2272 fill=none stroke=edge strokeWidth=1.5
-lines/g6 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 2314 28 2314 28 2316.7 31.3 2320 34 2320 36 2320 38 2320 40 2320 fill=none stroke=edge strokeWidth=1.5
-lines/Motion Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2354 52 2354 52 2356.7 55.3 2360 58 2360 60 2360 62 2360 64 2360 fill=none stroke=edge strokeWidth=1.5
-lines/Transition Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2394 52 2394 52 2396.7 55.3 2400 58 2400 60 2400 62 2400 64 2400 fill=none stroke=edge strokeWidth=1.5
-lines/Morph Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2434 52 2434 52 2436.7 55.3 2440 58 2440 60 2440 62 2440 64 2440 fill=none stroke=edge strokeWidth=1.5
-lines/Curve Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2474 52 2474 52 2476.7 55.3 2480 58 2480 60 2480 62 2480 64 2480 fill=none stroke=edge strokeWidth=1.5
-lines/Spring Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2514 52 2514 52 2516.7 55.3 2520 58 2520 60 2520 62 2520 64 2520 fill=none stroke=edge strokeWidth=1.5
-lines/Signal Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2554 52 2554 52 2556.7 55.3 2560 58 2560 60 2560 62 2560 64 2560 fill=none stroke=edge strokeWidth=1.5
-lines/Player Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2594 52 2594 52 2596.7 55.3 2600 58 2600 60 2600 62 2600 64 2600 fill=none stroke=edge strokeWidth=1.5
-lines/FrameClock Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2634 52 2634 52 2636.7 55.3 2640 58 2640 60 2640 62 2640 64 2640 fill=none stroke=edge strokeWidth=1.5
-lines/Preferences Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2674 52 2674 52 2676.7 55.3 2680 58 2680 60 2680 62 2680 64 2680 fill=none stroke=edge strokeWidth=1.5
-lines/Mix Path 52 2336 52 2336 52 2337 52 2337 52 2337 52 2714 52 2714 52 2716.7 55.3 2720 58 2720 60 2720 62 2720 64 2720 fill=none stroke=edge strokeWidth=1.5
-lines/g7 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 2762 28 2762 28 2764.7 31.3 2768 34 2768 36 2768 38 2768 40 2768 fill=none stroke=edge strokeWidth=1.5
-lines/Actor Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 2802 52 2802 52 2804.7 55.3 2808 58 2808 60 2808 62 2808 64 2808 fill=none stroke=edge strokeWidth=1.5
-lines/Page Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 2842 52 2842 52 2844.7 55.3 2848 58 2848 60 2848 62 2848 64 2848 fill=none stroke=edge strokeWidth=1.5
-lines/Script Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 2882 52 2882 52 2884.7 55.3 2888 58 2888 60 2888 62 2888 64 2888 fill=none stroke=edge strokeWidth=1.5
-lines/ScriptTesting Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 2922 52 2922 52 2924.7 55.3 2928 58 2928 60 2928 62 2928 64 2928 fill=none stroke=edge strokeWidth=1.5
-lines/Film Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 2962 52 2962 52 2964.7 55.3 2968 58 2968 60 2968 62 2968 64 2968 fill=none stroke=edge strokeWidth=1.5
-lines/Host Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 3002 52 3002 52 3004.7 55.3 3008 58 3008 60 3008 62 3008 64 3008 fill=none stroke=edge strokeWidth=1.5
-lines/HostTesting Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 3042 52 3042 52 3044.7 55.3 3048 58 3048 60 3048 62 3048 64 3048 fill=none stroke=edge strokeWidth=1.5
-lines/Manner Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 3082 52 3082 52 3084.7 55.3 3088 58 3088 60 3088 62 3088 64 3088 fill=none stroke=edge strokeWidth=1.5
-lines/Move Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 3122 52 3122 52 3124.7 55.3 3128 58 3128 60 3128 62 3128 64 3128 fill=none stroke=edge strokeWidth=1.5
-lines/Pose Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 3162 52 3162 52 3164.7 55.3 3168 58 3168 60 3168 62 3168 64 3168 fill=none stroke=edge strokeWidth=1.5
-lines/Position Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 3202 52 3202 52 3204.7 55.3 3208 58 3208 60 3208 62 3208 64 3208 fill=none stroke=edge strokeWidth=1.5
-lines/View Path 52 2784 52 2784 52 2785 52 2785 52 2785 52 3242 52 3242 52 3244.7 55.3 3248 58 3248 60 3248 62 3248 64 3248 fill=none stroke=edge strokeWidth=1.5
-lines/g8 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 3300 28 3300 28 3302.7 31.3 3306 34 3306 36 3306 38 3306 40 3306 fill=none stroke=edge strokeWidth=1.5
-lines/Layers Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3350 52 3350 52 3352.7 55.3 3356 58 3356 60 3356 62 3356 64 3356 fill=none stroke=edge strokeWidth=1.5
-lines/Agent Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3390 52 3390 52 3392.7 55.3 3396 58 3396 60 3396 62 3396 64 3396 fill=none stroke=edge strokeWidth=1.5
-lines/AgUi Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3430 52 3430 52 3432.7 55.3 3436 58 3436 60 3436 62 3436 64 3436 fill=none stroke=edge strokeWidth=1.5
-lines/Cli Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3470 52 3470 52 3472.7 55.3 3476 58 3476 60 3476 62 3476 64 3476 fill=none stroke=edge strokeWidth=1.5
-lines/Observe Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3510 52 3510 52 3512.7 55.3 3516 58 3516 60 3516 62 3516 64 3516 fill=none stroke=edge strokeWidth=1.5
-lines/testing Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3550 52 3550 52 3552.7 55.3 3556 58 3556 60 3556 62 3556 64 3556 fill=none stroke=edge strokeWidth=1.5
-lines/testing_agent Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3590 52 3590 52 3592.7 55.3 3596 58 3596 60 3596 62 3596 64 3596 fill=none stroke=edge strokeWidth=1.5
-lines/testing_Ecosystem Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3630 52 3630 52 3632.7 55.3 3636 58 3636 60 3636 62 3636 64 3636 fill=none stroke=edge strokeWidth=1.5
-lines/testing_text Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3670 52 3670 52 3672.7 55.3 3676 58 3676 60 3676 62 3676 64 3676 fill=none stroke=edge strokeWidth=1.5
-lines/ui_testing Path 52 3332 52 3332 52 3333 52 3333 52 3333 52 3710 52 3710 52 3712.7 55.3 3716 58 3716 60 3716 62 3716 64 3716 fill=none stroke=edge strokeWidth=1.5
-lines/types Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 3758 28 3758 28 3760.7 31.3 3764 34 3764 36 3764 38 3764 40 3764 fill=none stroke=edge strokeWidth=1.5
+lines/Pen Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1290 52 1290 52 1292.7 55.3 1296 58 1296 60 1296 62 1296 64 1296 fill=none stroke=edge strokeWidth=1.5
+lines/Color Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1330 52 1330 52 1332.7 55.3 1336 58 1336 60 1336 62 1336 64 1336 fill=none stroke=edge strokeWidth=1.5
+lines/Geometry Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1370 52 1370 52 1372.7 55.3 1376 58 1376 60 1376 62 1376 64 1376 fill=none stroke=edge strokeWidth=1.5
+lines/Camera Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1410 52 1410 52 1412.7 55.3 1416 58 1416 60 1416 62 1416 64 1416 fill=none stroke=edge strokeWidth=1.5
+lines/Viewport Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1450 52 1450 52 1452.7 55.3 1456 58 1456 60 1456 62 1456 64 1456 fill=none stroke=edge strokeWidth=1.5
+lines/Units Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1490 52 1490 52 1492.7 55.3 1496 58 1496 60 1496 62 1496 64 1496 fill=none stroke=edge strokeWidth=1.5
+lines/Text Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1530 52 1530 52 1532.7 55.3 1536 58 1536 60 1536 62 1536 64 1536 fill=none stroke=edge strokeWidth=1.5
+lines/FontFiles Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1570 52 1570 52 1572.7 55.3 1576 58 1576 60 1576 62 1576 64 1576 fill=none stroke=edge strokeWidth=1.5
+lines/fonts_geist Path 52 1152 52 1152 52 1153 52 1153 52 1153 52 1610 52 1610 52 1612.7 55.3 1616 58 1616 60 1616 62 1616 64 1616 fill=none stroke=edge strokeWidth=1.5
+lines/g4 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 1658 28 1658 28 1660.7 31.3 1664 34 1664 36 1664 38 1664 40 1664 fill=none stroke=edge strokeWidth=1.5
+lines/Svg Path 52 1680 52 1680 52 1681 52 1681 52 1681 52 1698 52 1698 52 1700.7 55.3 1704 58 1704 60 1704 62 1704 64 1704 fill=none stroke=edge strokeWidth=1.5
+lines/Png Path 52 1680 52 1680 52 1681 52 1681 52 1681 52 1738 52 1738 52 1740.7 55.3 1744 58 1744 60 1744 62 1744 64 1744 fill=none stroke=edge strokeWidth=1.5
+lines/Frames Path 52 1680 52 1680 52 1681 52 1681 52 1681 52 1778 52 1778 52 1780.7 55.3 1784 58 1784 60 1784 62 1784 64 1784 fill=none stroke=edge strokeWidth=1.5
+lines/Video Path 52 1680 52 1680 52 1681 52 1681 52 1681 52 1818 52 1818 52 1820.7 55.3 1824 58 1824 60 1824 62 1824 64 1824 fill=none stroke=edge strokeWidth=1.5
+lines/Assets Path 52 1680 52 1680 52 1681 52 1681 52 1681 52 1858 52 1858 52 1860.7 55.3 1864 58 1864 60 1864 62 1864 64 1864 fill=none stroke=edge strokeWidth=1.5
+lines/g5 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 1906 28 1906 28 1908.7 31.3 1912 34 1912 36 1912 38 1912 40 1912 fill=none stroke=edge strokeWidth=1.5
+lines/Board Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 1946 52 1946 52 1948.7 55.3 1952 58 1952 60 1952 62 1952 64 1952 fill=none stroke=edge strokeWidth=1.5
+lines/Board_EventLog Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 1986 52 1986 52 1988.7 55.3 1992 58 1992 60 1992 62 1992 64 1992 fill=none stroke=edge strokeWidth=1.5
+lines/BoardView Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 2026 52 2026 52 2028.7 55.3 2032 58 2032 60 2032 62 2032 64 2032 fill=none stroke=edge strokeWidth=1.5
+lines/Drag Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 2066 52 2066 52 2068.7 55.3 2072 58 2072 60 2072 62 2072 64 2072 fill=none stroke=edge strokeWidth=1.5
+lines/DragTesting Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 2106 52 2106 52 2108.7 55.3 2112 58 2112 60 2112 62 2112 64 2112 fill=none stroke=edge strokeWidth=1.5
+lines/DragTarget Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 2146 52 2146 52 2148.7 55.3 2152 58 2152 60 2152 62 2152 64 2152 fill=none stroke=edge strokeWidth=1.5
+lines/Stage Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 2186 52 2186 52 2188.7 55.3 2192 58 2192 60 2192 62 2192 64 2192 fill=none stroke=edge strokeWidth=1.5
+lines/ToolState Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 2226 52 2226 52 2228.7 55.3 2232 58 2232 60 2232 62 2232 64 2232 fill=none stroke=edge strokeWidth=1.5
+lines/A11y Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 2266 52 2266 52 2268.7 55.3 2272 58 2272 60 2272 62 2272 64 2272 fill=none stroke=edge strokeWidth=1.5
+lines/ui Path 52 1928 52 1928 52 1929 52 1929 52 1929 52 2306 52 2306 52 2308.7 55.3 2312 58 2312 60 2312 62 2312 64 2312 fill=none stroke=edge strokeWidth=1.5
+lines/g6 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 2354 28 2354 28 2356.7 31.3 2360 34 2360 36 2360 38 2360 40 2360 fill=none stroke=edge strokeWidth=1.5
+lines/Motion Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2394 52 2394 52 2396.7 55.3 2400 58 2400 60 2400 62 2400 64 2400 fill=none stroke=edge strokeWidth=1.5
+lines/Transition Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2434 52 2434 52 2436.7 55.3 2440 58 2440 60 2440 62 2440 64 2440 fill=none stroke=edge strokeWidth=1.5
+lines/Morph Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2474 52 2474 52 2476.7 55.3 2480 58 2480 60 2480 62 2480 64 2480 fill=none stroke=edge strokeWidth=1.5
+lines/Curve Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2514 52 2514 52 2516.7 55.3 2520 58 2520 60 2520 62 2520 64 2520 fill=none stroke=edge strokeWidth=1.5
+lines/Spring Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2554 52 2554 52 2556.7 55.3 2560 58 2560 60 2560 62 2560 64 2560 fill=none stroke=edge strokeWidth=1.5
+lines/Signal Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2594 52 2594 52 2596.7 55.3 2600 58 2600 60 2600 62 2600 64 2600 fill=none stroke=edge strokeWidth=1.5
+lines/Player Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2634 52 2634 52 2636.7 55.3 2640 58 2640 60 2640 62 2640 64 2640 fill=none stroke=edge strokeWidth=1.5
+lines/FrameClock Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2674 52 2674 52 2676.7 55.3 2680 58 2680 60 2680 62 2680 64 2680 fill=none stroke=edge strokeWidth=1.5
+lines/Preferences Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2714 52 2714 52 2716.7 55.3 2720 58 2720 60 2720 62 2720 64 2720 fill=none stroke=edge strokeWidth=1.5
+lines/Mix Path 52 2376 52 2376 52 2377 52 2377 52 2377 52 2754 52 2754 52 2756.7 55.3 2760 58 2760 60 2760 62 2760 64 2760 fill=none stroke=edge strokeWidth=1.5
+lines/g7 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 2802 28 2802 28 2804.7 31.3 2808 34 2808 36 2808 38 2808 40 2808 fill=none stroke=edge strokeWidth=1.5
+lines/Actor Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 2842 52 2842 52 2844.7 55.3 2848 58 2848 60 2848 62 2848 64 2848 fill=none stroke=edge strokeWidth=1.5
+lines/Page Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 2882 52 2882 52 2884.7 55.3 2888 58 2888 60 2888 62 2888 64 2888 fill=none stroke=edge strokeWidth=1.5
+lines/Script Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 2922 52 2922 52 2924.7 55.3 2928 58 2928 60 2928 62 2928 64 2928 fill=none stroke=edge strokeWidth=1.5
+lines/ScriptTesting Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 2962 52 2962 52 2964.7 55.3 2968 58 2968 60 2968 62 2968 64 2968 fill=none stroke=edge strokeWidth=1.5
+lines/Film Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 3002 52 3002 52 3004.7 55.3 3008 58 3008 60 3008 62 3008 64 3008 fill=none stroke=edge strokeWidth=1.5
+lines/Host Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 3042 52 3042 52 3044.7 55.3 3048 58 3048 60 3048 62 3048 64 3048 fill=none stroke=edge strokeWidth=1.5
+lines/HostTesting Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 3082 52 3082 52 3084.7 55.3 3088 58 3088 60 3088 62 3088 64 3088 fill=none stroke=edge strokeWidth=1.5
+lines/Manner Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 3122 52 3122 52 3124.7 55.3 3128 58 3128 60 3128 62 3128 64 3128 fill=none stroke=edge strokeWidth=1.5
+lines/Move Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 3162 52 3162 52 3164.7 55.3 3168 58 3168 60 3168 62 3168 64 3168 fill=none stroke=edge strokeWidth=1.5
+lines/Pose Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 3202 52 3202 52 3204.7 55.3 3208 58 3208 60 3208 62 3208 64 3208 fill=none stroke=edge strokeWidth=1.5
+lines/Position Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 3242 52 3242 52 3244.7 55.3 3248 58 3248 60 3248 62 3248 64 3248 fill=none stroke=edge strokeWidth=1.5
+lines/View Path 52 2824 52 2824 52 2825 52 2825 52 2825 52 3282 52 3282 52 3284.7 55.3 3288 58 3288 60 3288 62 3288 64 3288 fill=none stroke=edge strokeWidth=1.5
+lines/g8 Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 3340 28 3340 28 3342.7 31.3 3346 34 3346 36 3346 38 3346 40 3346 fill=none stroke=edge strokeWidth=1.5
+lines/Layers Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3390 52 3390 52 3392.7 55.3 3396 58 3396 60 3396 62 3396 64 3396 fill=none stroke=edge strokeWidth=1.5
+lines/Agent Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3430 52 3430 52 3432.7 55.3 3436 58 3436 60 3436 62 3436 64 3436 fill=none stroke=edge strokeWidth=1.5
+lines/AgUi Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3470 52 3470 52 3472.7 55.3 3476 58 3476 60 3476 62 3476 64 3476 fill=none stroke=edge strokeWidth=1.5
+lines/Cli Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3510 52 3510 52 3512.7 55.3 3516 58 3516 60 3516 62 3516 64 3516 fill=none stroke=edge strokeWidth=1.5
+lines/Observe Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3550 52 3550 52 3552.7 55.3 3556 58 3556 60 3556 62 3556 64 3556 fill=none stroke=edge strokeWidth=1.5
+lines/testing Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3590 52 3590 52 3592.7 55.3 3596 58 3596 60 3596 62 3596 64 3596 fill=none stroke=edge strokeWidth=1.5
+lines/testing_agent Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3630 52 3630 52 3632.7 55.3 3636 58 3636 60 3636 62 3636 64 3636 fill=none stroke=edge strokeWidth=1.5
+lines/testing_Ecosystem Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3670 52 3670 52 3672.7 55.3 3676 58 3676 60 3676 62 3676 64 3676 fill=none stroke=edge strokeWidth=1.5
+lines/testing_text Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3710 52 3710 52 3712.7 55.3 3716 58 3716 60 3716 62 3716 64 3716 fill=none stroke=edge strokeWidth=1.5
+lines/ui_testing Path 52 3372 52 3372 52 3373 52 3373 52 3373 52 3750 52 3750 52 3752.7 55.3 3756 58 3756 60 3756 62 3756 64 3756 fill=none stroke=edge strokeWidth=1.5
+lines/types Path 41.9 143.3 41.9 143.3 28 161 28 161 28 161 28 3798 28 3798 28 3800.7 31.3 3804 34 3804 36 3804 38 3804 40 3804 fill=none stroke=edge strokeWidth=1.5
 nodes/root Ellipse 88 88 72 72 fill=accentTint stroke=accentLine strokeWidth=1
 nodes/g0 Rect 40 176 88 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/Diagram Rect 64 216 75 32 r3 fill=surface stroke=border strokeWidth=1
@@ -122,67 +123,68 @@ nodes/g3 Rect 40 1120 54 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/Scene Rect 64 1160 61 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/Visual Rect 64 1200 60 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/Look Rect 64 1240 53 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Color Rect 64 1280 55 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Geometry Rect 64 1320 85 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Camera Rect 64 1360 71 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Viewport Rect 64 1400 80 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Units Rect 64 1440 54 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Text Rect 64 1480 50 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/FontFiles Rect 64 1520 81 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/fonts_geist Rect 64 1560 94 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/g4 Rect 40 1608 51 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Svg Rect 64 1648 45 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Png Rect 64 1688 46 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Frames Rect 64 1728 69 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Video Rect 64 1768 57 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Assets Rect 64 1808 65 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/g5 Rect 40 1856 135 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Board Rect 64 1896 59 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Board_EventLog Rect 64 1936 128 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/BoardView Rect 64 1976 91 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Drag Rect 64 2016 52 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/DragTesting Rect 64 2056 100 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/DragTarget Rect 64 2096 94 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Stage Rect 64 2136 59 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/ToolState Rect 64 2176 84 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/A11y Rect 64 2216 48 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/ui Rect 64 2256 32 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/g6 Rect 40 2304 66 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Motion Rect 64 2344 66 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Transition Rect 64 2384 85 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Morph Rect 64 2424 63 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Curve Rect 64 2464 59 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Spring Rect 64 2504 63 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Signal Rect 64 2544 61 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Player Rect 64 2584 62 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/FrameClock Rect 64 2624 99 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Preferences Rect 64 2664 100 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Mix Rect 64 2704 44 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/g7 Rect 40 2752 130 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Actor Rect 64 2792 56 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Page Rect 64 2832 53 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Script Rect 64 2872 60 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/ScriptTesting Rect 64 2912 108 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Film Rect 64 2952 48 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Host Rect 64 2992 51 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/HostTesting Rect 64 3032 99 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Manner Rect 64 3072 70 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Move Rect 64 3112 56 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Pose Rect 64 3152 53 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Position Rect 64 3192 73 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/View Rect 64 3232 53 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/g8 Rect 40 3280 130 52 r3 fill=surface stroke=border strokeWidth=1
-nodes/Layers Rect 64 3340 64 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Agent Rect 64 3380 60 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/AgUi Rect 64 3420 51 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Cli Rect 64 3460 37 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/Observe Rect 64 3500 75 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/testing Rect 64 3540 66 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/testing_agent Rect 64 3580 111 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/testing_Ecosystem Rect 64 3620 145 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/testing_text Rect 64 3660 100 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/ui_testing Rect 64 3700 85 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/types Rect 40 3748 155 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Pen Rect 64 1280 46 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Color Rect 64 1320 55 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Geometry Rect 64 1360 85 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Camera Rect 64 1400 71 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Viewport Rect 64 1440 80 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Units Rect 64 1480 54 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Text Rect 64 1520 50 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/FontFiles Rect 64 1560 81 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/fonts_geist Rect 64 1600 94 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/g4 Rect 40 1648 51 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Svg Rect 64 1688 45 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Png Rect 64 1728 46 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Frames Rect 64 1768 69 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Video Rect 64 1808 57 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Assets Rect 64 1848 65 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/g5 Rect 40 1896 135 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Board Rect 64 1936 59 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Board_EventLog Rect 64 1976 128 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/BoardView Rect 64 2016 91 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Drag Rect 64 2056 52 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/DragTesting Rect 64 2096 100 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/DragTarget Rect 64 2136 94 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Stage Rect 64 2176 59 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/ToolState Rect 64 2216 84 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/A11y Rect 64 2256 48 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/ui Rect 64 2296 32 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/g6 Rect 40 2344 66 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Motion Rect 64 2384 66 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Transition Rect 64 2424 85 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Morph Rect 64 2464 63 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Curve Rect 64 2504 59 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Spring Rect 64 2544 63 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Signal Rect 64 2584 61 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Player Rect 64 2624 62 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/FrameClock Rect 64 2664 99 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Preferences Rect 64 2704 100 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Mix Rect 64 2744 44 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/g7 Rect 40 2792 130 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Actor Rect 64 2832 56 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Page Rect 64 2872 53 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Script Rect 64 2912 60 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/ScriptTesting Rect 64 2952 108 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Film Rect 64 2992 48 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Host Rect 64 3032 51 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/HostTesting Rect 64 3072 99 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Manner Rect 64 3112 70 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Move Rect 64 3152 56 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Pose Rect 64 3192 53 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Position Rect 64 3232 73 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/View Rect 64 3272 53 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/g8 Rect 40 3320 130 52 r3 fill=surface stroke=border strokeWidth=1
+nodes/Layers Rect 64 3380 64 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Agent Rect 64 3420 60 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/AgUi Rect 64 3460 51 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Cli Rect 64 3500 37 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/Observe Rect 64 3540 75 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/testing Rect 64 3580 66 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/testing_agent Rect 64 3620 111 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/testing_Ecosystem Rect 64 3660 145 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/testing_text Rect 64 3700 100 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/ui_testing Rect 64 3740 85 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/types Rect 40 3788 155 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/root#label Text 88 93.7 middle "effect-diagram" widths=119 font=16/600 "Geist ED" fill=text
 nodes/g0#label Text 84 197 middle "The model" widths=67.4 font=14/400 "Geist ED" fill=text
 nodes/Diagram#label Text 101.5 237 middle "Diagram" widths=54.5 font=14/400 "Geist ED" fill=text
@@ -211,64 +213,65 @@ nodes/g3#label Text 67 1141 middle "Paint" widths=33.9 font=14/400 "Geist ED" fi
 nodes/Scene#label Text 94.5 1181 middle "Scene" widths=40.4 font=14/400 "Geist ED" fill=text
 nodes/Visual#label Text 94 1221 middle "Visual" widths=39.5 font=14/400 "Geist ED" fill=text
 nodes/Look#label Text 90.5 1261 middle "Look" widths=32.4 font=14/400 "Geist ED" fill=text
-nodes/Color#label Text 91.5 1301 middle "Color" widths=34.9 font=14/400 "Geist ED" fill=text
-nodes/Geometry#label Text 106.5 1341 middle "Geometry" widths=64.1 font=14/400 "Geist ED" fill=text
-nodes/Camera#label Text 99.5 1381 middle "Camera" widths=50.7 font=14/400 "Geist ED" fill=text
-nodes/Viewport#label Text 104 1421 middle "Viewport" widths=59.2 font=14/400 "Geist ED" fill=text
-nodes/Units#label Text 91 1461 middle "Units" widths=34 font=14/400 "Geist ED" fill=text
-nodes/Text#label Text 89 1501 middle "Text" widths=29.3 font=14/400 "Geist ED" fill=text
-nodes/FontFiles#label Text 104.5 1541 middle "FontFiles" widths=60.5 font=14/400 "Geist ED" fill=text
-nodes/fonts_geist#label Text 111 1581 middle "fonts/geist" widths=73.5 font=14/400 "Geist ED" fill=text
-nodes/g4#label Text 65.5 1629 middle "Files" widths=30.5 font=14/400 "Geist ED" fill=text
-nodes/Svg#label Text 86.5 1669 middle "Svg" widths=24.8 font=14/400 "Geist ED" fill=text
-nodes/Png#label Text 87 1709 middle "Png" widths=25.6 font=14/400 "Geist ED" fill=text
-nodes/Frames#label Text 98.5 1749 middle "Frames" widths=48.7 font=14/400 "Geist ED" fill=text
-nodes/Video#label Text 92.5 1789 middle "Video" widths=37 font=14/400 "Geist ED" fill=text
-nodes/Assets#label Text 96.5 1829 middle "Assets" widths=44.5 font=14/400 "Geist ED" fill=text
-nodes/g5#label Text 107.5 1877 middle "Boards and drags" widths=114.3 font=14/400 "Geist ED" fill=text
-nodes/Board#label Text 93.5 1917 middle "Board" widths=38.9 font=14/400 "Geist ED" fill=text
-nodes/Board_EventLog#label Text 128 1957 middle "Board/EventLog" widths=107.5 font=14/400 "Geist ED" fill=text
-nodes/BoardView#label Text 109.5 1997 middle "BoardView" widths=71 font=14/400 "Geist ED" fill=text
-nodes/Drag#label Text 90 2037 middle "Drag" widths=31.1 font=14/400 "Geist ED" fill=text
-nodes/DragTesting#label Text 114 2077 middle "DragTesting" widths=79.3 font=14/400 "Geist ED" fill=text
-nodes/DragTarget#label Text 111 2117 middle "DragTarget" widths=73.5 font=14/400 "Geist ED" fill=text
-nodes/Stage#label Text 93.5 2157 middle "Stage" widths=38.3 font=14/400 "Geist ED" fill=text
-nodes/ToolState#label Text 106 2197 middle "ToolState" widths=63 font=14/400 "Geist ED" fill=text
-nodes/A11y#label Text 88 2237 middle "A11y" widths=27.6 font=14/400 "Geist ED" fill=text
-nodes/ui#label Text 80 2277 middle "ui" widths=11.5 font=14/400 "Geist ED" fill=text
-nodes/g6#label Text 73 2325 middle "Motion" widths=45.4 font=14/400 "Geist ED" fill=text
-nodes/Motion#label Text 97 2365 middle "Motion" widths=45.4 font=14/400 "Geist ED" fill=text
-nodes/Transition#label Text 106.5 2405 middle "Transition" widths=64.6 font=14/400 "Geist ED" fill=text
-nodes/Morph#label Text 95.5 2445 middle "Morph" widths=42.1 font=14/400 "Geist ED" fill=text
-nodes/Curve#label Text 93.5 2485 middle "Curve" widths=38.6 font=14/400 "Geist ED" fill=text
-nodes/Spring#label Text 95.5 2525 middle "Spring" widths=42.5 font=14/400 "Geist ED" fill=text
-nodes/Signal#label Text 94.5 2565 middle "Signal" widths=40.3 font=14/400 "Geist ED" fill=text
-nodes/Player#label Text 95 2605 middle "Player" widths=41.2 font=14/400 "Geist ED" fill=text
-nodes/FrameClock#label Text 113.5 2645 middle "FrameClock" widths=78.9 font=14/400 "Geist ED" fill=text
-nodes/Preferences#label Text 114 2685 middle "Preferences" widths=79.7 font=14/400 "Geist ED" fill=text
-nodes/Mix#label Text 86 2725 middle "Mix" widths=23.9 font=14/400 "Geist ED" fill=text
-nodes/g7#label Text 105 2773 middle "Actors on a page" widths=109.7 font=14/400 "Geist ED" fill=text
-nodes/Actor#label Text 92 2813 middle "Actor" widths=35.8 font=14/400 "Geist ED" fill=text
-nodes/Page#label Text 90.5 2853 middle "Page" widths=33 font=14/400 "Geist ED" fill=text
-nodes/Script#label Text 94 2893 middle "Script" widths=39.1 font=14/400 "Geist ED" fill=text
-nodes/ScriptTesting#label Text 118 2933 middle "ScriptTesting" widths=87.4 font=14/400 "Geist ED" fill=text
-nodes/Film#label Text 88 2973 middle "Film" widths=27.7 font=14/400 "Geist ED" fill=text
-nodes/Host#label Text 89.5 3013 middle "Host" widths=30.8 font=14/400 "Geist ED" fill=text
-nodes/HostTesting#label Text 113.5 3053 middle "HostTesting" widths=79 font=14/400 "Geist ED" fill=text
-nodes/Manner#label Text 99 3093 middle "Manner" widths=49.4 font=14/400 "Geist ED" fill=text
-nodes/Move#label Text 92 3133 middle "Move" widths=35.7 font=14/400 "Geist ED" fill=text
-nodes/Pose#label Text 90.5 3173 middle "Pose" widths=32.3 font=14/400 "Geist ED" fill=text
-nodes/Position#label Text 100.5 3213 middle "Position" widths=52.9 font=14/400 "Geist ED" fill=text
-nodes/View#label Text 90.5 3253 middle "View" widths=32.1 font=14/400 "Geist ED" fill=text
-nodes/g8#label Text 105 3301 middle "For programs,\nagents and tests" widths=90.5 109.4 font=14/400 leading=20 "Geist ED" fill=text
-nodes/Layers#label Text 96 3361 middle "Layers" widths=43.8 font=14/400 "Geist ED" fill=text
-nodes/Agent#label Text 94 3401 middle "Agent" widths=39.1 font=14/400 "Geist ED" fill=text
-nodes/AgUi#label Text 89.5 3441 middle "AgUi" widths=30.7 font=14/400 "Geist ED" fill=text
-nodes/Cli#label Text 82.5 3481 middle "Cli" widths=17 font=14/400 "Geist ED" fill=text
-nodes/Observe#label Text 101.5 3521 middle "Observe" widths=54.5 font=14/400 "Geist ED" fill=text
-nodes/testing#label Text 97 3561 middle "testing" widths=46 font=14/400 "Geist ED" fill=text
-nodes/testing_agent#label Text 119.5 3601 middle "testing/agent" widths=90.2 font=14/400 "Geist ED" fill=text
-nodes/testing_Ecosystem#label Text 136.5 3641 middle "testing/Ecosystem" widths=124.5 font=14/400 "Geist ED" fill=text
-nodes/testing_text#label Text 114 3681 middle "testing/text" widths=79.7 font=14/400 "Geist ED" fill=text
-nodes/ui_testing#label Text 106.5 3721 middle "ui/testing" widths=64.2 font=14/400 "Geist ED" fill=text
-nodes/types#label Text 117.5 3769 middle "33 types, 132 entries" widths=134.9 font=14/400 "Geist ED" fill=text
+nodes/Pen#label Text 87 1301 middle "Pen" widths=25.1 font=14/400 "Geist ED" fill=text
+nodes/Color#label Text 91.5 1341 middle "Color" widths=34.9 font=14/400 "Geist ED" fill=text
+nodes/Geometry#label Text 106.5 1381 middle "Geometry" widths=64.1 font=14/400 "Geist ED" fill=text
+nodes/Camera#label Text 99.5 1421 middle "Camera" widths=50.7 font=14/400 "Geist ED" fill=text
+nodes/Viewport#label Text 104 1461 middle "Viewport" widths=59.2 font=14/400 "Geist ED" fill=text
+nodes/Units#label Text 91 1501 middle "Units" widths=34 font=14/400 "Geist ED" fill=text
+nodes/Text#label Text 89 1541 middle "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+nodes/FontFiles#label Text 104.5 1581 middle "FontFiles" widths=60.5 font=14/400 "Geist ED" fill=text
+nodes/fonts_geist#label Text 111 1621 middle "fonts/geist" widths=73.5 font=14/400 "Geist ED" fill=text
+nodes/g4#label Text 65.5 1669 middle "Files" widths=30.5 font=14/400 "Geist ED" fill=text
+nodes/Svg#label Text 86.5 1709 middle "Svg" widths=24.8 font=14/400 "Geist ED" fill=text
+nodes/Png#label Text 87 1749 middle "Png" widths=25.6 font=14/400 "Geist ED" fill=text
+nodes/Frames#label Text 98.5 1789 middle "Frames" widths=48.7 font=14/400 "Geist ED" fill=text
+nodes/Video#label Text 92.5 1829 middle "Video" widths=37 font=14/400 "Geist ED" fill=text
+nodes/Assets#label Text 96.5 1869 middle "Assets" widths=44.5 font=14/400 "Geist ED" fill=text
+nodes/g5#label Text 107.5 1917 middle "Boards and drags" widths=114.3 font=14/400 "Geist ED" fill=text
+nodes/Board#label Text 93.5 1957 middle "Board" widths=38.9 font=14/400 "Geist ED" fill=text
+nodes/Board_EventLog#label Text 128 1997 middle "Board/EventLog" widths=107.5 font=14/400 "Geist ED" fill=text
+nodes/BoardView#label Text 109.5 2037 middle "BoardView" widths=71 font=14/400 "Geist ED" fill=text
+nodes/Drag#label Text 90 2077 middle "Drag" widths=31.1 font=14/400 "Geist ED" fill=text
+nodes/DragTesting#label Text 114 2117 middle "DragTesting" widths=79.3 font=14/400 "Geist ED" fill=text
+nodes/DragTarget#label Text 111 2157 middle "DragTarget" widths=73.5 font=14/400 "Geist ED" fill=text
+nodes/Stage#label Text 93.5 2197 middle "Stage" widths=38.3 font=14/400 "Geist ED" fill=text
+nodes/ToolState#label Text 106 2237 middle "ToolState" widths=63 font=14/400 "Geist ED" fill=text
+nodes/A11y#label Text 88 2277 middle "A11y" widths=27.6 font=14/400 "Geist ED" fill=text
+nodes/ui#label Text 80 2317 middle "ui" widths=11.5 font=14/400 "Geist ED" fill=text
+nodes/g6#label Text 73 2365 middle "Motion" widths=45.4 font=14/400 "Geist ED" fill=text
+nodes/Motion#label Text 97 2405 middle "Motion" widths=45.4 font=14/400 "Geist ED" fill=text
+nodes/Transition#label Text 106.5 2445 middle "Transition" widths=64.6 font=14/400 "Geist ED" fill=text
+nodes/Morph#label Text 95.5 2485 middle "Morph" widths=42.1 font=14/400 "Geist ED" fill=text
+nodes/Curve#label Text 93.5 2525 middle "Curve" widths=38.6 font=14/400 "Geist ED" fill=text
+nodes/Spring#label Text 95.5 2565 middle "Spring" widths=42.5 font=14/400 "Geist ED" fill=text
+nodes/Signal#label Text 94.5 2605 middle "Signal" widths=40.3 font=14/400 "Geist ED" fill=text
+nodes/Player#label Text 95 2645 middle "Player" widths=41.2 font=14/400 "Geist ED" fill=text
+nodes/FrameClock#label Text 113.5 2685 middle "FrameClock" widths=78.9 font=14/400 "Geist ED" fill=text
+nodes/Preferences#label Text 114 2725 middle "Preferences" widths=79.7 font=14/400 "Geist ED" fill=text
+nodes/Mix#label Text 86 2765 middle "Mix" widths=23.9 font=14/400 "Geist ED" fill=text
+nodes/g7#label Text 105 2813 middle "Actors on a page" widths=109.7 font=14/400 "Geist ED" fill=text
+nodes/Actor#label Text 92 2853 middle "Actor" widths=35.8 font=14/400 "Geist ED" fill=text
+nodes/Page#label Text 90.5 2893 middle "Page" widths=33 font=14/400 "Geist ED" fill=text
+nodes/Script#label Text 94 2933 middle "Script" widths=39.1 font=14/400 "Geist ED" fill=text
+nodes/ScriptTesting#label Text 118 2973 middle "ScriptTesting" widths=87.4 font=14/400 "Geist ED" fill=text
+nodes/Film#label Text 88 3013 middle "Film" widths=27.7 font=14/400 "Geist ED" fill=text
+nodes/Host#label Text 89.5 3053 middle "Host" widths=30.8 font=14/400 "Geist ED" fill=text
+nodes/HostTesting#label Text 113.5 3093 middle "HostTesting" widths=79 font=14/400 "Geist ED" fill=text
+nodes/Manner#label Text 99 3133 middle "Manner" widths=49.4 font=14/400 "Geist ED" fill=text
+nodes/Move#label Text 92 3173 middle "Move" widths=35.7 font=14/400 "Geist ED" fill=text
+nodes/Pose#label Text 90.5 3213 middle "Pose" widths=32.3 font=14/400 "Geist ED" fill=text
+nodes/Position#label Text 100.5 3253 middle "Position" widths=52.9 font=14/400 "Geist ED" fill=text
+nodes/View#label Text 90.5 3293 middle "View" widths=32.1 font=14/400 "Geist ED" fill=text
+nodes/g8#label Text 105 3341 middle "For programs,\nagents and tests" widths=90.5 109.4 font=14/400 leading=20 "Geist ED" fill=text
+nodes/Layers#label Text 96 3401 middle "Layers" widths=43.8 font=14/400 "Geist ED" fill=text
+nodes/Agent#label Text 94 3441 middle "Agent" widths=39.1 font=14/400 "Geist ED" fill=text
+nodes/AgUi#label Text 89.5 3481 middle "AgUi" widths=30.7 font=14/400 "Geist ED" fill=text
+nodes/Cli#label Text 82.5 3521 middle "Cli" widths=17 font=14/400 "Geist ED" fill=text
+nodes/Observe#label Text 101.5 3561 middle "Observe" widths=54.5 font=14/400 "Geist ED" fill=text
+nodes/testing#label Text 97 3601 middle "testing" widths=46 font=14/400 "Geist ED" fill=text
+nodes/testing_agent#label Text 119.5 3641 middle "testing/agent" widths=90.2 font=14/400 "Geist ED" fill=text
+nodes/testing_Ecosystem#label Text 136.5 3681 middle "testing/Ecosystem" widths=124.5 font=14/400 "Geist ED" fill=text
+nodes/testing_text#label Text 114 3721 middle "testing/text" widths=79.7 font=14/400 "Geist ED" fill=text
+nodes/ui_testing#label Text 106.5 3761 middle "ui/testing" widths=64.2 font=14/400 "Geist ED" fill=text
+nodes/types#label Text 117.5 3809 middle "33 types, 132 entries" widths=134.9 font=14/400 "Geist ED" fill=text

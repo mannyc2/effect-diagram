@@ -132,6 +132,16 @@ describe("a colour no writer draws", () => {
     expect(said({ fill: "brandPrimary" })).toEqual([lost("/nodes/a")])
   })
 
+  it("is said of a piece of a line of words that has a fill of its own, once a colour", () => {
+    const piece = (text: string, fill?: string) => ({ text, width: 8 * text.length, span: 0, ...(fill && { fill }) })
+    const pieces = [[piece("ab", "acent"), piece("c"), piece("d", "acent"), piece("e", "accent")]]
+    const label = words("a", [10, 40], "abcde", { part: "nodes/a", paint: { fill: "accent" }, pieces })
+    expect(Scene.lint(sceneOf([label], { palette }), { checks: ["names"] })).toEqual([{
+      ...lost("/nodes/a", "accent"),
+      message: "a's fill acent is neither a colour of the scene nor a CSS colour; the nearest is accent"
+    }])
+  })
+
   it("is said of what a gradient, a pattern and an effect are coloured with", () => {
     const cases: ReadonlyArray<readonly [name: string, defs: Scene.Defs]> = [
       ["a stop", { fills: { f: { _tag: "RadialGradient", stops: [{ offset: 0, color: "acent" }] } } }],

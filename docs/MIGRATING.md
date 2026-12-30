@@ -197,8 +197,8 @@ for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).
 - **`Time.offset`** by months or years stops at the month's last day: a month from 31 January is 29 February.
   `Time.utc` is NaN past the dates JavaScript has.
 - **Chinese and Japanese text** breaks between any two characters and after an ideographic space, but not before a
-  closing mark or after an opening one, and takes no hyphen. Korean keeps its words whole. The room a chart or a narrow
-  graph makes for a label still counts a sentence as one word.
+  closing mark or after an opening one, and takes no hyphen. Korean keeps its words whole. The room a narrow graph
+  makes for a label still counts a sentence as one word.
 - **A look's own fonts** are the ones its words are measured in: its monospace one (`metrics.mono`), and both of a
   model's own `look`. Boxes round such words change their size. Only the label font of the look a draw is given was asked
   for, and words in any other were measured in the bundled face.
@@ -269,6 +269,42 @@ types not named kept theirs.
 - `Fit`'s `tried[].needed` is the least a form can need for class, er, state, requirement and usecase, not its exact width.
 - A swimlane without lanes no longer says "in 0 lanes" in its alt text. An event model's lane with an empty name counts.
 - A `Rect` always says its `radius`, 0 when it has none.
+
+### Text and pens
+
+A label was one string in one font, and a family had one table for all its weights. A label can now be set in spans, a
+font names what stands in for it, and a family can have a file for each weight and slant. What was written for 3.0 works
+as before, but for a `Text.Measure` of your own and code that reads a `Text.Table`'s `kern`.
+
+| 3.0                                                                                                | 4.0                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FontFiles.layer({ Inter: "Inter.ttf" })`, which measured bold and italic words with that file too | The same, or `{ Inter: ["Inter.ttf", "Inter-Bold.ttf", "Inter-Italic.ttf"] }`: a label is measured and drawn with the file CSS would pick                           |
+| A label of one font and one colour                                                                 | `text` is a string, or a list of `Text.Span`s: `{ text, font?, fill?, pad? }`, each with what it changes of the label's font, its colour, and room at both its ends |
+| A pen of your own, for a drawing that is no type                                                   | `effect-diagram/Pen`: `Scene.repaint(Scene.modify(Scene.empty(width, height), pen.drawn), look)` is its scene, in the look's colours                                |
+| A `Text.Measure` written by hand                                                                   | Is also told `wrap`, `keep` and `ellipsis`, and `text` may be a list: `Predicate.isString(text) ? text : Array.join(Array.map(text, (span) => span.text), "")`      |
+| `table.kern(left, right)` of a `Text.Table`                                                        | `table.kern?.(left, right) ?? 0`                                                                                                                                    |
+| `{ ...Text.builtin, advance }`, a `Text.Table` made of another                                     | The same. A table can also say which characters its family has (`has`), for `fallback`, and give a face for each weight and slant (`cut`)                           |
+| Code that reads a text mark's `lines` for its look                                                 | A text mark set in spans has `pieces` beside them: each line's stretches, with width, font and colour; larger words make a line taller (`Scene.overLeading`)        |
+
+A font's `fallback` is written into the SVG's `font-family` too, so a browser draws with the same families, and
+`Text.layerCanvas` measures with them. The words of a line with Hebrew or Arabic in it are ordered by the browser: there
+a span's `pad` is room in the line, not beside the span.
+
+The library's own types draw as they did, but for these five things:
+
+- **Spaces.** An SVG shows several spaces as one, and none at a line's ends, though all were measured, so the letters
+  were stretched to fill the line. They are written as no-break spaces now, which a text copied from the page keeps. A
+  label that wraps keeps them as typed, where it made them one.
+- **A label cut to its number of lines** fills its last line before the ellipsis: `portrait of a fox in the snow at…`
+  where it was `portrait of a fox in the…`.
+- **Characters that show nothing** (a variation selector, a joiner, a soft hyphen) take no room. With a font given as a
+  file they had that of a missing glyph.
+- **An emoji of several code points** (a family, one with a skin tone) is as wide as one. It was as wide as all it is
+  made of. A word too long for its line is never cut inside one, inside a flag, or between a letter and its accents.
+  Marks over and under letters take no room: Hebrew's points, and vowels in Thai and Hindi.
+- **Chinese and Japanese names** in a pie, a quadrant, radar, Sankey, Venn or XY chart break between characters, as in
+  every other type. The chart made room for the whole name on one line. Half-width katakana break so in every type, with
+  no hyphen. A Korean word stays whole, as a Latin one does.
 
 ### Drawing a type of your own
 
@@ -584,6 +620,45 @@ Five helpers of `kit/Mermaid` keep their names and are called in another way. `d
 `lossy(message, at)` gives the problem and no longer reports it: `cx.report(lossy(…))`. `ruleLine(model, styled)` gives the
 function that writes one rule. `metaOf` and `unquote` read double quotes only, and `unquote(text, true)` leaves each `\` as
 it is.
+
+### Transitions and blends
+
+`Transition.between`, `Morph.blend`, `blendInto` and `between` are called as before, with the same options. A transition is
+now a blend of its two drawings by the same code, so a drag, a timeline's `Show` and a board's change move alike. The first
+and the last frame are as they were. What is between looks different here:
+
+| What changes                                                                           | 3.0                                                                 | 4.0                                                          |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| A dash, a head, an effect, a gradient, a clip or a picture, in a drag or `Morph.blend` | Jumps half way                                                      | Cross-fades, as in a transition                              |
+| A group's transform or opacity, in a transition                                        | Is at its end from the first frame                                  | Moves and fades                                              |
+| A mark that leaves a group that moves                                                  | Stays where it was                                                  | Goes with its group while it fades                           |
+| A mark that leaves from in front of another, in a transition                           | Goes under all that stays on the first frame                        | Fades where it was, in front of what it covered              |
+| A fill or a stroke that appears, or goes, in a transition                              | Two copies cross-fade, and the rest of the mark turns pale half way | Fades on the one mark                                        |
+| A line whose ends change places, in a transition, or a blend with more or fewer bends  | Its ends are matched by nearness, so it comes off its parts         | Keeps its direction                                          |
+| A line of one name turned round between parts that stay, in a transition               | Stays, and its head slides along it                                 | Cross-fades, its head too                                    |
+| A line with no head or tail that becomes another one (by `match`), in a blend          | Keeps its direction, and can shrink to a point                      | Is run the way round that moves it least, as in a transition |
+| A mark whose group moved or is drawn otherwise (a clip, an opacity), under less motion | Is as the group is at once                                          | Cross-fades                                                  |
+| A blend's canvas, past a curve's end                                                   | Runs past its size as the marks do                                  | Stops at its size                                            |
+
+- **Two marks that cross-fade in a blend** are both drawn in the colours the two mix to, or each in its own where one is
+  a gradient. A gradient or an effect that two drawings define apart under one name still jumps half way in a blend, as
+  in 3.0.
+- **A mark that leaves** goes with its group as far as the group moves or fades. Where the later drawing gives the group
+  another clip, effect or parent, the mark stays in the group as it was.
+
+Code or styles that look for a copy by its name have to change:
+
+- **A fading copy** is `id~1`, `id~2` and so on, the first name no mark has. It was `id~from`. Each copy keeps its own
+  role, class and group.
+- **A colour token** the two drawings define apart is under a `mix-…` name in the frame's palette. It was `name~from`. A
+  gradient or an effect they define apart is still `name~from` in the frame's `defs`.
+- **A group** kept as it was for a mark that leaves is `g~1` in the frame's `groups`. It was `g~from`.
+- **`Morph.blendInto`**: go on from the scene it returns. The one handed in has the marks, but not the palette their mixed
+  colours are named in, and a blend from it cross-fades those colours.
+
+`pinnedPoses` holds in a transition too, and in its less-motion form. `splits` holds in `Morph.blend`, `blendInto` and
+`between` too, among any number of drawings: each that draws the whole draws it for every piece it does not draw itself.
+3.0 took the option there and did nothing with it.
 
 ### Boards and drags
 

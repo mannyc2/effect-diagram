@@ -58,7 +58,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
-import { facesOf, fontKey } from "./internal/render/faces.ts"
+import { facesOf } from "./internal/render/faces.ts"
 import { forResvg } from "./internal/render/forResvg.ts"
 import { drawIn, oneByOne, picturesFor, tilesFor } from "./internal/render/frameSetup.ts"
 import * as Layers from "./internal/render/layers.ts"
@@ -275,9 +275,7 @@ const setUp = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, opti
     return yield* new Png.PngError({ reason: "this rasterizer opens no sessions, so it draws PNG frames only" })
   }
   const manifest = scenes.manifest()
-  const needed = new Map<string, Text.Font>()
-  for (const f of manifest.fonts) needed.set(fontKey(f), f)
-  const fonts = yield* facesOf(needed.values())
+  const fonts = yield* facesOf(manifest.fonts)
   const tiles = yield* tilesFor(r, manifest.grains, scale)
   const session = r.session === undefined ? oneByOne(r, scale, fonts) : yield* r.session({ scale, format, fonts })
   const picture = drawIn(session, format)

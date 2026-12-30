@@ -31,7 +31,7 @@ import * as Plain from "./internal/scene/text.ts"
 import type * as T from "./internal/scene/textTypes.ts"
 import type { Measure, Run, Table } from "./internal/scene/textTypes.ts"
 
-export type { Box, FontFace, Measure, Run, Table } from "./internal/scene/textTypes.ts"
+export type { Box, FontFace, Measure, Piece, Run, Span, Table } from "./internal/scene/textTypes.ts"
 
 /** A font as data, as a text mark and a look's metrics carry it: `family` and `size` required, the rest optional. */
 export const Font = /*#__PURE__*/ Schema.Struct({
@@ -40,7 +40,8 @@ export const Font = /*#__PURE__*/ Schema.Struct({
   weight: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
   style: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["normal", "italic"])),
   lineHeight: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
-  src: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  src: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  fallback: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String))
 })
 
 /**
@@ -88,7 +89,7 @@ export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain
  */
 export const measureBuiltin: Measure = Plain.measure
 
-/** Wraps a label at `maxWidth` with any width function; shared by every layer. */
+/** Breaks a label or a paragraph into lines at `maxWidth` with any width function, as every measure does. */
 export const wrap: {
   (width: (text: string) => number): (run: Run) => ReadonlyArray<string>
   (run: Run, width: (text: string) => number): ReadonlyArray<string>
@@ -108,11 +109,22 @@ const PREPARED_KEPT = 64
 
 const byFamily = /*#__PURE__*/ Order.mapInput(Order.String, (font: Font) => font.family)
 
-/** The fonts whose tables a list needs, one per family: the first that names its file, else the first; by family. */
+/**
+ * The fonts whose tables a list needs, one per family, those that stand in for others among them: the first that names
+ * its file, else the first; by family.
+ */
 const askedOf = (list: ReadonlyArray<Font>): ReadonlyArray<Font> =>
   Array.sort(
     Array.map(
-      Record.values(Array.groupBy(list, (font) => font.family)),
+      Record.values(Array.groupBy(
+        Array.flatMap(
+          list,
+          (
+            { fallback = [], ...font }
+          ) => [font, ...Array.map(fallback, (family) => ({ ...font, family, src: undefined }))]
+        ),
+        (font) => font.family
+      )),
       (same) => Option.getOrElse(Array.findFirst(same, (f) => f.src !== undefined), () => Array.headNonEmpty(same))
     ),
     byFamily

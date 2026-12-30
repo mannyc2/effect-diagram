@@ -4,16 +4,18 @@
  * mark moves by its box's move and, between two listed renders, by the move of any point of its outline where both draw
  * it of the same contours and points (a box's edge is its outermost point and moves no faster than its fastest point,
  * but a join moving each point straight may move it unevenly, and two renders keep a box it changes between them). It
- * fades by its opacity's change, a whole fade counted as the scene's diagonal. A text two listed renders draw in other
- * words or another face is crossfaded from one to the other, a whole fade of it shown. A frame outruns the rate where
- * some mark moves more than twice what the listed renders move over the pointer's move, and half a px, or fades more
- * than twice what they move or fade: a fade explains no move, and words changing explain a text's fade alone. Two
+ * fades by its opacity's change, a whole fade counted as the scene's diagonal. A mark two listed renders draw so that no
+ * blend mixes the two (a text in other words or another face, another dash, head, effect, gradient, clip or picture) is
+ * cross-faded from one to the other, a whole fade of it shown. A frame outruns the rate where some mark moves more than
+ * twice what the listed renders move over the pointer's move, and half a px, or fades more than twice what they move or
+ * fade: a fade explains no move, and a cross-fade explains the fade of a mark cross-faded, or of a text, alone. Two
  * listed renders whose anchors lie under a px apart give no rate: the pointer cannot tell them apart (`Twins`), and a
  * step that passes both may change each mark as much as they change it, besides. The rate is read at the press and,
  * where a frame outruns that, where the frame's state is (`marksAt`), and the larger holds. `jitter` reads it a mark at
  * a time where tremor rests (item 11, `marksNear`): tremor may move a mark 4 px times the larger of 1 and its own rate
  * (`outrunEach`). Plain, apart from the renders `marksAt` draws.
  */
+import * as Morph from "@effect-diagram/morph/Morph"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -21,6 +23,7 @@ import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import type * as Drag from "../../../Drag.ts"
 import { type Ctx, heldAt, listedFrom } from "./context.ts"
 import type { Seen } from "./drive.ts"
@@ -35,21 +38,21 @@ export interface Change {
   readonly move: number
   /** Its fade, a whole fade counted as the scene's diagonal. */
   readonly fade: number
-  /** What a text the two draw in other words or another face shows in either, a whole fade counted the same. */
-  readonly words: number
+  /** What it shows in either where a blend of the two cross-fades it, a whole fade counted the same. */
+  readonly crossed: number
 }
 
 /** Each mark's change, by its id. */
 export type Changes = ReadonlyMap<string, Change>
 
-const STILL: Change = { move: 0, fade: 0, words: 0 }
+const STILL: Change = { move: 0, fade: 0, crossed: 0 }
 const NONE: Changes = /*#__PURE__*/ new Map()
 
 /** Two changes as one: the larger of each. */
 const larger = (a: Change, b: Change): Change => ({
   move: Math.max(a.move, b.move),
   fade: Math.max(a.fade, b.fade),
-  words: Math.max(a.words, b.words)
+  crossed: Math.max(a.crossed, b.crossed)
 })
 
 /** The most any mark changes. */
@@ -82,6 +85,29 @@ const outlinesOf = /*#__PURE__*/ memoize((scene: Scene.Scene): Outlines =>
 interface Listing {
   readonly at: Point
   readonly scene: Scene.Scene
+  /** Its scene with those marks alone that a blend of all it is listed with draws twice. */
+  readonly crossing: Scene.Scene
+}
+
+/** What `Morph.blend` adds to a mark's id to name a copy of it. */
+const COPY = /~\d+$/
+
+/** Which marks a blend of some scenes draws twice, by id: each copy in it is one's, under a name none of them has. */
+const twiceIn = (scenes: ReadonlyArray<Scene.Scene>): ReadonlySet<string> => {
+  const own = new Set(Array.flatMap(scenes, ({ marks }) => Array.map(marks, ({ id }) => id)))
+  if (own.size === 0) return own
+  const blended = Morph.blend(scenes, Array.map(scenes, () => 1), { match: "id" })
+  return new Set(Array.flatMap(blended.marks, ({ id }) => (own.has(id) ? [] : [String.replace(id, COPY, "")])))
+}
+
+/** Listings of some renders. All are blended once, whole, so that each two are blended in the marks that cross alone. */
+const listingsOf = (drawn: ReadonlyArray<Omit<Listing, "crossing">>): ReadonlyArray<Listing> => {
+  const twice = twiceIn(Array.map(drawn, ({ scene }) => scene))
+  return Array.map(drawn, ({ at, scene }) => ({
+    at,
+    scene,
+    crossing: { ...scene, marks: Array.filter(scene.marks, ({ id }) => twice.has(id)) }
+  }))
 }
 
 /**
@@ -96,21 +122,26 @@ const pointsMoved = (a: Listing, b: Listing, id: string): number => {
 }
 
 /** How much each mark two listings draw changes from one to the other, `per` px. */
-const changesBetween = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Listing, b: Listing, per = 1): Changes =>
-  new Map(Array.map(idsOf(a.scene, b.scene), (id) => {
+const changesBetween = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Listing, b: Listing, per = 1): Changes => {
+  const twice = twiceIn([a.crossing, b.crossing])
+  return new Map(Array.map(idsOf(a.scene, b.scene), (id) => {
     const p = drawnOf(a.scene).get(id)
     const q = drawnOf(b.scene).get(id)
-    const was = textsOf(a.scene).get(id)
-    const now = textsOf(b.scene).get(id)
     const { fade, move } = changeOf(ctx, p, q)
-    const words = was === undefined || now === undefined || Scene.alike(was, now)
-      ? 0
-      : Math.max(p?.opacity ?? 0, q?.opacity ?? 0) * ctx.diag
+    const crossed = twice.has(id) ? Math.max(p?.opacity ?? 0, q?.opacity ?? 0) * ctx.diag : 0
     return [
       id,
-      { move: Math.max(move, pointsMoved(a, b, id) * ctx.zoom) / per, fade: fade / per, words: words / per }
+      { move: Math.max(move, pointsMoved(a, b, id) * ctx.zoom) / per, fade: fade / per, crossed: crossed / per }
     ]
   }))
+}
+
+/** What a mark of a frame changes: a copy a blend made (`id~1`), which no listed render draws, what its mark does. */
+const changeIn = (changes: Changes, id: string): Change => {
+  const own = changes.get(id)
+  const of = String.replace(id, COPY, "")
+  return own ?? (of === id ? STILL : changeIn(changes, of))
+}
 
 /** Every two of some listings, each two once, with how far apart their anchors lie. */
 const pairsOf = (states: ReadonlyArray<Listing>): ReadonlyArray<readonly [Listing, Listing, number]> =>
@@ -144,7 +175,7 @@ export const leewayOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Leeway => {
   const key = `${ctx.zoom}:${ctx.diag}`
   const had = known.get(key)
   if (had !== undefined) return had
-  const listings = Array.map(screenAnchors(ctx), (a): Listing => ({ at: a.at, scene: a.listed.scene }))
+  const listings = listingsOf(Array.map(screenAnchors(ctx), (a) => ({ at: a.at, scene: a.listed.scene })))
   const twins = Array.map(
     Array.filter(pairsOf(listings), ([, , d]) => d < 1),
     ([a, b]): Twins => ({ at: [a.at, b.at], changes: changesBetween(ctx, a, b) })
@@ -164,7 +195,7 @@ export interface Outrun extends Changed {
 
 /**
  * The mark that most outruns what `allows` gives it from one frame to another, its move or its fade; where none does,
- * the one nearest to. What a text's words show explains its own fade alone.
+ * the one nearest to.
  */
 const furthest = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
@@ -182,8 +213,8 @@ const furthest = <S, A, R, E>(
   return worst
 }
 
-/** What a rate allows a mark's fade: what the listed renders move or fade, and a text's what its words show too. */
-const fades = (rate: Change, isText: boolean): number => Math.max(rate.move, rate.fade, isText ? rate.words : 0)
+/** What a rate allows a mark's fade: what the listed renders move or fade, and what a cross-fade shows if it `crosses`. */
+const fades = (rate: Change, crosses: boolean): number => Math.max(rate.move, rate.fade, crosses ? rate.crossed : 0)
 
 /**
  * The mark that most outruns its own rate under tremor from one frame to another (`jitter`): its move, and its fade,
@@ -196,9 +227,9 @@ export const outrunEach = <S, A, R, E>(
   rates: Changes,
   reach: number
 ): Outrun =>
-  furthest(ctx, a, b, (id, isText) => {
-    const rate = rates.get(id) ?? STILL
-    return [reach * Math.max(1, rate.move), reach * Math.max(1, fades(rate, isText))]
+  furthest(ctx, a, b, (id) => {
+    const rate = changeIn(rates, id)
+    return [reach * Math.max(1, rate.move), reach * Math.max(1, fades(rate, true))]
   })
 
 // ── Where the state is ────────────────────────────────────────────────────────
@@ -215,10 +246,10 @@ const listingsAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.Effe
     if (Option.isNone(press)) return []
     const spec = ctx.target.specAt(at.state, at.scene, at.part, press.value)
     const reached = yield* listedFrom(ctx, spec, at)
-    return Array.getSomes(Array.map(
+    return listingsOf(Array.getSomes(Array.map(
       [{ anchor: press, scene: at.scene }, ...reached],
       ({ anchor, scene }) => Option.map(anchor, (p) => ({ at: toScreen(ctx.zoom, p), scene }))
-    ))
+    )))
   })
 
 /**
@@ -281,17 +312,19 @@ export const outrunNear = <S, A, R, E>(
           toSegment(at, a.sample.at, b.sample.at) <= 1)
         ? either(most, twins.changes)
         : most)
-    const outrun = (rate: Change) =>
-      furthest(ctx, from, to, (id, isText) => {
-        const twins = passed.get(id) ?? STILL
-        const bound = (r: number) =>
-          2 * r * d + 0.5 + extra
-        return [bound(rate.move) + twins.move, bound(fades(rate, isText)) + fades(twins, true)]
+    const outrun = (marks: Changes) => {
+      const rate = mostOf(marks)
+      const bound = (r: number) =>
+        2 * r * d + 0.5 + extra
+      return furthest(ctx, from, to, (id, isText) => {
+        const twins = changeIn(passed, id)
+        const crosses = isText || changeIn(marks, id).crossed > 0
+        return [bound(rate.move) + twins.move, bound(fades(rate, crosses)) + fades(twins, true)]
       })
-    const rate = mostOf(leeway.marks)
-    const most = outrun(rate)
+    }
+    const most = outrun(leeway.marks)
     if (most.change <= most.allowed) {
       return most
     }
-    return outrun(larger(rate, larger(mostOf(yield* near(a)), mostOf(yield* near(b)))))
+    return outrun(either(leeway.marks, either(yield* near(a), yield* near(b))))
   })

@@ -172,6 +172,93 @@ describe("glides counts a text whose words the listed renders change", () => {
     ))
 })
 
+// ── Marks a blend draws twice ─────────────────────────────────────────────────
+
+/** A band over the track, its edge dashed up to 50 and solid from there: a blend of the two draws both. */
+const band = (value: number): Scene.Mark => ({
+  _tag: "Rect",
+  id: "band",
+  role: "decoration",
+  x: 120,
+  y: 10,
+  width: 40,
+  height: 10,
+  paint: { stroke: "#111111", ...(value < 50 && { dash: [2, 2] }) }
+})
+
+/** A plate below the track, the same at every value. */
+const plate = (): Scene.Mark => ({
+  _tag: "Rect",
+  id: "plate",
+  role: "decoration",
+  x: 120,
+  y: 80,
+  width: 40,
+  height: 10
+})
+
+/** The slider between 40 and 60, their marks mixed, `marks` drawn with it, pressed at 40. */
+const mixed = (marks: ReadonlyArray<(value: number) => Scene.Mark>) => ({
+  target: slider({
+    spec: () =>
+      Drag.between([
+        Drag.state<Slider>({ value: 40 }, { guess: knobAt(40) }),
+        Drag.state<Slider>({ value: 60 }, { guess: knobAt(60) })
+      ]),
+    render: (state: Slider) => Effect.succeed(drawnWith(state.value, marks))
+  }),
+  cases: [{ state: { value: 40 }, scene: drawnWith(40, marks) }]
+})
+
+describe("a mark a between's blend cross-fades counts as a text whose words change", () => {
+  /**
+   * The band fades whole between the anchors, 20 px apart at zoom 1, one look out and the other in: 15.81 px of the
+   * 316.23 px diagonal a px, where the knob moves 1. `blend`'s 1.5 px steps show 23.72 px of it, and tremor of 2 px
+   * 31.62 px, against the 3.5 and the 4 px the knob's move allows.
+   */
+  for (const law of ["blend", "jitter"] as const) {
+    it.effect(`${law} holds on a band dashed in one state and solid in the other, having checked something`, () =>
+      Effect.map(lawOn(real, law, mixed([band, plate])), (result) => {
+        expect(result?.message).toBeUndefined()
+        expect(result?.checked).toBeGreaterThan(0)
+      }))
+  }
+
+  /** What `blend` says of the band between its two looks, each mark of a frame redrawn by `mark`, at zoom 0.5. */
+  const says = (mark: (m: Scene.Mark, knob: number) => Scene.Mark) =>
+    Effect.map(lawOn(planted(mark), "blend", mixed([band, plate]), [0.5]), (result) => result?.message)
+
+  /**
+   * The knob drawn 20 px right once its centre passes 52: 10 px at zoom 0.5, and what the pointer moved, against the 3.5
+   * px that 1 px a px allows a 1.5 px step. What the band shows would allow 47.93 px.
+   */
+  it.effect("rejects the knob jumping 20 px where the band cross-fades, which explains no move", () =>
+    Effect.map(
+      says((m, knob) => (m.id === KNOB && isRect(m) && knob > 52 ? { ...m, x: m.x + 20 } : m)),
+      (message) => {
+        expect(message).toContain("mark knob jumped 11.")
+      }
+    ))
+
+  /** A fifth of a fade is 31.62 px of the 158.11 px diagonal: under what the band's own looks allow the band. */
+  it.effect("rejects a plate fading by a fifth beside it, whose looks are one", () =>
+    Effect.map(
+      says((m, knob) => (m.id === "plate" && knob > 52 ? { ...m, paint: { ...m.paint, opacity: 0.8 } } : m)),
+      (message) => {
+        expect(message).toContain("mark plate jumped 31.62 px")
+      }
+    ))
+
+  /** At 52 the solid band shows by 0.6 and the dashed one by 0.4: gone at once, 0.6 of the diagonal is over 90 px. */
+  it.effect("rejects the band gone in a step, past what its two looks allow", () =>
+    Effect.map(
+      says((m, knob) => ((m.id === "band" || m.id === "band~1") && knob > 52 && knob < 55 ? gone(m) : m)),
+      (message) => {
+        expect(message).toContain("mark band jumped")
+      }
+    ))
+})
+
 // ── Points ────────────────────────────────────────────────────────────────────
 
 /** The real engine with every landing shown whole (`landingFade` planted out), as the docs' face was measured. */

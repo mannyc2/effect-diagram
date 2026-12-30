@@ -376,19 +376,28 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   `Drag.Unreachable`, the same tag and shape as `Script.Unreachable`.
 - Fixed in M6: a `Transition` colour that changes to or from a palette token is blended in one mark. The frame's
   palette gains a `mix-…` token whose light and dark colours are mixed apart, as `Morph.between` does, and the
-  contrast guard now holds such a text. A colour that reads as none (`none`, a gradient) still fades as two copies.
+  contrast guard now holds such a text. A gradient still fades as two copies; since 4.0 a colour that appears where
+  there was none fades in on the one mark.
 - Closed in 3.0: one morph engine. `Transition.between` and `Morph.between` read a key's marks into the same slot
   (`internal/morph/engine.ts`) and draw it by the same arithmetic, so at one share they draw a pair alike
   ([`Transition.test.ts`](../packages/morph/test/Transition.test.ts)). A transition's texts whose words
-  change are now laid in the box the two mix to, as a blend's are. A transition still pairs marks its own way, draws the
-  later mark throughout, and draws a `~from` copy for a change no blend makes (a dash, a head, an effect, a gradient, a
-  clip): those frames are pinned by name (the `reducedCuts` law among them) and did not change.
+  change are now laid in the box the two mix to, as a blend's are. A transition still pairs marks its own way.
+- Closed in 4.0: one blend. A transition is `internal/morph/blend.ts` over the pairs its marks make, at the weights `1 − p`
+  and `p`. Marks of a key that no blend turns into one another (other words, a dash, a head, an effect, a gradient, a clip,
+  a picture) are its kinds, each drawn at its own presence, in a blend as in a transition; a copy takes a name no mark has
+  (`id~1`, not `id~from`), so no part's id can meet it. A blend draws them in the colours they mix to, for the
+  heaviest has the key's name and two of them trade it half way; a transition, where the later has the name throughout,
+  draws each in its own. A mark that leaves goes with its group, or stays in it as it was (`g~1`) where the later scene
+  gives the group another clip, effect or parent. A line keeps its direction, and one that becomes another line is run
+  the way round that moves it least; a blend turns none that has a head or a tail. What looks different is in
+  [MIGRATING, "Transitions and blends"](../docs/MIGRATING.md#transitions-and-blends).
 - Closed in 3.0: `Morph.blend` and `Transition` blend a mark's and a group's `pose`, number by number, by weight
   ([`Morph.test.ts`](../packages/morph/test/Morph.test.ts)). A turn goes as it is written, so a spin
   past a half turn stays one; a pose one side lacks goes from or to none; the origin moves with it, between two shares
   of the box or two points (a share and a point have no middle without the box: the base's). A pinned pose still
-  replaces the blend. A transition blends a group's pose alone: the group's `transform` is the later scene's from the
-  first frame, as before. A reduced transition slides neither, and a mark whose pose changes cross-fades.
+  replaces the blend, in a transition too since 4.0, reduced or not. Since 4.0 a transition blends a group's `transform`
+  and opacity as well, which were the later scene's from the first frame. A reduced transition slides neither, and a mark
+  whose pose or group changes place cross-fades.
 - Closed in 3.0: motion blends partial poses (`Pose.blend`, its fields read off the Schema once): a field one pose
   leaves unset goes from or to the rest's, an additive one from or to adding nothing. A clip's keyframes and
   `Signal.pose` move the origin too, where it changed at once
@@ -461,7 +470,10 @@ above:
 - `Morph.blend` (N-way) blends paint in premultiplied OKLab only. OKLCH (`"oklch-shorter"`/`"oklch-longer"`) is for the
   two-way `between` and `Transition`, because a hue has no N-way "shorter way".
 - `Morph.blendInto` writes into the caller's mark array but still builds each mark, so it is not zero-alloc.
-- `splits` work only in two-way transitions. `pinnedPoses` replace a mark's pose rather than blend toward it.
+- `splits` work in a transition and, since 4.0, in a blend of any number of scenes: each that draws the whole draws it
+  for every piece it does not draw itself. A scene that alone weighs is drawn as it is, so a translucent whole grows more
+  opaque at the first step away from it, where it is drawn once for each piece.
+- `pinnedPoses` replace a mark's pose rather than blend toward it.
 - The contrast guard holds its floor over the guard's own 64 samples. It does not prove a floor between samples.
 - `Script.live` keeps its own film clock (frames paced on `Clock`). It is not built on `Player`: a live line has to
   re-plan from the page as it reads, which a timeline of fixed clips cannot do.

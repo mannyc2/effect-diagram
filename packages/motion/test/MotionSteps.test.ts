@@ -473,7 +473,7 @@ describe("Motion with character", () => {
     expect(Array.map(small, (m) => String.split(m, " is ")[0]).sort()).toEqual(["legend a", "legend b"])
   })
 
-  it("draws a mark that leaves through the earlier scene's groups, a group in a renamed group renamed too", () => {
+  it("draws a mark that leaves through its groups as they mix, carried with what stays in them", () => {
     const at = (x: number): Scene.Scene => ({
       ...Scene.empty(400, 200),
       groups: [{ id: "g", transform: [1, 0, 0, 1, x, 0] }, { id: "inner", parent: "g" }]
@@ -481,12 +481,13 @@ describe("Motion with character", () => {
     const from = Scene.overlay(at(0), [{ ...rect("gone", 40), group: "inner" }, { ...rect("kept", 180), group: "g" }])
     const to = Scene.overlay(at(100), [{ ...rect("kept", 180), group: "g" }])
     const mid = Transition.between(from, to, { duration: 200 }).at(100)
-    expect(markOf(mid, "gone")?.group).toBe("inner~from")
-    expect(groupOf(mid, "inner~from")?.parent).toBe("g~from")
-    expect(groupOf(mid, "g~from")?.transform).toEqual([1, 0, 0, 1, 0, 0])
-    expect(Scene.boundsOf(mid, ["gone"], 0)).toEqual(Scene.boundsOf(from, ["gone"], 0))
+    // Halfway `g` has gone 50 of its 100 px, and `inner` in it.
+    expect(markOf(mid, "gone")?.group).toBe("inner")
+    expect(groupOf(mid, "inner")?.parent).toBe("g")
+    expect(groupOf(mid, "g")?.transform).toEqual([1, 0, 0, 1, 50, 0])
+    const [was, now] = Array.map([from, mid], (s) => Scene.boundsOf(s, ["gone"], 0))
+    expect([now?.x, now?.y]).toEqual([(was?.x ?? NaN) + 50, was?.y])
     // The later scene's groups are as they were, and a scene with no groups adds none.
-    expect(groupOf(mid, "g")).toEqual(groupOf(to, "g"))
     expect(Transition.between(base, base, { duration: 200 }).at(100).groups).toBeUndefined()
   })
 

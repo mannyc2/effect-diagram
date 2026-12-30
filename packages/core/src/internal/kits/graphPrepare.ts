@@ -154,16 +154,15 @@ export const prepare = (given: Spec, context: DrawAttempt) => {
   const wrap = rail
     ? Math.max(10 * em, (room ?? 400) - 72)
     : (settings.direction === undefined || !tb ? m.label.wrap : 10) * em
-  const words = (text: string, font: Text.Font, maxWidth: number, fill = "text"): Words => {
-    const box = context.measure({ text: plain(text), font, maxWidth })
+  const words = (text: string, font: Text.Font, maxWidth: number, fill = "text", keep?: Text.Run["keep"]): Words => {
+    const box = context.measure({ text: plain(text), font, maxWidth, keep })
     return { given: true, box, font, fill, width: box.width, height: box.height }
   }
   /** As `words`; narrow, at the narrow width, or at the longest word where that is wider, so no word is cut. */
-  const wrapped: typeof words = (text, font, maxWidth, fill) => {
-    if (spec.narrow === undefined) return words(text, font, maxWidth, fill)
-    const longest = Array.map(String.split(plain(text), /\s+/), (w) => words(w, font, Infinity).width)
-    return words(text, font, Math.max(Math.min(maxWidth, spec.narrow), 1, ...longest), fill)
-  }
+  const wrapped: typeof words = (text, font, maxWidth, fill) =>
+    spec.narrow === undefined
+      ? words(text, font, maxWidth, fill)
+      : words(text, font, Math.min(maxWidth, spec.narrow), fill, "words")
   /** A shape's outline in a unit box, as the look (or the type) draws it: a box when it draws nothing. */
   const unit = (shape: string) => {
     const drawn = parse(own(look.shapes, shape)?.path ?? "")

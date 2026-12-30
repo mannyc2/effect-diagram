@@ -27,10 +27,19 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
   few px.
 - **A mark's id is its part, `#`, and what it is of the part**, in every type: `tasks/1#bar`, `slices/a#rim`.
+- **A text is drawn as wide as it was measured, spaces and all.** An SVG writes several spaces in a row, or one at a
+  line's end, as no-break spaces, which a text copied from it keeps. A label that wraps keeps them as typed, and one cut
+  to its number of lines fills its last line first. A `Text.Measure` written by hand is also told how lines fill, and is
+  given a list where a label has spans; a `Text.Table` may leave `kern` out
+  ([docs/MIGRATING.md, "Text and pens"](docs/MIGRATING.md#text-and-pens)).
 - **A pin is held by every engine,** a line between a part and its own group is drawn, and a rule that is not kept is
   always said.
 - **A law that does not hold fails** with a `LawError`: `yield* Testing.laws(Type)` is the whole test. In 3.0 it gave
   results to read, as `ScriptTesting.laws` and `DragTesting.feel` still do.
+- **A transition is a blend of its two drawings,** by the code `Morph.blend` runs, so a drag, a timeline's `Show` and a
+  board's change move alike. The first and the last frame are as they were; some of what is between looks different
+  ([docs/MIGRATING.md, "Transitions and blends"](docs/MIGRATING.md#transitions-and-blends)). A fading copy is `id~1`, not
+  `id~from`, and a frame's palette has no `name~from` tokens.
 - **A board's view sends one message, `Said`.** A press, a move, a key, a wheel or a pinch goes from the page straight
   to the board, so Effect UI's log and a replay of it no longer hold them. `Board.makeRecorded` keeps what a board was
   told and showed.
@@ -90,6 +99,17 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `Expected a valid value`.
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
+- **The words of a label can each be set their own way.** `Text.Run`'s `text` takes a list of spans, each with what it
+  changes of the label's font, its colour and room beside it. A line is as tall as the tallest of its words, over their
+  baseline and under it, a blend mixes each one's colour, and the lint reads each one's colour and size. A font's
+  `fallback` names the families that draw what it has no glyph for, in the measure and in the SVG, and `FontFiles.layer`
+  takes a file for each weight and slant of a family. `wrap: "fill"` breaks a paragraph as a browser does,
+  `wrap: "none"` breaks no line and cuts each that is too wide, and `keep` says what is never cut.
+- **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
+  each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together.
+  `Scene.repaint` gives its scene a look's colours by name, and `Pen.make(names)` keeps apart what two pens name in one
+  scene. It has no look to take an arrowhead from, so a head is a path of its own. Beside it are `Geometry.arc`,
+  `Geometry.boxOutline`, `Scene.fontsOf`, `Scene.overLeading` and `Scene.piecesAt`.
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
   by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
 - **A drag over state of your own goes on a page in one line:** `BoardView.make(stage)`. It is a board's view, so it
@@ -129,6 +149,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
   `wheel` and `scroll` turn at the view's point they are given, where they were off by as much as the page had scrolled.
+- `Color.mixOklab` blends colours already read. A frame that keeps its texts' contrast takes about a quarter as long on
+  a drawing of 300 marks. A transition takes a little longer to make, and its less-motion form about three times as long:
+  1 ms for such a drawing.
 - Text logs are in Effect's own formats, with the trace's ids after the line.
 - `Scene` says what a mark is: `isRect` and the other guards, `matchMark`, `placed`, `numbersOf`, `drawnBy`, `alike`,
   `inkOf`, `fillOf`, `leading`.
@@ -155,6 +178,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
   `pointerOf` and `refused`.
 - `Part.references`: every reference a document holds, with where it stands.
+- The feel laws `blend` and `jitter` let a mark that a blend cross-fades (another dash, head, effect, gradient, clip or
+  picture) fade as fast as that takes, as they let a text whose words change.
 
 ### Fixed
 
@@ -264,6 +289,12 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   far from it, and where several left one side, a little past the side's end.
 - Of two `Gap` rules between the same two things, the larger holds on a pie as on a kanban.
 - The `grid` engine never ended when a part had its group's name.
+- Several spaces in a row were measured and then drawn as one, the letters stretched to fill the line: `a          b`
+  came out 2.6 times as wide.
+- With a font given as a file, characters that show nothing (a variation selector, a joiner, a soft hyphen) took the
+  room of a missing glyph.
+- A Chinese or Japanese name in a pie, a quadrant, radar, Sankey, Venn or XY chart was kept on one line, and the chart
+  was laid out round it. A word of half-width katakana was cut with hyphens.
 - An xychart's longest axis label was cut at the drawing's edge.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.
@@ -321,6 +352,22 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   goes below 0 start with their group at the soonest, where they started before it.
 - `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
+- In a transition a group's transform and opacity jumped to their end on the first frame, and `pinnedPoses` was ignored,
+  under less motion too.
+- What leaves a picture fades where it was drawn, in front of what it covered. It went under all that stays on the first
+  frame, so a card taken off an opaque ground, or out of a kanban column, was gone at once.
+- Under less motion a mark that stays in its place took its group's new opacity, clip, effect or blend on the first
+  frame. It cross-fades.
+- `Transition.reduced` dropped the transition's `contrast`, so a text could pass through the colour of what it stands on.
+- In a blend or a drag that gave a line more bends or fewer, a line whose ends changed places ran backwards, with its
+  head at its start until it landed. It keeps its direction.
+- In a transition, an arrow turned round between parts that stay fades out one way and in the other. Its head slid along
+  it.
+- `Morph.blend`, `blendInto` and `between` took `splits` and did nothing with it. A whole now turns into its pieces
+  there, and they into it, as in a transition, among any number of drawings.
+- Where an edit from elsewhere changed the words of the part a drag holds, the old words faded out over the new ones.
+- In a blend, which drawing `anchor` named for the camera changed with the weights, and a mark only one drawing has took
+  its colours from another's palette.
 - A plugin's chord or a new size that died took the board's view down with it.
 - A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.
 - A picture's request to another host carried trace headers.
@@ -339,14 +386,23 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
   and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
 - Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
-  middle of a sentence. The room a chart or a narrow graph makes for a label still counts a sentence as one word.
+  middle of a sentence. The room a narrow graph makes for a label still counts a sentence as one word.
 - A word of many thousand letters took time by the square of its length.
+- A word too long for its line is no longer cut inside a letter with its accents, an emoji of several code points or a
+  flag. Such an emoji (a family, one with a skin tone) is as wide as one, not as all it is made of, and marks over and
+  under letters take no room: Hebrew's points, and vowels in Thai and Hindi.
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning.
 - A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.
 - A row of a table that is not as long as its header is evened out in the description a screen reader reads, as GitHub
   and Effect's own Markdown do: a short row gains empty cells, and cells past the header's last are left out. Only a
   description you write yourself can hold a table.
+- A scene brought into a visual (`Visual.fromScene`) keeps its gradients, patterns and effects, and the colours it names
+  itself, such as those an author gave a chart: laid beside anything else or given an id, it lost them, and what they
+  filled was black. Two scenes that name different gradients or effects alike each keep their own.
+- Such a scene's groups are laid with what is in them: one that is scaled, turned about a point or cut to a clip drew its
+  marks elsewhere, or not at all. `Scene.translate` and `Scene.move` move the point a pose turns about, and a mark's
+  clip.
 - A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
   same outline closed.
 - A scene placed in another (`Scene.place`), and so each line of a film, keeps its own gradients, patterns and effects.

@@ -213,7 +213,7 @@ layer(env)("A character's changes on a board", (it) => {
         (f) =>
           Array.flatMap(
             f.marks,
-            (m) => isEllipse(m) && (m.id === "hands/tip" || m.id === "hands/tip~from") ? [{ x: m.cx, y: m.cy }] : []
+            (m) => isEllipse(m) && (m.id === "hands/tip" || m.id === "hands/tip~1") ? [{ x: m.cx, y: m.cy }] : []
           )
       )
       expect(tips.length).toBeGreaterThan(13)

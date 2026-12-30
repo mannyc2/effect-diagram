@@ -23,6 +23,7 @@
  */
 import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
+import type { Font } from "@effect-diagram/text/Text"
 import * as Arr from "effect/Array"
 import * as Combiner from "effect/Combiner"
 import { constTrue, dual } from "effect/Function"
@@ -75,7 +76,16 @@ export {
   matchMark
 } from "./internal/scene/guards.ts"
 export type { Placed } from "./internal/scene/image.ts"
-export { fillOf, inkOf, leading, type Numbers, numbersOf, type Redrawn } from "./internal/scene/kinds.ts"
+export {
+  fillOf,
+  inkOf,
+  leading,
+  type Numbers,
+  numbersOf,
+  overLeading,
+  piecesAt,
+  type Redrawn
+} from "./internal/scene/kinds.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
 export type { Manifest } from "./internal/scene/manifest.ts"
 export type { PlacementOptions, PlaceOptions, Spanning } from "./internal/scene/place.ts"
@@ -440,6 +450,9 @@ export const worldTransform: {
  */
 export const manifestOf: (scenes: Iterable<Scene>, dynamic?: boolean) => Manifests.Manifest = Manifests.manifestOf
 
+/** The fonts a scene's words are set in, each family, weight, style and file once: what a writer has a file for. */
+export const fontsOf: (scene: Scene) => ReadonlyArray<Font> = Manifests.fontsOf
+
 /**
  * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the
  * camera's not. None (all zero) for a group the scene lacks or one that holds nothing.
@@ -501,7 +514,7 @@ export const safeImageHref = (href: string): Option.Option<string> => Option.fro
  */
 export const placeImage: (image: Image) => Images.Placed = Images.placeImage
 
-/** A mark moved by `by`: through its transform when it has one, else its geometry. */
+/** A mark moved by `by`, its clip with it: through its transform when it has one or is cut, else its geometry. */
 export const move: {
   (by: Point): (mark: Mark) => Mark
   (mark: Mark, by: Point): Mark

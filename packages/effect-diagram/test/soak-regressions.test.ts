@@ -5,7 +5,7 @@
  * - `fitSound` (block, flowchart, swimlane): the soak told the laws nothing of the parts a type gives no mark by
  *   design. The type says so itself now (`Diagram.Options.unmarked`; `laws/diagramUnmarked.test.ts`).
  * - `reducedCuts` (quadrantChart, xychart, eventmodeling, radar, sankey): the law looked for a pair's earlier look,
- *   `id~from`, under that id in the earlier scene, where the mark that stood there may go by another.
+ *   named for the later mark, under that id in the earlier scene, where the mark that stood there may go by another.
  * - `cameraText` (xychart): the law wanted `small-text` for a text the camera crops away whole, which `Motion.audit`
  *   leaves unchecked.
  * - `layoutHonest` (pie): the law took a nudged slice that stands where it was for an ignored nudge, when the pie
@@ -94,12 +94,11 @@ describe("the soak's first failures, each at its cause", () => {
         }]
         const from = yield* draw(a)
         const to = yield* draw(b)
-        // The two dots are one row of the data in one place, so they pair. An outline where there was none is a
-        // change no blend makes (a colour alone blends in one mark since M6), so it fades through two copies: b's
-        // earlier look is a's dot under b's id. A dot's box is its circle's, whatever its outline's width.
+        // The two dots are one row of the data in one place, so they pair, and the outline fades in on the one mark,
+        // which goes by b's id from the start. A dot's box is its circle's, whatever its outline's width.
         const frame = midFade(from, to)
-        expect(drawnAt(frame, "points/b~from")).toEqual([MIDDLE])
         expect(drawnAt(frame, "points/b")).toEqual([MIDDLE])
+        expect(drawnAt(frame, "points/a")).toEqual([])
         expect(drawnAt(from, "points/b")).toEqual([])
         expect(drawnAt(from, "points/a")).toEqual([MIDDLE])
         yield* Testing.reducedCuts(QuadrantChart, { models: [{ points: a }, { points: b }] })
@@ -117,9 +116,9 @@ describe("the soak's first failures, each at its cause", () => {
         const high = { x: 354, y: 136, width: 10, height: 10 }
         expect(drawnAt(from, "points/a")).toEqual([low])
         expect(drawnAt(from, "points/b")).toEqual([high])
-        // Two marks go by b~from: the old b leaving from the top right, and the new b's earlier look, which is a's
-        // dot, where a stood.
-        expect(drawnAt(midFade(from, to), "points/b~from")).toEqual([high, low])
+        // The old b leaves from the top right under a name of its own, and the new b is a's dot, where a stood.
+        const frame = midFade(from, to)
+        expect([drawnAt(frame, "points/b~1"), drawnAt(frame, "points/b")]).toEqual([[high], [low]])
         yield* Testing.reducedCuts(QuadrantChart, { models: [{ points: a }, { points: b }] })
       }).pipe(Effect.provide(Testing.fixedText())))
   })

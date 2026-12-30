@@ -8,7 +8,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
 import { isGrain, isImage, isText } from "./guards.ts"
-import type { Defs, EffectDef, Matrix, Scene } from "./sceneTypes.ts"
+import type { Defs, EffectDef, Matrix, Scene, Text as Words } from "./sceneTypes.ts"
 import { worldMatrix } from "./space.ts"
 
 /**
@@ -69,10 +69,37 @@ const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<stri
   }
 }
 
+/** Each font a text is set in, by face and file: its own, and what its pieces change of it, whose family has its own file. */
+const readFonts = (fonts: Map<string, Text.Font>, m: Words): void => {
+  const read = (font: Text.Font) => fonts.set(`${fontKey(font)}\n${font.src ?? ""}`, font)
+  read(m.font)
+  for (const line of m.pieces ?? []) {
+    for (const { font } of line) {
+      if (font === undefined) continue
+      const { family = m.font.family, src = family === m.font.family ? m.font.src : undefined } = font
+      read({ ...m.font, ...font, src })
+    }
+  }
+}
+
+/** The fonts read, but one that names no file where another of its family, weight and style does. */
+const facesIn = (fonts: ReadonlyMap<string, Text.Font>): ReadonlyArray<Text.Font> => {
+  const all = [...fonts.values()]
+  const filed = new Set(Array.map(Array.filter(all, (f) => f.src !== undefined), fontKey))
+  return Array.filter(all, (f) => f.src !== undefined || !filed.has(fontKey(f)))
+}
+
+/** The fonts a scene's words are set in, each family, weight, style and file once. */
+export const fontsOf = (scene: Scene): ReadonlyArray<Text.Font> => {
+  const fonts = new Map<string, Text.Font>()
+  for (const m of scene.marks) if (isText(m)) readFonts(fonts, m)
+  return facesIn(fonts)
+}
+
 /** What a scene needs: its faces, its pictures at the CSS px they are drawn at, and its grain. */
 const read = (needs: Needs, scene: Scene): void => {
   for (const m of scene.marks) {
-    if (isText(m)) needs.fonts.set(fontKey(m.font), m.font)
+    if (isText(m)) readFonts(needs.fonts, m)
     if (m.paint?.effect !== undefined) grainsOf(needs, scene, m.paint.effect)
     if (!isImage(m)) continue
     const s = stretch(worldMatrix(scene, m) ?? [1, 0, 0, 1, 0, 0]) * scene.fit.scale
@@ -93,5 +120,5 @@ export const manifestOf = (scenes: Iterable<Scene>, dynamic = false): Manifest =
     if (scene !== last) read(needs, scene)
     last = scene
   }
-  return { fonts: [...needs.fonts.values()], images: needs.images, grains: [...needs.grains.values()], dynamic }
+  return { fonts: facesIn(needs.fonts), images: needs.images, grains: [...needs.grains.values()], dynamic }
 }

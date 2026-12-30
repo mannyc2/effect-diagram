@@ -6,8 +6,10 @@
  * an outline with fewer contours grows the missing ones from a point. A text is mixed as its drawn box (its edges,
  * line widths and size) when its words and face are the same; where they differ, each is drawn, laid in the box the
  * two mix to, their opacities crossing: the one drawn most keeps the id, each other is a copy under a name no mark
- * has, `id~1` and on. A blend of a scene that draws copies draws each as a text of its own, fading where it was, so
- * every text's opacity is continuous, a fade begun over a fade included. Transforms blend in polar form (`R(θ)·S`,
+ * has, `id~1` and on. A mark whose dash, head, effect, gradient, clip or picture changes crosses so too, each copy
+ * where the mark stands, in the colours the marks mix to (its own where one is a gradient, which mixes with none).
+ * A blend of a scene that draws copies draws each as a mark of its own, fading where it was, so every opacity is
+ * continuous, a fade begun over a fade included. Transforms blend in polar form (`R(θ)·S`,
  * turns unwrapped about an anchor's), so a half turn stays a turn instead of collapsing; a group is drawn once, its
  * transform and opacity mixed across the states that draw it, so what it places moves as a mark does; colours written
  * out blend in premultiplied OKLab, and palette tokens as their palettes read them, light and dark apart, under a token
@@ -25,20 +27,20 @@ import * as Visual from "@effect-diagram/scene/Visual"
 import * as Arr from "effect/Array"
 import { blendScene } from "./internal/morph/blend.ts"
 import { posesOf, transformsOf } from "./internal/morph/held.ts"
+import type { Matching } from "./internal/morph/pair.ts"
 
-/**
- * How marks correspond across states: by `id`, by `part`, by data `key` (a text by its words) or data `row`, or by
- * nearness within a role (`near`, two-way transitions only). A list is tried in order; a function gives a mark's key.
- */
-export type Match = "id" | "part" | "key" | "row" | "near"
+export type { Match } from "./internal/morph/pair.ts"
 
 /** How scenes blend: colour space, correspondence, transforms, outlines, contrast and pinned poses. */
 export interface MorphOptions {
   /** Paint's colour space: premultiplied `"oklab"` (the default); OKLCH the shorter or longer way only two-way. */
   readonly space?: "oklab" | "oklch-shorter" | "oklch-longer" | undefined
   /** How marks correspond (`"id"` for a blend, `["id", "part", "key", "row"]` for a transition, unless given). */
-  readonly match?: Match | ReadonlyArray<Match> | ((mark: Scene.Mark) => string | undefined) | undefined
-  /** Given one-to-many correspondences, by mark id or part: a `whole` that splits into `pieces` (two-way only). */
+  readonly match?: Matching | undefined
+  /**
+   * Given one-to-many correspondences, by mark id or part: a `whole` that splits into `pieces`, or they into it. In a
+   * blend of any number of states, each that draws the whole draws it for every piece it does not draw itself.
+   */
   readonly splits?: ReadonlyArray<{ readonly whole: string; readonly pieces: ReadonlyArray<string> }> | undefined
   /** `"polar"` (the default: `R(θ)·S` with unwrapped turns, no collapse) or `"matrix"` (each entry averaged). */
   readonly transform?: "polar" | "matrix" | undefined
@@ -75,8 +77,8 @@ const empty = (): Scene.Scene => Scene.empty(0, 0)
 
 /**
  * Any number of states blended by weight (scaled to sum to one) over the union of their keyed marks. Every mark's
- * opacity is the sum of the weights of the states that hold it (a text's that differ in words or face, each wording's
- * of the states that hold that); geometry is blended directly; the heaviest state gives the rest. The first state
+ * opacity is the sum of the weights of the states that hold it (where no blend turns one into another, other words or
+ * another dash, each kind's of the states that hold that); geometry is blended directly; the heaviest state gives the rest. The first state
  * when the weights sum to nothing; an empty scene when there are no states.
  */
 export const blend = (

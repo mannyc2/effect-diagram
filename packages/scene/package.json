@@ -44,6 +44,11 @@
       "types": "./dist/Look.d.ts",
       "default": "./dist/Look.js"
     },
+    "./Pen": {
+      "@effect-diagram/source": "./src/Pen.ts",
+      "types": "./dist/Pen.d.ts",
+      "default": "./dist/Pen.js"
+    },
     "./Scene": {
       "@effect-diagram/source": "./src/Scene.ts",
       "types": "./dist/Scene.d.ts",

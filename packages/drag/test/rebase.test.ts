@@ -8,8 +8,8 @@
  * §3.2, law 14), on the slider with a tag beside the knob that an edit moves: the scene on screen stays till the new
  * epoch's render of what is shown lands, the held part under the pointer; then the marks the edit moved ease there
  * over 150 ms of the drag's time, by the `Clock` where no sample comes (a tick a frame) and by the samples' time
- * where the clock stands still (as m2-feel's laws drive a drag). The reflow holds nothing unsettled: the drag settles
- * once no render runs.
+ * where the clock stands still (as m2-feel's laws drive a drag), the held part drawn as the edit has it
+ * from the first of them. The reflow holds nothing unsettled: the drag settles once no render runs.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -238,6 +238,69 @@ describe("Drag session: what a rebase shows", () => {
         ...Array.map(Array.range(0, 9), (k) => ({ knob: 145, tag: 195 + 8 * k, settled: true })),
         { knob: 145, tag: 270, settled: true }
       ])
+    }))
+
+  it.effect("draws the held part once, as the edit has it, where the edit dashes its edge while the tag eases", () =>
+    Effect.gen(function*() {
+      // The knob's edge is solid while the tag is at 200, and dashed once the edit moves the tag to 275: marks no blend
+      // turns into one another, so it draws both, the lighter as a copy (`knob~1`).
+      const edgedAt = (state: Tagged): Scene.Scene => {
+        const scene = taggedAt(state)
+        const paint = { stroke: "#111111", ...(state.tag === 275 && { dash: [2, 2] }) }
+        return { ...scene, marks: Array.map(scene.marks, (mark) => (mark.part === KNOB ? { ...mark, paint } : mark)) }
+      }
+      const target = tagged({ render: (state) => Effect.succeed(edgedAt(state)) })
+      const s = yield* Drag.start(target, { ...pressed, scene: edgedAt(pressed.state) })
+      yield* s.move(sample(150, 1))
+      yield* s.awaitSettled
+      yield* restAt(s, 150, 2)
+      yield* s.rebase(edited, edgedAt(edited))
+      yield* s.awaitSettled
+      // While the tag eases from 195 to 270, 8 px a tick, the knob is the edit's alone, dashed from the first frame: no
+      // copy of the solid one fades out over it.
+      const read = (p: Drag.Preview<Tagged>) => ({
+        dashes: Array.map(p.scene.marks, (mark) => [mark.id, mark.paint?.dash]),
+        tag: boxes(p).tag
+      })
+      const eased = [read(yield* s.latest)]
+      for (let tick = 1; tick <= 9; tick++) {
+        yield* TestClock.adjust(16)
+        eased.push(read(yield* s.latest))
+      }
+      expect(eased).toEqual(Array.map(Array.range(0, 9), (tick) => ({
+        dashes: [[KNOB, [2, 2]], [TAG, undefined]],
+        tag: 195 + 8 * tick
+      })))
+    }))
+
+  it.effect("fades out a mark the edit takes away, though it is named as a blend names a copy of the held part", () =>
+    Effect.gen(function*() {
+      // A mark of no part, `knob~1`, is drawn beside the knob till the edit moves the tag to 275.
+      const namesake = `${KNOB}~1`
+      const besideAt = (state: Tagged): Scene.Scene => {
+        const scene = taggedAt(state)
+        const mark: Scene.Mark = { _tag: "Rect", id: namesake, role: "node", x: 20, y: 80, width: 10, height: 10 }
+        return state.tag === 275 ? scene : { ...scene, marks: [...scene.marks, mark] }
+      }
+      const target = tagged({ render: (state) => Effect.succeed(besideAt(state)) })
+      const s = yield* Drag.start(target, { ...pressed, scene: besideAt(pressed.state) })
+      yield* s.move(sample(150, 1))
+      yield* s.awaitSettled
+      yield* restAt(s, 150, 2)
+      yield* s.rebase(edited, besideAt(edited))
+      yield* s.awaitSettled
+      // It fades from 1 to 0 over the 150 ms the tag eases, as any mark an edit takes away: 16 / 150 less a tick.
+      const drawn = (p: Drag.Preview<Tagged>) =>
+        Array.flatMap(
+          p.scene.marks,
+          (mark) => (mark.id === namesake ? [Number.round(mark.paint?.opacity ?? 1, 6)] : [])
+        )
+      const faded = [drawn(yield* s.latest)]
+      for (let tick = 1; tick <= 10; tick++) {
+        yield* TestClock.adjust(16)
+        faded.push(drawn(yield* s.latest))
+      }
+      expect(faded).toEqual([...Array.map(Array.range(0, 9), (tick) => [Number.round(1 - (16 * tick) / 150, 6)]), []])
     }))
 
   it.effect("keeps a between's blend on screen till its members' fresh renders carry it, never the edit's scene", () =>

@@ -150,14 +150,14 @@ describe("defs in a scene and a look", () => {
     const same = Transition.between(at(2, 20), at(2, 40), { duration: 100 }).at(50)
     expect(same.defs?.effects).toEqual({ soft: { _tag: "Blur", radius: 2 } })
     // The mark names the earlier's effect as it fades out, the later's as it fades in.
-    expect(Array.map(half.marks, (m) => [m.id, m.paint?.effect])).toEqual([["a~from", "soft~from"], ["a", "soft"]])
+    expect(Array.map(half.marks, (m) => [m.id, m.paint?.effect])).toEqual([["a~1", "soft~from"], ["a", "soft"]])
   })
 
   it("cross-fades a mark cut to another shape, each copy cut to its own", () => {
     const cut = (rx: number): Scene.ClipShape => ({ _tag: "Ellipse", cx: 40, cy: 40, rx, ry: 10 })
     const [from, to] = Array.map([10, 20], (rx) => sceneOf([rect("a", { fill: "surface" }, { clip: cut(rx) })]))
     const half = Transition.between(from!, to!, { duration: 100 }).at(50)
-    expect(Array.map(half.marks, (m) => [m.id, m.clip])).toEqual([["a~from", cut(10)], ["a", cut(20)]])
+    expect(Array.map(half.marks, (m) => [m.id, m.clip])).toEqual([["a~1", cut(10)], ["a", cut(20)]])
     // A clip that does not change keeps one mark, moving.
     const still = Transition.between(from!, sceneOf([rect("a", { fill: "surface" }, { x: 30, clip: cut(10) })]), {
       duration: 100

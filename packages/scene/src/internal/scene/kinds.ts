@@ -17,6 +17,54 @@ const LINE_HEIGHT = 1.25
 /** How far each line of a text is below the last, in px. */
 export const leading = (font: Text.Font): number => (font.lineHeight ?? LINE_HEIGHT) * font.size
 
+const NONE: ReadonlyArray<number> = []
+
+/** How far something reaches over a line's baseline, and under it. */
+type Reach = readonly [over: number, under: number]
+const LEVEL: Reach = [0, 0]
+
+/** A line of a font about its baseline: the middle of its letters, 0.35 of their size up, is the middle of the line. */
+const reachOf = (font: Text.Font): Reach => {
+  const half = leading(font) / 2
+  const middle = 0.35 * font.size
+  return [half + middle, half - middle]
+}
+
+/**
+ * How much farther each line of a text is below the last than its font has it (`leading`), in px, for what is set larger
+ * in either; the first is room above the first line, and one more at the end is room under the last. None for a text all
+ * set one way.
+ */
+export const overLeading = (m: Scene.Text): ReadonlyArray<number> => {
+  const { font: own, pieces } = m
+  if (pieces === undefined) return NONE
+  const [above, below] = reachOf(own)
+  const more = Array.map(pieces, (line) =>
+    Array.reduce(line, LEVEL, ([over, under], { font }): Reach => {
+      const [a, b] = reachOf({ ...own, ...font })
+      return [Math.max(over, a - above), Math.max(under, b - below)]
+    }))
+  return Array.map([...more, LEVEL], ([over], i) => over + (more[i - 1]?.[1] ?? 0))
+}
+
+/**
+ * A text's pieces where it is drawn at another size and its lines at other widths: each as large beside the text's own
+ * words as it was, and as wide in its line.
+ */
+export const piecesAt = (m: Scene.Text, size: number, widths: ReadonlyArray<number>): Scene.Text["pieces"] => {
+  const by = m.font.size > 0 ? size / m.font.size : 1
+  return m.pieces && Array.map(m.pieces, (line, i) => {
+    const was = m.widths[i] ?? 0
+    const across = was > 0 ? (widths[i] ?? 0) / was : 1
+    return Array.map(line, (piece): Text.Piece => ({
+      ...piece,
+      width: piece.width * across,
+      ...(piece.pad && { pad: [piece.pad[0] * across, piece.pad[1] * across] as const }),
+      ...(piece.font?.size !== undefined && { font: { ...piece.font, size: piece.font.size * by } })
+    }))
+  })
+}
+
 /** The numbers a mark is drawn by in its own coordinates, its transform and pose apart. */
 export interface Numbers {
   /** Where it is, as flat points: a box's corner, an ellipse's centre, a text's anchor, or each contour of a path. */
@@ -67,7 +115,8 @@ export const drawnBy = (m: Mark, { places, sizes }: Redrawn): Mark => {
     const lineHeight = a > 0 ? b / a : m.font.lineHeight ?? LINE_HEIGHT
     const plain = Math.abs(lineHeight - LINE_HEIGHT) < 1e-9
     const font = { ...m.font, size: a, ...kept(m.font.lineHeight, plain, { lineHeight }) }
-    return { ...m, x, y, widths: Array.map(sizes.slice(2), (w) => Math.max(0, w)), font }
+    const widths = Array.map(sizes.slice(2), (w) => Math.max(0, w))
+    return { ...m, x, y, widths, font, ...(m.pieces && { pieces: piecesAt(m, a, widths) }) }
   }
   const radius = size(2)
   const box = { ...m, x, y, width: a, height: b, ...kept(m.radius, radius === 0, { radius }) }
@@ -85,12 +134,28 @@ export const fillOf = (m: Mark, palette: Scene.Scene["palette"]): string | undef
   return m.paint?.fill ?? (ink === undefined || Record.has(palette, ink) ? ink : "#000000")
 }
 
-/** Two texts of the same lines in the same face; of more than one line, set from the same side. */
+/** A piece's size as a share of its text's, which a mix of two sizes leaves as it is. */
+const shareOf = (t: Scene.Text, { font }: Text.Piece): number => (font?.size ?? t.font.size) / t.font.size
+
+/** Two texts whose lines are cut into the same pieces, each in the same face, whatever its colour; or that have none. */
+const samePieces = (a: Scene.Text, b: Scene.Text): boolean => {
+  if (a.pieces === b.pieces) return true
+  const own = Array.flatten(a.pieces ?? [])
+  const other = Array.flatten(b.pieces ?? [])
+  return own.length === other.length && Array.every(own, (p, i) => {
+    const q = other[i]
+    return q !== undefined && p.text === q.text && p.font?.family === q.font?.family &&
+      p.font?.weight === q.font?.weight && p.font?.style === q.font?.style && p.font?.src === q.font?.src &&
+      Math.abs(shareOf(a, p) - shareOf(b, q)) < 1e-9
+  })
+}
+
+/** Two texts of the same lines in the same face and pieces; of more than one line, set from the same side. */
 const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
   a.font.family === b.font.family && (a.font.weight ?? 400) === (b.font.weight ?? 400) &&
   (a.font.style ?? "normal") === (b.font.style ?? "normal") && a.font.src === b.font.src &&
   (a.anchor === b.anchor || a.lines.length <= 1) && a.lines.length === b.lines.length &&
-  a.widths.length === b.widths.length && Array.every(a.lines, (line, i) => line === b.lines[i])
+  a.widths.length === b.widths.length && Array.every(a.lines, (line, i) => line === b.lines[i]) && samePieces(a, b)
 
 const sameContours = (a: Scene.Outline, b: Scene.Outline): boolean =>
   a.fillRule === b.fillRule && a.contours.length === b.contours.length &&

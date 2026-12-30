@@ -106,7 +106,7 @@ describe("Motion on whole diagrams", () => {
       const mid = Transition.between(wide, restyled, { curve: "linear" }).at(100)
       const copies = Array.filter(mid.marks, (m) => m.part === "nodes/a" && m.role === "node")
       expect(Array.map(copies, (m) => [m.id, m.paint?.fill, m.paint?.opacity])).toEqual([
-        ["nodes/a~from", "surface", 0.5],
+        ["nodes/a~1", "surface", 0.5],
         ["nodes/a", "accent", 0.5]
       ])
       // A box turning into a diamond (other ids, paired by row): a path with equal segment counts all the way.

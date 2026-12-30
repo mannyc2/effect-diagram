@@ -168,11 +168,14 @@ const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
  */
 const readBack = (s: string): string => String.replace(s, NOT_XML, "")
 
+/** A line's spaces as they are drawn: a run of them as no-break ones, a tab as four. */
+const spaced = (line: string): string => String.replace(String.replaceAll(line, "\t", "    "), /\u00a0/g, " ")
+
 /** What a drawing's text says: its title, its description, each line of its words, and each mark's id. */
 const said = (root: Node) => ({
   title: Array.map(tagged(root, "title"), words),
   description: Array.map(tagged(root, "desc"), words),
-  lines: Array.map(tagged(root, "tspan"), words),
+  lines: Array.map(tagged(root, "tspan"), (n) => spaced(words(n))),
   marks: Array.flatMap(every(root), (n) => Array.fromNullishOr(n.attributes["data-mark"]))
 })
 
@@ -182,7 +185,7 @@ const readsBack = (w: Words) => {
   const wanted = {
     title: [readBack(w.title || w.token)],
     description: w.description === "" ? [] : [readBack(w.description)],
-    lines: Array.map([w.text, w.label], readBack),
+    lines: Array.map([w.text, w.label], (line) => spaced(readBack(line))),
     marks: Array.map(ids, readBack)
   }
   const got = said(written(sceneOf(w), { idPrefix: w.prefix }))
@@ -230,7 +233,8 @@ describe("a drawing's text", () => {
     it(`reads ${what} back, in words and in an attribute`, () => {
       const root = written(sketch([text({ id: `${given}`, lines: [given], widths: [9] })], { title: given }))
       const own = drawn(root, back)
-      expect([words(tagged(root, "title")[0] ?? root), ...Array.map(inside(own), words)]).toEqual([back, back])
+      const read = [words(tagged(root, "title")[0] ?? root), ...Array.map(inside(own), (n) => spaced(words(n)))]
+      expect(read).toEqual([back, spaced(back)])
     })
   }
 

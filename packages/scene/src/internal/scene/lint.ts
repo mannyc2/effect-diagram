@@ -8,10 +8,12 @@
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
+import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
+import * as String from "effect/String"
 import * as Color from "../../Color.ts"
 import { center, contains, overlaps, spot, union } from "../geometry/box.ts"
 import { covers, filled, groundAt, reading, schemesOf, shade, shown } from "./ground.ts"
@@ -288,6 +290,10 @@ const coloursLint = ({ drawn: { defs, palette }, out }: Checked) => {
       const colour = m.paint?.[property]
       if (colour !== undefined) say(placeOf(m), `${m.id}'s ${property}`, colour, names)
     }
+    const pieces = isText(m) ? Array.flatten(m.pieces ?? []) : []
+    for (const colour of Array.dedupe(Array.flatMap(pieces, (piece) => Array.fromNullishOr(piece.fill)))) {
+      if (colour !== m.paint?.fill) say(placeOf(m), `${m.id}'s fill`, colour, names)
+    }
   }
 }
 
@@ -337,11 +343,19 @@ const OF_MARKS = {
 
 const NONE: Box = { x: 0, y: 0, width: 0, height: 0 }
 
+/** What a text's words are set in, each value once: its `own`, or what each piece of it that shows anything takes. */
+const setIn = <A>(m: Scene.Text, own: A, of: (piece: Text.Piece) => A | undefined): ReadonlyArray<A> => {
+  if (m.pieces === undefined) return [own]
+  const shows = Array.filter(Array.flatten(m.pieces), (piece) => String.isNonEmpty(String.trim(piece.text)))
+  return Array.dedupe(Array.map(shows, (piece) => of(piece) ?? own))
+}
+
 /** The checks of each text whose box is all numbers. */
 const OF_TEXTS = {
   "small-text": ({ drawn, minText, out }: Checked) => (m: Scene.Text) => {
     const t = m.transform ?? ID
-    const size = m.font.size * drawn.fit.scale * Math.min(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
+    const least = Number.ReducerMin.combineAll(setIn(m, m.font.size, (piece) => piece.font?.size))
+    const size = least * drawn.fit.scale * Math.min(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
     if (size < minText) report(out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under ${minText}`)
   },
   "outside-safe-area": ({ out, safeArea }: Checked) => (m: Scene.Text, b: Box) => {
@@ -354,16 +368,16 @@ const OF_TEXTS = {
     const schemes = schemesOf(drawn.palette)
     return (m: Scene.Text, b: Box, i: number) => {
       const ground = Option.getOrUndefined(groundAt(authored, i, center(b)))
+      const fills = setIn(m, m.paint?.fill ?? "text", (piece) => piece.fill)
       for (const scheme of ground === undefined ? [] : schemes) {
         const colour = (name: string) => shade(Option.getOrUndefined(Record.get(drawn.palette, name)), name, scheme)
-        const { ink, on, ratio } = reading(
-          colour(m.paint?.fill ?? "text"),
-          shown(ground ?? [], colour),
-          m.paint?.opacity
-        )
-        if (!(ratio < 4.5)) continue
-        const message = `${m.id} (${ink}) on ${on} in ${scheme} is ${ratio.toFixed(2)}:1, under 4.5:1`
-        report(out, "low-contrast", m, message, { expected: 4.5 })
+        const behind = shown(ground ?? [], colour)
+        for (const fill of fills) {
+          const { ink, on, ratio } = reading(colour(fill), behind, m.paint?.opacity)
+          if (!(ratio < 4.5)) continue
+          const message = `${m.id} (${ink}) on ${on} in ${scheme} is ${ratio.toFixed(2)}:1, under 4.5:1`
+          report(out, "low-contrast", m, message, { expected: 4.5 })
+        }
       }
     }
   }

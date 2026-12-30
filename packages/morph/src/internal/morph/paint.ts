@@ -26,64 +26,6 @@ export interface Contrast {
 /** Whether a value reads as a colour. */
 const reads = (v: string): boolean => Option.isSome(Color.toOklab(v))
 
-/** Whether a paint value is a colour to blend: it reads as one and names none of the palettes' tokens. */
-export const isLiteral = (v: string | undefined, tokens: (k: string) => boolean): v is string =>
-  v !== undefined && !tokens(v) && reads(v)
-
-/** Colours read to be blended at any weights: as written, and in OKLab (none when one does not read). */
-export interface Shades {
-  readonly css: ReadonlyArray<string>
-  readonly labs: ReadonlyArray<Color.Oklab> | undefined
-}
-
-/** Colours read once, for `mixShades`. */
-export const shadesOf = (css: ReadonlyArray<string>): Shades => ({
-  css,
-  labs: Option.getOrUndefined(Option.all(Array.map(css, Color.toOklab)))
-})
-
-/**
- * OKLab colours blended by weight, each at its alpha (premultiplied), as `Color.mixMany` blends the colours they were
- * read from, and written as it writes them; none when the weights do not sum above zero or the counts differ.
- */
-const mixLabs = (labs: ReadonlyArray<Color.Oklab>, weights: ReadonlyArray<number>): Option.Option<string> => {
-  if (labs.length === 0 || labs.length !== weights.length) return Option.none()
-  let total = 0
-  for (const w of weights) total += w
-  if (!(total > 0 && Number.isFinite(total))) return Option.none()
-  let L = 0
-  let a = 0
-  let b = 0
-  let alpha = 0
-  for (const [i, lab] of labs.entries()) {
-    const k = ((weights[i] ?? 0) / total) * lab[3]
-    L += k * lab[0]
-    a += k * lab[1]
-    b += k * lab[2]
-    alpha += k
-  }
-  return Option.some(alpha > 0 ? Color.fromOklab(L / alpha, a / alpha, b / alpha, alpha) : Color.fromOklab(0, 0, 0, 0))
-}
-
-/** Colours read (`shadesOf`) blended by weight in `space` (OKLCH only for two); none when one does not read. */
-export const mixShades = (
-  { css, labs }: Shades,
-  weights: ReadonlyArray<number>,
-  space: Space = "oklab"
-): Option.Option<string> => {
-  const a = css[0]
-  const b = css[1]
-  if (css.length === 2 && a !== undefined && b !== undefined && space !== "oklab") {
-    const wa = weights[0] ?? 0
-    const wb = weights[1] ?? 0
-    const sum = wa + wb
-    return sum > 0
-      ? Color.mix(a, b, wb / sum, { space: "oklch", hue: space === "oklch-longer" ? "longer" : "shorter" })
-      : Option.none()
-  }
-  return labs === undefined ? Option.none() : mixLabs(labs, weights)
-}
-
 /**
  * How a blend reads paint: what names a palette token, a value's swatch in a state's palette and in the blend's (a
  * mix's, a token's, a written colour's own; none for a value that reads as no colour), and a mix's token.
@@ -113,7 +55,7 @@ export const inkIn = (ink: string, state: number, paints: Pick<Paints, "swatchIn
   paints.swatchIn(state, ink) === undefined ? BLACK : ink
 
 /** Whether two swatches read alike in the light palette and the dark. */
-const sameSwatch = (a: Scene.Swatch, b: Scene.Swatch): boolean =>
+export const sameSwatch = (a: Scene.Swatch, b: Scene.Swatch): boolean =>
   a.light === b.light && (a.dark ?? a.light) === (b.dark ?? b.light)
 
 /**
@@ -149,69 +91,69 @@ export const paintsOf = (
   }
 }
 
-/** Swatches read to be blended at any weights, their light and their dark colours apart. */
-export interface Swatches {
-  readonly light: Shades
-  readonly dark: Shades
+/** Colours, read once, mixed by weight in a space (OKLCH only for two); none when one does not read. */
+const mixerOf = (css: ReadonlyArray<string>) => {
+  const labs = Option.all(Array.map(css, Color.toOklab))
+  return (weights: ReadonlyArray<number>, space: Space = "oklab"): Option.Option<string> => {
+    const [a, b] = css
+    if (css.length !== 2 || a === undefined || b === undefined || space === "oklab") {
+      return Option.flatMap(labs, (read) => Color.mixOklab(read, weights))
+    }
+    const [wa = 0, wb = 0] = weights
+    const hue = space === "oklch-longer" ? "longer" : "shorter"
+    return wa + wb > 0 ? Color.mix(a, b, wb / (wa + wb), { space: "oklch", hue }) : Option.none()
+  }
 }
 
 /**
- * Each value's swatch (a token's in the palette of the state that paints with it, a written colour's its own), read to
- * be blended. None where a value reads as neither, or every one reads alike.
+ * How values mix by weight, each read once as the state that paints with it does: colours all written, to a colour;
+ * else, a palette's token among them, light and dark apart, to a token of the mix. None where a value reads as no
+ * colour, or tokens that all read alike.
  */
-export const swatchesOf = (
+export const mixingOf = (
   values: ReadonlyArray<string | undefined>,
   states: ReadonlyArray<number>,
-  paints: Pick<Paints, "swatchIn">
-): Swatches | undefined => {
-  const swatches: Array<Scene.Swatch> = []
-  for (const [j, v] of values.entries()) {
-    const s = v === undefined ? undefined : paints.swatchIn(states[j] ?? -1, v)
-    if (s === undefined) return undefined
-    swatches.push(s)
+  { isToken, swatchIn }: Paints
+) => {
+  const read = Option.all(
+    Array.map(values, (v, j) => Option.fromUndefinedOr(v === undefined ? undefined : swatchIn(states[j] ?? -1, v)))
+  )
+  const swatches = Option.getOrElse(read, () => [])
+  const [first] = swatches
+  const written = !Array.some(values, (v) => v !== undefined && isToken(v))
+  if (first === undefined || (!written && Array.every(swatches, (s) => sameSwatch(s, first)))) return undefined
+  const light = mixerOf(Array.map(swatches, (s) => s.light))
+  const alike = Array.every(swatches, (s) => (s.dark ?? s.light) === s.light)
+  const dark = mixerOf(Array.map(swatches, (s) => s.dark ?? s.light))
+  return (weights: ReadonlyArray<number>, { tokenOf }: Paints, space: Space | undefined): string | undefined => {
+    const l = Option.getOrUndefined(light(weights, space))
+    if (l === undefined || written) return l
+    const d = alike ? l : Option.getOrUndefined(dark(weights, space))
+    return d === undefined ? undefined : tokenOf({ light: l, dark: d })
   }
-  const first = swatches[0]
-  if (first === undefined || Array.every(swatches, (s) => sameSwatch(s, first))) return undefined
-  const light = shadesOf(Array.map(swatches, (s) => s.light))
-  return Array.every(swatches, (s) => s.dark === undefined || s.dark === s.light)
-    ? { light, dark: light }
-    : { light, dark: shadesOf(Array.map(swatches, (s) => s.dark ?? s.light)) }
 }
 
-/** Swatches (`swatchesOf`) mixed by weight, light and dark apart, under a token of the mix. */
-export const mixSwatches = (
-  { dark, light }: Swatches,
-  weights: ReadonlyArray<number>,
-  paints: Pick<Paints, "tokenOf">,
-  space: Space | undefined
-): string | undefined => {
-  const l = mixShades(light, weights, space)
-  const d = dark === light ? l : mixShades(dark, weights, space)
-  return Option.isSome(l) && Option.isSome(d) ? paints.tokenOf({ light: l.value, dark: d.value }) : undefined
+/** A shape a text can stand on: its fill (a written colour or a palette token), its place in the order, and its box. */
+export interface Ground {
+  readonly fill: string
+  readonly at: number
+  readonly box: Scene.Box
 }
 
-/**
- * The fill of the shape a text stands on: the nearest earlier shape whose fill is a written colour or a palette token
- * and whose box holds the text's middle.
- */
-export const background = (
-  marks: ReadonlyArray<Mark>,
-  i: number,
-  tokens: (k: string) => boolean
-): string | undefined => {
-  const t = marks[i]
-  if (t === undefined) return undefined
-  const middle = Geometry.center(Scene.bounds([t]))
-  // The nearest shape below is the first found walking back from the text.
-  for (let j = i - 1; j >= 0; j--) {
-    const m = marks[j]
-    const fill = m?.paint?.fill
-    if (m === undefined || Scene.isText(m) || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
-      continue
-    }
-    if (Geometry.contains(Scene.bounds([m]), middle)) return fill
-  }
-  return undefined
+/** The shapes among some marks a text can stand on, the last drawn first: each measured once, for all their texts. */
+export const groundsOf = (marks: ReadonlyArray<Mark>, tokens: (k: string) => boolean): ReadonlyArray<Ground> =>
+  Array.reverse(Array.flatMap(marks, (m, at): ReadonlyArray<Ground> => {
+    const fill = m.paint?.fill
+    return Scene.isText(m) || fill === undefined || !(tokens(fill) || reads(fill))
+      ? []
+      : [{ fill, at, box: Scene.bounds([m]) }]
+  }))
+
+/** The fill of the shape a text, the mark at `i`, stands on: the nearest before it whose box holds the text's middle. */
+export const standsOn = (grounds: ReadonlyArray<Ground>, text: Mark, i: number): string | undefined => {
+  const middle = Geometry.center(Scene.bounds([text]))
+  const under = Array.findFirst(grounds, ({ at, box }) => at < i && Geometry.contains(box, middle))
+  return Option.getOrUndefined(under)?.fill
 }
 
 /** The contrast of two colours, 1 when either does not read. */
@@ -413,12 +355,12 @@ export const guard = (
 ): ReadonlyArray<Mark> => {
   if (texts.size === 0) return marks
   let fresh: ((id: string) => string) | undefined
-  const tokens = (k: string) => paints.isToken(k) || paints.swatchOf(k) !== undefined
+  const grounds = groundsOf(marks, (k) => paints.isToken(k) || paints.swatchOf(k) !== undefined)
   return Array.flatMap(marks, (m, i): ReadonlyArray<Mark> => {
     const g = Scene.isText(m) ? texts.get(m.id) : undefined
     // A text the frame does not draw yet (or any more) reads as nothing: no colour to hold.
     if (g === undefined || (g.presence !== undefined && !(g.presence > 0))) return [m]
-    const fill = background(marks, i, tokens)
+    const fill = standsOn(grounds, m, i)
     if (fill === undefined) return [m]
     const under = bothOf(fill, paints)
     const ink = Scene.inkOf(m) ?? BLACK

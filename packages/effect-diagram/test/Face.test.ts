@@ -163,7 +163,7 @@ it.effect("the face has every character a type writes of its own: its catalog wo
         ),
         // Read: the marks a line of Chinese or Japanese may not start or end with, the author's to draw, not the type's.
         ...Array.map(
-          Array.fromIterable("‘、。々〈〉《》「」『』【】・！（），．：；？"),
+          Array.fromIterable("‘、。々〈〉《》「」『』【】・！（），．：；？｡｢｣､･"),
           said("internal/scene/text.ts")
         ),
         // Read: the ER reader's placeholders for quoted text, never drawn.

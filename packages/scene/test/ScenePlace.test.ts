@@ -111,6 +111,27 @@ describe("what a guest is painted with", () => {
     expect(paintsOf(placed, "b/")).toEqual(all(sun, red))
   })
 
+  it("is its own in the pieces of its words too", () => {
+    const letter: Scene.Text = {
+      _tag: "Text",
+      id: "letter",
+      role: "label",
+      x: 0,
+      y: 9,
+      lines: ["a"],
+      widths: [5],
+      pieces: [[{ text: "a", width: 5, span: 0, fill: "paint-0" }]],
+      font: { family: "Geist ED", size: 9 },
+      anchor: "start"
+    }
+    const guest: Scene.Scene = { ...Scene.empty(10, 10), defs: { fills: { "paint-0": dusk } }, marks: [letter] }
+    const placed = Scene.place(drawing(sky, lift), guest, { id: "a" })
+    const inks = Array.flatMap(placed.marks, (m) => Scene.isText(m) ? Array.flatten(m.pieces ?? []) : [])
+    expect(Array.map(inks, (p) => placed.defs?.fills?.[p.fill ?? ""])).toEqual([dusk])
+    // Kept while a guest is placed under its name again, as what its letter names is its own.
+    expect(Scene.place(placed, guest, { id: "a" })).toEqual(placed)
+  })
+
   it("is shared with a drawing that has the same by the same name", () => {
     const { defs } = drawing(sky, lift)
     const placed = Scene.place(drawing(sky, lift), drawing({ ...sky }, { ...lift }), { id: "a" })

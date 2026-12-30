@@ -11,6 +11,7 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import * as Track from "@effect-diagram/layout/Track"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Look from "@effect-diagram/scene/Look"
+import * as Pen from "@effect-diagram/scene/Pen"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -19,53 +20,40 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type * as Fit from "../Fit.ts"
-import { widest } from "../internal/kits/chart.ts"
 import { paints } from "../internal/kits/chartPaints.ts"
 import type { DrawAttempt } from "../internal/run/diagramTypes.ts"
 import * as D from "./Draw.ts"
 
-export type At = readonly [x: number, y: number]
-export type Box = D.Box
+export type { At, Box } from "@effect-diagram/scene/Pen"
 type Code = Problem.Problem["code"]
-type Points = ReadonlyArray<number>
+type At = Pen.At
+type Box = Pen.Box
+type Of = Pen.Of
 
 /** Words measured in the font and colour they are set in. Not given: no size, and nothing drawn. */
-export interface Words {
+export interface Words extends Pen.Words {
   readonly given: boolean
-  readonly box: Text.Box
-  readonly font: Text.Font
-  readonly fill: string
   readonly width: number
   readonly height: number
 }
 
-/** What a mark draws: a part by its key, or with an id of its own, a link, the morph key, data row and other parts. */
-export type Of = string | undefined | {
-  readonly part?: string
-  readonly id?: string
-  readonly link?: string
-  readonly key?: string
-  readonly row?: number
-  readonly parts?: ReadonlyArray<string>
-}
+export type { Of } from "@effect-diagram/scene/Pen"
 
 /** How a mark is drawn, past its paint. */
-export interface Options {
-  readonly role?: Scene.Role
+export interface Options extends Pen.PathOptions, Pen.TextOptions {
   readonly radius?: number
-  readonly label?: string
-  readonly closed?: boolean
-  readonly anchor?: Scene.Text["anchor"]
-  /** Set on a box of the canvas's colour, so it reads over a line or a mark; a number shows that much of the box. */
-  readonly halo?: boolean | number
 }
+
 /** An arrow's line, when not the look's, and whether it has a head at its first point too, or its points are a cubic's. */
-export interface ArrowOptions extends Options {
+export interface ArrowOptions extends Pen.Options {
   readonly both?: boolean
   readonly curve?: boolean
   readonly paint?: Scene.Paint
+  /** How far its corners are rounded. */
+  readonly radius?: number
 }
 
 /** What a type says of itself: the rules it honours besides `Nudge` (or why none), its parts, what else a rule may name. */
@@ -79,83 +67,39 @@ interface Own {
   readonly compact?: boolean | undefined
 }
 
-/** The name of a mark that goes with another of its part's: `label#back`. */
-const under = (name: string, what: string) => (name === "" ? what : `${name}#${what}`)
-
-/** A mark's id (its part's key, then what it is of the part), its role, what it draws and what it says. */
-const base = (of: Of, name: string, plain: Scene.Role, { label, role = plain }: Options) => {
-  const tags = Predicate.isString(of) ? { part: of } : of
-  const own = tags?.id ?? tags?.part
-  const id = own === undefined ? name : name === "" ? own : `${own}#${name}`
-  return { ...tags, ...(label === undefined ? {} : { label }), role, id }
-}
+const NOTHING: Text.Box = { width: 0, height: 0, ascent: 0, lines: [], widths: [], truncated: false }
 
 /** A path through corner points, its corners rounded by up to `radius`. */
 export const rounded = (points: ReadonlyArray<At>, radius: number): Array<number> =>
   Array.fromIterable(Layout.rounded(points, radius))
 
-/** Draws marks into one layer. */
-export const painter = (m: Look.Metrics, out: Array<Scene.Mark>) => {
-  const rect = (of: Of, name: string, [x, y, width, height]: Box, paint: Scene.Paint, o: Options = {}) => {
-    out.push({ _tag: "Rect", ...base(of, name, "node", o), x, y, width, height, paint, radius: o.radius ?? 0 })
-  }
-  /** One path of several runs. */
-  const paths = (of: Of, name: string, runs: ReadonlyArray<Points>, paint: Scene.Paint, o: Options = {}) => {
-    const outline = Scene.cubicOutline(Array.map(runs, (points) => ({ points, closed: o.closed ?? false })))
-    out.push({ _tag: "Path", ...base(of, name, "edge", o), outline, paint })
-  }
-  const path = (of: Of, name: string, points: Points, paint: Scene.Paint, o: Options = {}) =>
-    paths(of, name, [points], paint, o)
-  return {
-    rect,
-    path,
-    paths,
-    /** A circle, or an ellipse with an `ry` of its own. */
-    circle: (
-      of: Of,
-      name: string,
-      [cx, cy, rx, ry = rx]: readonly [...At, rx: number, ry?: number],
-      paint: Scene.Paint,
-      o: Options = {}
-    ) => {
-      out.push({ _tag: "Ellipse", ...base(of, name, "node", o), cx, cy, rx, ry, paint })
-    },
-    text: (of: Of, name: string, w: Words, [x, top]: At, o: Options = {}) => {
-      if (!w.given) return
-      const { anchor = "start", halo = false } = o
-      const { ascent, lines, widths } = w.box
-      if (w.height > 0 && halo !== false && halo !== 0) {
-        const shown = globalThis.Number(halo)
-        const paint = shown < 1 ? { fill: "canvas", opacity: shown } : { fill: "canvas" }
-        rect(of, under(name, "back"), D.textBox(w.box, x, top, anchor), paint, { role: "label", radius: 3 })
-      }
-      const set = { x, y: top + ascent, lines, widths, font: w.font, anchor, paint: { fill: w.fill } }
-      out.push({ _tag: "Text", ...base(of, name, "label", o), ...set })
-    },
-    /** A line through points, its corners rounded, a head at its last point, and at its first when `both`. */
-    arrow: (of: Of, name: string, points: ReadonlyArray<At>, o: ArrowOptions = {}) => {
-      const paint = { stroke: "edge", ...o.paint, strokeWidth: o.paint?.strokeWidth ?? m.stroke.edge }
-      const long = m.arrowhead.lengthPerStroke * paint.strokeWidth
-      const half = m.arrowhead.halfWidthPerStroke / m.arrowhead.lengthPerStroke
-      const unit = D.poly([0, 0.5 - half, 1, 0.5, 0, 0.5 + half])
-      const heads: Array<Array<number>> = []
-      /** The line cut short at its last point, for the head there. */
-      const headed = (line: ReadonlyArray<At>): ReadonlyArray<At> => {
-        const [x, y] = line.at(-1) ?? [0, 0]
-        const [x0, y0] = line.at(-2) ?? [x, y]
-        const far = Math.hypot(x - x0, y - y0) || 1
-        const ux = (x - x0) / far
-        const uy = (y - y0) / far
-        heads.push(Geometry.placeMarker(unit, x, y, ux, uy, long))
-        return [...line.slice(0, -1), [x - ux * long, y - uy * long]]
-      }
-      const cut = o.both === true ? headed(Array.reverse(headed(points))) : headed(points)
-      path(of, name, o.curve ? Array.flatten(cut) : rounded(cut, o.radius ?? 2 * m.space.grid), paint, o)
-      Array.forEach(heads, (head, i) => {
-        path(of, under(name, i === 0 ? "head" : "tail"), head, { fill: paint.stroke }, { ...o, closed: true })
-      })
+/** A pen that draws arrows too, as a look has them; `names` as `Pen.make` takes it. */
+export const painter = (m: Look.Metrics, names?: string) => {
+  const pen = Pen.make(names)
+  /** A line through points, its corners rounded, a head at its last point, and at its first when `both`. */
+  const arrow = (of: Of, name: string, points: ReadonlyArray<At>, o: ArrowOptions = {}) => {
+    const paint = { stroke: "edge", ...o.paint, strokeWidth: o.paint?.strokeWidth ?? m.stroke.edge }
+    const long = m.arrowhead.lengthPerStroke * paint.strokeWidth
+    const half = m.arrowhead.halfWidthPerStroke / m.arrowhead.lengthPerStroke
+    const unit = D.poly([0, 0.5 - half, 1, 0.5, 0, 0.5 + half])
+    const heads: Array<Array<number>> = []
+    /** The line cut short at its last point, for the head there. */
+    const headed = (line: ReadonlyArray<At>): ReadonlyArray<At> => {
+      const [x, y] = line.at(-1) ?? [0, 0]
+      const [x0, y0] = line.at(-2) ?? [x, y]
+      const far = Math.hypot(x - x0, y - y0) || 1
+      const ux = (x - x0) / far
+      const uy = (y - y0) / far
+      heads.push(Geometry.placeMarker(unit, x, y, ux, uy, long))
+      return [...line.slice(0, -1), [x - ux * long, y - uy * long]]
     }
+    const cut = o.both === true ? headed(Array.reverse(headed(points))) : headed(points)
+    pen.path(of, name, o.curve ? Array.flatten(cut) : rounded(cut, o.radius ?? 2 * m.space.grid), paint, o)
+    Array.forEach(heads, (head, i) => {
+      pen.path(of, Pen.under(name, i === 0 ? "head" : "tail"), head, { fill: paint.stroke }, { ...o, closed: true })
+    })
   }
+  return { ...pen, arrow }
 }
 
 /** A side's length as a `Size` has it, and that rule: it is told where the side cannot be so long. */
@@ -337,7 +281,9 @@ export const sheet = <M extends { readonly title?: string }>(
   const width = Math.min(given ?? Infinity, m.maxWidth[type] ?? Infinity)
   const margin = D.marginOf(m, width, own.compact !== true)
   const room = width - 2 * margin
-  const layers = { under: Array.empty<Scene.Mark>(), marks: Array.empty<Scene.Mark>(), over: Array.empty<Scene.Mark>() }
+  const under = painter(m, "under-")
+  const pen = painter(m)
+  const over = painter(m, "over-")
   const { points, problems, ...answers } = answered(type, model, settings, own, m.font.size)
   const tints = D.tinter(look)
   const ink = paints(look)
@@ -350,30 +296,30 @@ export const sheet = <M extends { readonly title?: string }>(
       readonly width?: number | undefined
       readonly fill?: string
       /** What wider than the width stays whole and reaches past it: a word, or a piece of one, as at its hyphens. */
-      readonly keep?: "words" | "pieces"
+      readonly keep?: Text.Run["keep"]
       /** How many lines there are at most. */
       readonly rows?: number
     } = {}
   ): Words => {
     const font = D.fontOf(m, step, o)
-    const said = text ?? ""
-    const { rows, width = Infinity } = o
-    const maxWidth = o.keep === "pieces" ? Math.max(width, widest(measure, font, said)) : width
-    const box = o.keep === "words"
-      ? D.wrapWhole(measure, said, font, width)
-      : measure({ text: said, font, maxWidth: maxWidth < Infinity ? maxWidth : undefined, maxLines: rows })
-    return {
-      given: text !== undefined,
-      box,
-      font,
-      fill: o.fill ?? "text",
-      width: text === undefined ? 0 : box.width,
-      height: text === undefined ? 0 : box.height
-    }
+    const { fill = "text", keep, rows: maxLines, width: maxWidth } = o
+    const box = text === undefined ? NOTHING : measure({ text, font, maxWidth, maxLines, keep })
+    return { given: text !== undefined, box, font, fill, width: box.width, height: box.height }
   }
   const title = words(model.title || undefined, "title", { width: room })
   const top = (gap: number) => margin + (title.height === 0 ? 0 : title.height + gap)
-  const laid = () => [...layers.under, ...layers.marks, ...layers.over]
+  /** What is drawn so far, the lowest layer first. */
+  const laid = () => {
+    const layers = Array.map([under, pen, over], (p) => p.drawn())
+    return {
+      marks: Array.flatMap(layers, (d) => d.marks),
+      groups: Array.flatMap(layers, (d) => d.groups),
+      fills: Record.fromEntries(Array.flatMap(layers, (d) => Record.toEntries(d.defs.fills ?? {})))
+    }
+  }
+  /** The box marks take, each where its groups put it. */
+  const boxOf = (marks: ReadonlyArray<Scene.Mark>, groups: ReadonlyArray<Scene.Group>) =>
+    groups.length === 0 ? Scene.bounds(marks) : Scene.boundsOf({ ...Scene.empty(0, 0), marks, groups })
   /** Whether a mark counts for the box what is drawn takes: a halo or an empty press target may reach into the margin. */
   const counts = (mark: Scene.Mark) => {
     const { fill = Scene.isRect(mark) ? "none" : undefined, stroke = "none" } = mark.paint ?? {}
@@ -403,18 +349,17 @@ export const sheet = <M extends { readonly title?: string }>(
       if (swatch !== undefined) tints.palette[token] = swatch
       return token
     },
-    ...painter(m, layers.marks),
-    under: painter(m, layers.under),
-    over: painter(m, layers.over),
+    ...pen,
+    under,
+    over,
     /**
      * What a pointer finds of a part besides its marks: an empty box over `box`, 24 px at least each way, with no paint
      * or with a `paint` that says so.
      */
     press: (of: Of, [x, y, w, h]: Box, role: Scene.Role = "node", paint?: Scene.Paint) => {
-      const width = Math.max(24, w)
-      const height = Math.max(24, h)
-      const at = { x: x + (w - width) / 2, y: y + (h - height) / 2, width, height }
-      layers.under.push({ _tag: "Rect", ...base(of, "", role, {}), ...at, ...(paint && { paint }) })
+      const wide = Math.max(24, w)
+      const tall = Math.max(24, h)
+      under.rect(of, "", [x + (w - wide) / 2, y + (h - tall) / 2, wide, tall], paint, { role })
     },
     /** Words one under another in a padded box: its size, and what draws it in a box of at least that. */
     card: (lines: ReadonlyArray<readonly [name: string, words: Words, of?: Of]>, [px, py]: At = [3 * g, 2 * g]) => {
@@ -423,8 +368,7 @@ export const sheet = <M extends { readonly title?: string }>(
       return {
         width: Math.max(0, ...Array.map(shown, ([, w]) => w.width)) + 2 * px,
         height: heights + g * Math.max(0, shown.length - 1) + 2 * py,
-        draw: (of: Of, box: Box, paint: Scene.Paint, o: Options = {}) => {
-          const pen = painter(m, layers.marks)
+        draw: (of: Of, box: Box, paint: Scene.Paint, o: Pen.RectOptions = {}) => {
           pen.rect(of, "box", box, paint, { radius: m.radius.bar, ...o })
           let y = box[1] + py
           for (const [name, w, whose = of] of shown) {
@@ -452,7 +396,6 @@ export const sheet = <M extends { readonly title?: string }>(
       })
       const draw = ([left, top]: At) =>
         Array.forEach(placed, ({ line, of, paint, set, x, y }) => {
-          const pen = painter(m, layers.marks)
           const [dx, dy] = answers.nudge(of.part)
           const at = left + x + dx
           const to = top + y + dy
@@ -475,7 +418,10 @@ export const sheet = <M extends { readonly title?: string }>(
     /** An author's CSS colour as a tint of the look's, or the look's in its place, which is said. */
     tint: tints.of,
     /** How far the marks drawn so far reach past the room's width. */
-    past: () => Scene.bounds(Array.filter(laid(), counts)).width - room,
+    past: () => {
+      const { groups, marks } = laid()
+      return boxOf(Array.filter(marks, counts), groups).width - room
+    },
     /**
      * The scene: the marks `gap` under the title, inside the margin, with what the sheet found. A drawing with a `plot`,
      * or with a width it has at `least`, keeps that in place: what reaches past it takes the margin first.
@@ -490,12 +436,12 @@ export const sheet = <M extends { readonly title?: string }>(
     ): Effect.Effect<Scene.Scene> =>
       Effect.sync(() => {
         const { gap = 3 * g, least = 0 } = o
-        const head = Array.empty<Scene.Mark>()
+        const head = painter(m)
         const [dx, dy] = answers.nudge("title")
-        painter(m, head).text(undefined, "title", title, [margin + dx, margin + dy], { role: "title" })
-        const marks = laid()
-        const drawn = Scene.bounds(Array.filter(marks, counts))
-        const all = Scene.bounds(marks)
+        head.text(undefined, "title", title, [margin + dx, margin + dy], { role: "title" })
+        const { fills, groups, marks } = laid()
+        const drawn = boxOf(Array.filter(marks, counts), groups)
+        const all = boxOf(marks, groups)
         const across = least > 0 ? [0, least] as const : [drawn.x, drawn.width] as const
         const [px, py, pw, ph] = o.plot ?? [across[0], drawn.y, across[1], drawn.height]
         const x = Math.min(px, all.x + margin)
@@ -509,7 +455,13 @@ export const sheet = <M extends { readonly title?: string }>(
         const wide = inner + 2 * margin
         const taken = wide > width && wide <= width + 0.5 ? width : whole(wide)
         const base = Scene.empty(taken, whole(top(gap) + low - y + margin))
-        const named = { ...base, marks, points: { ...points, ...o.points } }
+        const named = {
+          ...base,
+          marks,
+          ...(groups.length > 0 && { groups }),
+          ...(!Record.isEmptyRecord(fills) && { defs: { fills } }),
+          points: { ...points, ...o.points }
+        }
         const moved = Scene.translate(named, { x: margin - x, y: top(gap) - y })
         const layout = [...problems, ...tints.problems]
         const said = {
@@ -518,7 +470,13 @@ export const sheet = <M extends { readonly title?: string }>(
           layout,
           palette: tints.palette
         }
-        return { ...moved, ...said, width: base.width, height: base.height, marks: [...head, ...moved.marks] }
+        return {
+          ...moved,
+          ...said,
+          width: base.width,
+          height: base.height,
+          marks: [...head.drawn().marks, ...moved.marks]
+        }
       })
   }
 }

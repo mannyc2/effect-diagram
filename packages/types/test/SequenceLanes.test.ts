@@ -168,8 +168,10 @@ layer(Testing.TestTextMetrics.layer())("a message in lanes", (it) => {
     Effect.gen(function*() {
       const text = Array.join(Array.makeBy(40, () => "word"), " ")
       const { scene } = yield* draw(
-        of([say("a", "b", { id: "m", text }), say("a", "b", { id: "n", text, wrap: true })])
+        of([say("a", "b", { id: "m", text }), say("a", "b", { id: "n", text, wrap: true })]),
+        2400
       )
+      expect(scene.fit.form).toBe("wide")
       const lines = (id: string) => {
         const m = mark(scene, id)
         return m !== undefined && isText(m) ? m.lines.length : 0
@@ -423,15 +425,18 @@ layer(Testing.TestTextMetrics.layer())("a block in lanes", (it) => {
       ])
     }))
 
-  it.effect("with no step in it frames everybody, and is as wide as its words", () =>
-    Effect.gen(function*() {
-      const label = Array.join(Array.makeBy(20, () => "condition"), " ")
-      const { scene } = yield* draw(of([{ type: "break", id: "x", label }]))
-      const band = sides(scene, "steps/x")
-      expect(band.left).toBeLessThan(lineOf(scene, "a"))
-      expect(band.right).toBeGreaterThan(lineOf(scene, "c"))
-      expect(contains(scene, "steps/x", "steps/x#label")).toBe(true)
-    }))
+  for (const [form, width] of [["wide", 2400], ["narrow", 600]] as const) {
+    it.effect(`with no step in it frames everybody, and its words, ${form}`, () =>
+      Effect.gen(function*() {
+        const label = Array.join(Array.makeBy(20, () => "condition"), " ")
+        const { scene } = yield* draw(of([{ type: "break", id: "x", label }]), width)
+        expect(scene.fit.form).toBe(form)
+        const band = sides(scene, "steps/x")
+        expect(band.left).toBeLessThan(lineOf(scene, "a"))
+        expect(band.right).toBeGreaterThan(lineOf(scene, "c"))
+        expect(contains(scene, "steps/x", "steps/x#label")).toBe(true)
+      }))
+  }
 
   it.effect("is cut by a line at each branch, from side to side, between the steps of its parts", () =>
     Effect.gen(function*() {
@@ -479,7 +484,7 @@ layer(Testing.TestTextMetrics.layer())("a block in lanes", (it) => {
         ["omitted", "/steps/#4"]
       ])
       const nobody = yield* draw({ participants: [], steps: [{ type: "loop", id: "l" }] })
-      expect(told(nobody.problems)).toEqual([["omitted", "/steps/l"]])
+      expect(told(nobody.problems)).toEqual([["sequence/no-participants", "/participants"], ["omitted", "/steps/l"]])
     }))
 })
 
@@ -499,7 +504,8 @@ layer(Testing.TestTextMetrics.layer())("a narrow sequence", (it) => {
         }]
       }, 390)
       expect(scene.fit.form).toBe("narrow")
-      expect(told(problems)).toEqual([["wrapped", "/steps/m/text"], ["wrapped", "/steps/o/text"]])
+      const wrapped = Array.filter(told(problems), ([code]) => code === "wrapped")
+      expect(wrapped).toEqual([["wrapped", "/steps/m/text"], ["wrapped", "/steps/o/text"]])
       for (const id of ["steps/m#label", "steps/n#label", "steps/o"]) {
         expect(sides(scene, id).left, id).toBeGreaterThanOrEqual(0)
         expect(sides(scene, id).right, id).toBeLessThanOrEqual(scene.width)

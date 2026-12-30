@@ -145,12 +145,16 @@ export const push = (o: F.Fields, field: string, key: string, ...more: ReadonlyA
 /** Lines that are read whole: a statement whose groups `read` takes itself. */
 const own = (re: string, rest: Omit<F.Statement, "line">): F.Statement => ({ line: { re }, ...rest })
 
+/** The word `title` and what parts it from its text, one of the words a `meta` line starts with. */
+const TITLE = "title(?::|\\s+:(?=\\s|$)|\\s|$)|"
+
 /**
  * `accTitle` and `accDescr` lines, and with `title` that line too, written as one (`"line"`; `"only"`: the only one
- * Mermaid has) or as front matter.
+ * Mermaid has) or as front matter. A colon after `title` is no part of the text where it stands alone
+ * (`title : One`) or close to the word (`title: One`); any other is (`title :-)`).
  */
 export const meta = (title?: "line" | "only" | "front", as: (s: string) => string = String.trim): F.Statement =>
-  own(`(?:(${title ? "title(?:\\s*:|\\s|$)|" : ""}accTitle\\s*:)(.*)|accDescr\\s*(?::(.*)|\\{([^}]*)\\}))`, {
+  own(`(?:(${title ? TITLE : ""}accTitle\\s*:)(.*)|accDescr\\s*(?::(.*)|\\{([^}]*)\\}))`, {
     // Mermaid ends a title at a `;`, and no other text here.
     whole: title === undefined,
     read: ([word, said = "", descr, block], { model, report }) => {
@@ -162,13 +166,15 @@ export const meta = (title?: "line" | "only" | "front", as: (s: string) => strin
     },
     write: ({ line, model }, group) => {
       if (group !== undefined) return
-      if ((title === "line" || title === "only") && isLine(model["title"])) line(`title ${model["title"]}`)
+      if ((title === "line" || title === "only") && isTitle(model["title"])) line(`title ${model["title"]}`)
       if (title !== "only" && isLine(model["description"])) line(`accDescr: ${model["description"]}`)
     }
   })
 /** Whether a text stays as it is on a line with no quotes round it. */
 const isLine = (u: unknown): u is string =>
   Predicate.isString(u) && u !== "" && u === String.trim(u) && !/[\n#;{}<]|^["`]|["`]$/.test(u)
+/** Whether a title does: a colon alone at its start would be read as the one after `title`. */
+const isTitle = (u: unknown): u is string => isLine(u) && !/^:(?:\s|$)/.test(u)
 
 /** A layout rule that says a group's direction and nothing else. */
 const isWay = (r: Layout.Rule): r is Extract<Layout.Rule, { readonly _tag: "Group" }> =>
@@ -399,7 +405,7 @@ export const front = (form: Form) => (m: F.Fields): Record<string, unknown> => {
   const valueOf = (k: Setting) => (typeof k === "object" && "read" in k ? k.write?.(m) : fromModel(keyed(k), m))
   const said = config && defined(Record.map(config.keys, valueOf))
   return {
-    title: form.titled && isLine(m["title"]) ? undefined : m["title"],
+    title: form.titled && isTitle(m["title"]) ? undefined : m["title"],
     description: !form.plain && isLine(m["description"]) ? undefined : m["description"],
     ...(config?.top && Record.map(config.top, valueOf)),
     layout: defined({

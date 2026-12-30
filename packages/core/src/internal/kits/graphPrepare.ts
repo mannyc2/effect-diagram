@@ -9,6 +9,7 @@ import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
@@ -26,15 +27,16 @@ const MARKER = /[*_]/
 
 /**
  * Markdown emphasis as the words it marks: the drawing shows the text, not the markers. Every label measured comes
- * through here, most with no marker, so they skip the two replaces.
+ * through here, most with no marker, so they skip the replaces: two stars, two underscores (inside single ones too),
+ * then one of either.
  */
 const plain = (s: string) =>
   !MARKER.test(s)
     ? s
-    : String.replace(
+    : pipe(
       String.replace(s, /\*\*(.+?)\*\*/g, "$1"),
-      /(^|[\s(])[*_](\S(?:.*?\S)?)[*_](?=$|[\s).,!?:;])/g,
-      "$1$2"
+      String.replace(/(^|[\s(*])__(\S(?:.*?\S)??)__(?=$|[\s).,!?:;*])/g, "$1$2"),
+      String.replace(/(^|[\s(])([*_])(\S(?:.*?\S)??)\2(?=$|[\s).,!?:;])/g, "$1$3")
     )
 
 /** A part key's collection: `nodes` in `nodes/review`. */

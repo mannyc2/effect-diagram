@@ -286,6 +286,27 @@ export const wrapAll = (scene: Scene.Scene, list: ReadonlyArray<Wrap>): Scene.Sc
   return { ...at.current, defs: { ...at.current.defs, effects } }
 }
 
+/**
+ * The scene drawn as `wrapAll` draws it, but by its marks' own transforms and opacities: what a transition starts from,
+ * so each mark moves on to the next scene, which has no group made for it. What is blurred or cut stays in its group.
+ */
+export const laidAll = (scene: Scene.Scene, list: ReadonlyArray<Wrap>): Scene.Scene => {
+  const held = wrapAll(scene, list)
+  if (held === scene || Array.some(list, ({ state }) => state.blur > 0 || (state.wipe?.share ?? 1) < 1)) return held
+  const placeOf = (drawn: Scene.Scene, m: Mark) =>
+    Scene.worldTransform(drawn, { ...m, transform: undefined, pose: undefined })
+  const marks = Array.map(scene.marks, (m, i) => {
+    const as = held.marks[i] ?? m
+    const [was, now] = [placeOf(scene, m), placeOf(held, as)]
+    const [full, shown] = [Scene.effectiveOpacity(scene, m), Scene.effectiveOpacity(held, as)]
+    const back = Geometry.invert(was)
+    if (back === undefined || (shown === full && Array.every(now, (v, k) => v === was[k]))) return m
+    const transform = Geometry.times(Geometry.times(back, now), m.transform ?? Geometry.ID)
+    return faded({ ...m, transform }, full > 0 ? shown / full : 1)
+  })
+  return { ...scene, marks }
+}
+
 /** The scene with `trim` of the open lines of what a name picks drawn, and every other mark dimmed by `dim`. */
 export const touched = (
   scene: Scene.Scene,

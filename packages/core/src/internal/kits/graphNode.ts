@@ -9,7 +9,6 @@ import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as String from "effect/String"
 import { painter, type Words } from "../../kit/Sheet.ts"
 import type { Box } from "./dodge.ts"
 import * as D from "./draw.ts"
@@ -291,11 +290,11 @@ const paintShape = (p: Measured, n: Node, [left, top, w, h]: Box, pen: Pen) => {
   } else {
     const [sw, sh] = n.figure ?? (dot ? [18, 18] : [w, h])
     const y = n.figure === undefined && dot ? top + 1 : top
-    const open = String.startsWith(own(p.look.shapes, shape)?.path ?? "", "!")
+    const filled = own(p.look.shapes, shape)?.filled !== false
     Array.forEach(p.unit(shape), (sub, j) => {
       const points = Array.map(sub.points, (q, k) => (k % 2 === 0 ? x - sw / 2 + q * sw : y + q * sh))
-      const closed = j === 0 && !open && sub.closed
-      pen.path(of, j === 0 ? "" : `${j}`, points, closed ? paint : detail, {
+      const closed = j === 0 && sub.closed
+      pen.path(of, j === 0 ? "" : `${j}`, points, closed && filled ? paint : detail, {
         role: j === 0 ? "node" : PART.role,
         closed
       })

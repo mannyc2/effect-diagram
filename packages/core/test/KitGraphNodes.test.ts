@@ -19,7 +19,8 @@ const shapes: Readonly<Record<string, Look.ShapeDef>> = {
   left: { path: "M0 0L1 0L1 1L0 1Z M0.2 0L0.2 1" },
   low: { path: "M0 0L1 0L1 1L0 1Z M0 0.8L1 0.8" },
   // Two sides of a frame, stroked and not filled.
-  bracket: { path: "!M0.1 0L0.1 1L1 1" }
+  bracket: { path: "!M0.1 0L0.1 1L1 1" },
+  frame: { path: "M0 0L1 0L1 1L0 1Z", filled: false }
 }
 const KEY = "nodes/a"
 
@@ -185,6 +186,13 @@ describe("a node drawn from an outline", () => {
     Effect.gen(function*() {
       const [outline] = linesOf(yield* draw({ shape: "bracket" }), KEY, "node")
       expect([outline?.paint?.fill, outline?.outline.contours[0]?.closed]).toEqual(["none", false])
+    }))
+
+  it.effect("is stroked all round and not filled when its shape is not, whatever it is told to be filled with", () =>
+    Effect.gen(function*() {
+      const [outline] = linesOf(yield* draw({ shape: "frame" }, styled({ fill: "accent" })), KEY, "node")
+      expect(outline?.paint).toEqual({ fill: "none", stroke: "border", strokeWidth: 2 })
+      expect(outline?.outline.contours[0]?.closed).toBe(true)
     }))
 
   it.effect("is 18 by 18 at the top of its box when it is a dot", () =>

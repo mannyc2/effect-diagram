@@ -11,7 +11,7 @@ import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import type * as Scene from "../scene/sceneTypes.ts"
-import { blendMode, defs, effectNames, type Of, within } from "../scene/sceneTypes.ts"
+import { blendMode, defs, effectNames, FinishOverrideSchema, FinishSchema, type Of, within } from "../scene/sceneTypes.ts"
 import * as Motions from "./motion.ts"
 
 const opt = Schema.optionalKey
@@ -330,7 +330,11 @@ const _Motion = /*#__PURE__*/ (() =>
     /** The curve a transition moves along when it names none. */
     easing: Motions.CurveSpecSchema,
     /** The preset reveals and hides take when they name none. */
-    reveal: opt(Motions.PresetSchema)
+    reveal: opt(Motions.PresetSchema),
+    /** The curve of going from one place to another, where that is not `easing` (arriving at rest). */
+    travel: opt(Motions.CurveSpecSchema),
+    /** Pictures a second, for a look that is animated on twos or threes: every frame unless given. */
+    cadence: opt(within(1, 120))
   }))()
 
 /**
@@ -374,6 +378,8 @@ export interface Override {
   readonly types?: Readonly<Record<string, Override>> | undefined
   /** Merged by name: a def given here replaces the look's of that name. */
   readonly defs?: Scene.Defs | undefined
+  /** How a finished drawing is painted: its colours, defs and surfaces merged by name, each other field whole. */
+  readonly finish?: Partial<Scene.Finish> | undefined
 }
 
 /**
@@ -410,7 +416,8 @@ const _TypeOverride = /*#__PURE__*/ (() => {
     markers: opt(Schema.Record(Schema.String, MarkerDefSchema)),
     motion: part(_Motion),
     rules: opt(Schema.Array(RuleSchema)),
-    defs: opt(defs.annotate({ identifier: "LookDefs" }))
+    defs: opt(defs.annotate({ identifier: "LookDefs" })),
+    finish: opt(FinishOverrideSchema)
   }).annotate({ identifier: "LookTypeOverride" })
 })()
 
@@ -446,7 +453,9 @@ const _Look = /*#__PURE__*/ (() =>
     /** Per-type refinements, by type name. */
     types: Schema.optional(Schema.Record(Schema.String, TypeOverrideSchema)),
     /** Gradients, patterns and effects by name. */
-    defs: Schema.optional(defs)
+    defs: Schema.optional(defs),
+    /** How a finished drawing is painted, last of all: a style that is laid on, not drawn (`Finish`). */
+    finish: Schema.optional(FinishSchema)
   }).annotate({ identifier: "Look" }))()
 
 /**

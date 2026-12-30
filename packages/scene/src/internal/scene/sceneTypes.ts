@@ -15,6 +15,7 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 
 /** A width and a height, in world px. */
 export interface Size {
@@ -480,6 +481,22 @@ const role = /*#__PURE__*/ (() => Schema.Literals(Part.MARK_ROLES))()
 /** What a mark is for, shared across types so looks, motion and drag treat marks alike. */
 export type Role = Of<typeof role>
 
+const _made = /*#__PURE__*/ (() =>
+  Schema.Struct({
+    /** What the surface is made of: an app's own word (`kraft`), or a colour's name. */
+    of: opt(str),
+    /** How it stands to the light; neither, unless given. */
+    light: opt(Schema.Literals(["lit", "shade"])),
+    /** A number the surface tells, 0 to 1. */
+    tone: opt(num)
+  }))()
+
+/**
+ * What a surface is, apart from how it is painted: what it is made of, how it is lit, and the number it tells. A look's
+ * finish says what that looks like (`Finish`); a mark that says nothing is made of its colour's name.
+ */
+export interface Made extends Of<typeof _made> {}
+
 const base = /*#__PURE__*/ (() => ({
   /** Unique in its scene: writers make it the element's id, and motion pairs marks by it. */
   id: str,
@@ -497,6 +514,12 @@ const base = /*#__PURE__*/ (() => ({
   class: opt(str),
   /** How the mark is painted. */
   paint: opt(paint),
+  /** What the surface is made of, for a look's finish to paint; its colour's name says so unless given. */
+  made: opt(_made),
+  /** What words stand on, as `made` says it: found as a look is put on (`Scene.repaint`) unless given. */
+  on: opt(Schema.Union([str, _made])),
+  /** How much of the mark is drawn so far, 0 to 1, while a reveal draws it: a finish draws its lines so far. */
+  drawn: opt(num),
   /** A named layer; writers group each run of a layer so a page can move or hide it as one. `group` supersedes it. */
   layer: opt(str),
   /** The group the mark moves with (see `Group`). */
@@ -688,6 +711,121 @@ export interface Swatch extends Of<typeof _swatch> {}
 
 const swatch: Schema.Codec<Swatch> = _swatch
 
+const _coat = /*#__PURE__*/ (() =>
+  Schema.Struct({
+    /** What its mark is called after the surface's own (`edge`: `cab#edge`); its place, where it has none. */
+    name: opt(str),
+    /** Its colour: a name of the finish's colours or defs, one of the look's, or a CSS colour. */
+    fill: opt(str),
+    /** The colour of its line. */
+    stroke: opt(str),
+    /** Its line's width, in px (1 unless given). */
+    strokeWidth: opt(num),
+    /** Its line's dashes and gaps, in px. */
+    dash: opt(list(num)),
+    /** How its line's open ends are drawn. */
+    cap: opt(Schema.Literals(["butt", "round", "square"])),
+    /** How much of it shows, 0 to 1 (1 unless given). */
+    opacity: opt(num),
+    /** How it mixes with what is under it. */
+    blend: opt(blendMode),
+    /** Effects by name, of the finish's defs or the look's. */
+    effect: opt(effectNames),
+    /** How far it lands from the surface, in px across and down: a second ink out of register. */
+    shift: opt(pair),
+    /** Laid along the surface's edge as a line, which a reveal that draws draws from its start. */
+    open: opt(Schema.Boolean),
+    /** What a sheet's or a frame's coat covers, in the drawing's px: all of the drawing unless given. */
+    outline: opt(outline)
+  }))()
+
+/** One coat of a surface: a mark of the surface's own outline, painted so. */
+export interface Coat extends Of<typeof _coat> {}
+
+const coats = /*#__PURE__*/ (() => Schema.Union([str, list(_coat)]))()
+
+/** What is laid on a surface, the first at the bottom; a string is one flat coat of that colour. */
+export type Coats = string | ReadonlyArray<Coat>
+
+const surface = /*#__PURE__*/ (() =>
+  Schema.Union([
+    coats,
+    Schema.Struct({
+      /** Where the light falls on it; as `plain` unless given. */
+      lit: opt(coats),
+      /** What it is. */
+      plain: coats,
+      /** Away from the light; as `plain` unless given. */
+      shade: opt(coats)
+    })
+  ]))()
+
+/** What a surface becomes: its coats, the same in any light or one set each. */
+export type Surface = Coats | { readonly lit?: Coats | undefined; readonly plain: Coats; readonly shade?: Coats | undefined }
+
+const colours = /*#__PURE__*/ (() => Schema.Union([str, list(str)]))()
+
+const _finish = /*#__PURE__*/ (() =>
+  Schema.Struct({
+    /** Colours by name, light and dark: what its paints name, so that a dark drawing takes the dark ones. */
+    colors: opt(Schema.Record(str, swatch)),
+    /** Gradients, patterns and effects by name, for its paints. */
+    defs: opt(defs),
+    /** How big its lines, dots and hatching are drawn: 1 unless given. */
+    scale: opt(num),
+    /**
+     * What each surface becomes, by what it is made of: an app's words, or the look's colour names (`accent`,
+     * `subtle`). `surface` is every surface that has no row of its own.
+     */
+    surfaces: Schema.Record(str, surface),
+    /** What the look's categories become (`categorical.1` the first), going round. */
+    series: opt(list(surface)),
+    /** From 0 to 1 in even steps: a number a surface tells, and any colour with no row, by how dark it is. */
+    tones: opt(list(surface)),
+    /** Lines, arrowheads and small solid marks. */
+    line: Schema.Struct({
+      /** Their colour. */
+      stroke: str,
+      /** How wide a fine, a plain and a bold one is drawn, in px; as drawn unless given. */
+      widths: opt(Schema.Tuple([num, num, num])),
+      /** How their open ends are drawn. */
+      cap: opt(Schema.Literals(["butt", "round", "square"])),
+      /** Their colour where they are made of something, or of a colour of the look's (`accent`, `grid`). */
+      of: opt(Schema.Record(str, str)),
+      /** The look's categories as lines (`categorical.1` the first), going round: a line chart's. */
+      series: opt(list(Schema.Struct({ stroke: str, dash: opt(list(num)) })))
+    }),
+    /** Words: the first colour that reads on what is behind them, else a plate under them. */
+    words: Schema.Struct({
+      /** Their colours, the first to try first. */
+      fill: colours,
+      /** The same for quiet words (the look's `text2`); as `fill` unless given. */
+      soft: opt(colours),
+      /** What is laid under words that would be lost: on dots, on hatching, or where no colour reads. */
+      plate: opt(str),
+      /** Said outright, by what they stand on. */
+      on: opt(Schema.Record(str, Schema.Struct({ fill: str, soft: opt(str), plate: opt(str) })))
+    }),
+    /** Under the whole drawing, still while the camera moves. */
+    sheet: opt(coats),
+    /** Over the whole drawing, still while the camera moves. */
+    frame: opt(coats)
+  }).annotate({ identifier: "Finish" }))()
+
+/**
+ * How a finished drawing is painted, after everything else: what each surface becomes by what it is made of, and lines,
+ * words, the sheet and the frame. Plain data, held by a look (`Look.finish`) and carried by the scenes in it; what
+ * writes a scene lays it on (`Scene.finished`).
+ */
+export interface Finish extends Of<typeof _finish> {}
+
+/** The Schema of a finish, for a look's. */
+export const FinishSchema: Schema.Codec<Finish> = _finish
+
+/** The Schema of part of a finish, for an override's. */
+export const FinishOverrideSchema: Schema.Codec<Partial<Finish>> = /*#__PURE__*/ (() =>
+  _finish.mapFields(Struct.map(Schema.optionalKey)).annotate({ identifier: "FinishOverride" }))()
+
 const _scene = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** The brand `isScene` checks: every scene has it, whatever made it. */
@@ -723,7 +861,9 @@ const _scene = /*#__PURE__*/ (() =>
     /** Where the camera looks: the map from the drawing (the world) to the screen, for every group in the world. */
     camera: opt(matrix),
     /** The gradients, patterns and effects the marks and groups name, as the look defines them. */
-    defs: opt(defs)
+    defs: opt(defs),
+    /** How the look finishes it: laid on by what writes the scene, so its marks stay as they were drawn. */
+    finish: opt(_finish)
   }).annotate({ identifier: "Scene" }))()
 
 /** A drawn diagram. */

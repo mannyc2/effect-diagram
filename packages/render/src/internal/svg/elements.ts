@@ -236,7 +236,8 @@ export const elementsAt = (
 
 /**
  * A scene as the elements `write` writes: what shows behind it, and its nodes, the camera and each group's run and layer
- * a `<g>`, and what each names (a gradient, a clip, a filter) held beside it in `refs`. Plain.
+ * a `<g>`, and what each names (a gradient, a clip, a filter) held beside it in `refs`. The scene's finish is laid on
+ * it first (`Scene.finished`), whose colours its palette holds. Plain.
  * @stability unstable
  */
 export const elements: {
@@ -244,5 +245,6 @@ export const elements: {
   (scene: Scene.Scene, options?: ElementOptions): Elements
 } = /*#__PURE__*/ dual(
   (args) => Scene.isScene(args[0]),
-  (scene: Scene.Scene, options?: ElementOptions): Elements => elementsAt(scene, options)
+  (scene: Scene.Scene, options?: ElementOptions): Elements =>
+    elementsAt(Scene.finished(scene, { sheet: options?.background !== "transparent" }), options)
 )

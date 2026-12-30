@@ -11,6 +11,7 @@ import { apply, similarity, translation } from "../geometry/affine.ts"
 import { union } from "../geometry/box.ts"
 import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
+import { wearing } from "./finish.ts"
 import { isPattern, isText, matchEffect } from "./guards.ts"
 import { boxesOf, lookupOf } from "./marks.ts"
 import { bounds, finite, flat, ID, move, moveGroup, rad, times } from "./outline.ts"
@@ -175,7 +176,7 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
     if (swatch !== undefined) palette[token] = swatch
   }
   const out = { ...scene, look: look.name, palette }
-  return defs === undefined && scene.defs === undefined ? out : { ...out, defs }
+  return wearing(defs === undefined && scene.defs === undefined ? out : { ...out, defs }, look)
 }
 
 export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.Scene => ({

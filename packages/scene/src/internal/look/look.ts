@@ -38,7 +38,13 @@ const over = <A extends Look.Override>(a: A, b: Look.Override): A => ({
   ...(b.metrics && { metrics: put(a.metrics ?? {}, b.metrics, true) }),
   ...(b.rules && { rules: [...(a.rules ?? []), ...b.rules] }),
   ...(b.types && { types: mergeTypes(a.types ?? {}, b.types) }),
-  ...(b.defs && { defs: combineDefs(a.defs ?? {}, b.defs) })
+  ...(b.defs && { defs: combineDefs(a.defs ?? {}, b.defs) }),
+  ...(b.finish && {
+    finish: {
+      ...put(a.finish ?? {}, b.finish, true),
+      ...(b.finish.defs && { defs: combineDefs(a.finish?.defs ?? {}, b.finish.defs) })
+    }
+  })
 })
 
 /** Two overrides as one: objects one level deep (skipping explicit `undefined`), rules concatenated. Associative. */

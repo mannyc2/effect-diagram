@@ -43,6 +43,20 @@ export const covers = (m: Mark | undefined, at: Point): boolean =>
 export const lies = (m: Mark, shapes: ReadonlyArray<Mark>): boolean =>
   Array.some(shapes, (o) => covers(o, center(loose(m))))
 
+/** The topmost shape behind a mark at the start, the middle and the end of its box; none where nothing is behind it. */
+export const topsAt = (scene: Scene.Scene, i: number): ReadonlyArray<Mark | undefined> => {
+  const { marks } = placed(scene)
+  const m = marks[i]
+  if (m === undefined) return []
+  const { height, width, x, y } = loose(m)
+  return Array.map([0.05, 0.5, 0.95], (share) => {
+    const at = { x: x + width * share, y: y + height / 2 }
+    const behind = (k: number) => k < i && (marks[k]?.paint?.opacity ?? 1) >= 0.5 && covers(marks[k], at)
+    const top = Array.findLast(search(scene, { ...at, width: 0, height: 0 }), behind)
+    return Option.getOrUndefined(Option.map(top, (k) => scene.marks[k]))
+  })
+}
+
 /** What shows at a point: the shapes whose fills cover it, in drawing order. */
 export type Ground = ReadonlyArray<Mark>
 

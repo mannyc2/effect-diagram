@@ -31,6 +31,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type * as Look from "./internal/look/lookTypes.ts"
 import { isBoxed, isEllipse, isGlyph, isPath } from "./internal/scene/guards.ts"
+import * as Finishes from "./internal/scene/finish.ts"
 import * as Images from "./internal/scene/image.ts"
 import * as Kinds from "./internal/scene/kinds.ts"
 import * as Legibles from "./internal/scene/legible.ts"
@@ -75,6 +76,7 @@ export {
   matchFill,
   matchMark
 } from "./internal/scene/guards.ts"
+export type { FinishOptions } from "./internal/scene/finish.ts"
 export type { Placed } from "./internal/scene/image.ts"
 export {
   fillOf,
@@ -94,12 +96,15 @@ export type {
   Blur,
   Box,
   ClipShape,
+  Coat,
+  Coats,
   Contour,
   Deform,
   Defs,
   EffectDef,
   Ellipse,
   FillDef,
+  Finish,
   Fit,
   Glow,
   Grain,
@@ -107,6 +112,7 @@ export type {
   Icon,
   Image,
   ImageFit,
+  Made,
   Mark,
   MarkBase,
   Matrix,
@@ -125,6 +131,7 @@ export type {
   Size,
   Sticker,
   Stop,
+  Surface,
   Swatch,
   Text
 } from "./internal/scene/sceneTypes.ts"
@@ -382,12 +389,25 @@ export const deform: {
  * type's refinements on it (`Look.forType(Look.merge(look, model.look), type)`). Swatches the look does not name are
  * kept as they were. The scene's `defs` become the
  * gradients, patterns and effects its marks and groups name, the look's over the scene's own, and their colours
- * join the palette.
+ * join the palette. The look's finish is put on, or taken off for a look with none: the marks stay as they are, but
+ * for what words stand on, which is found once and said on them (`on`).
  */
 export const repaint: {
   (look: Look.Look): (scene: Scene) => Scene
   (scene: Scene, look: Look.Look): Scene
 } = /*#__PURE__*/ dual(2, Plain.repaint)
+
+/**
+ * The scene as it is drawn: each mark as the coats its look's finish makes of it, over the finish's sheet and under its
+ * frame, with the finish's colours. It is the last thing done to a scene, by whatever writes one (`Svg`, `Png`, a film,
+ * a board's view), so a program calls it only to see what a finish makes, or to write a scene itself. A scene with no
+ * finish is given back as it is, and so is what this gives.
+ * @stability unstable
+ */
+export const finished: {
+  (options?: Finishes.FinishOptions): (scene: Scene) => Scene
+  (scene: Scene, options?: Finishes.FinishOptions): Scene
+} = /*#__PURE__*/ dual((args) => isScene(args[0]), Finishes.finished)
 
 /**
  * Checks any scene, whatever drew it, as it is drawn (every group, pose and the camera applied): duplicate ids,

@@ -229,15 +229,21 @@ const KEPT_SCENES = 1024
 /** A rate in frames a second. */
 const perSecond = (rate: Units.Fps): number => (typeof rate === "number" ? rate : rate[0] / rate[1])
 
-/** The scenes of a film: the time of each frame (`at`), what they all need, and each frame's own. */
-const scenesOf = (timeline: Seekable, fps: Units.Fps | undefined) => {
+/**
+ * The scenes of a film as they are drawn, each with its look's finish laid on (under it no sheet where the picture's
+ * ground is clear): the time of each frame (`at`), what they all need, and each frame's own.
+ */
+const scenesOf = (timeline: Seekable, fps: Units.Fps | undefined, sheet: boolean) => {
   const rate = rateOf(fps)
   const at = times(timeline, fps)
   // The last frame's tick can fall past the end: it shows the end itself (its overlays still on), as `times` says.
   const evaluate = (i: number): Scene.Scene =>
-    timeline.atFrame === undefined || (at[i] ?? 0) < Units.frameTime(i, rate)
-      ? timeline.sample(at[i] ?? 0)
-      : timeline.atFrame(i, rate)
+    Scene.finished(
+      timeline.atFrame === undefined || (at[i] ?? 0) < Units.frameTime(i, rate)
+        ? timeline.sample(at[i] ?? 0)
+        : timeline.atFrame(i, rate),
+      { sheet }
+    )
   // The scenes a seekable with no manifest was read through for, kept for the drawing (up to KEPT_SCENES of them).
   const kept = new Map<number, Scene.Scene>()
   const readThrough = function*() {
@@ -267,7 +273,7 @@ type Film = Effect.Success<ReturnType<typeof setUp>>
 const setUp = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, options: Options | undefined) {
   const r = yield* Png.Rasterizer
   const { format = "rgba", fps, reuse = "moving", scale = 1 } = options ?? {}
-  const scenes = scenesOf(timeline, fps)
+  const scenes = scenesOf(timeline, fps, options.background !== "transparent")
   yield* Effect.annotateCurrentSpan({ frames: scenes.at.length, fps: perSecond(scenes.rate), scale, format, reuse })
   const invalid = badScale(scale)
   if (invalid !== undefined) return yield* invalid

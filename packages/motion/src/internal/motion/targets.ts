@@ -166,6 +166,9 @@ export const visible = (
     }
     if (v.entrance.draw && Scene.isLine(m)) {
       marks.push({ ...m, outline: Scene.trim(m.outline, 0, clamp01(v.entrance.ease(x))) })
+      // A finish may give a surface a line of its own: it is told how far to draw it, and fades the rest itself.
+    } else if (v.entrance.draw && !held && scene.finish !== undefined && !Scene.isText(m)) {
+      marks.push({ ...m, drawn: clamp01(v.entrance.ease(x)) })
     } else marks.push(held ? m : faded(m, alphaOf(v.entrance, x)))
   }
   return { scene: { ...scene, marks }, wraps: wraps === undefined ? NONE : [...wraps.values()] }

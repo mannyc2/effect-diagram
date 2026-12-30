@@ -36,6 +36,8 @@ export type Of = string | undefined | {
 export interface Options {
   readonly role?: Scene.Role
   readonly label?: string
+  /** What it is made of, for a look's finish to paint. */
+  readonly made?: Scene.Made
 }
 export interface RectOptions extends Options {
   /** How round its corners are: one radius, or one each from the top left clockwise. */
@@ -56,6 +58,8 @@ export interface TextOptions extends Options {
   readonly halo?: boolean | number
   /** Its paint besides its colour. */
   readonly paint?: Scene.Paint
+  /** What they stand on; found when a look is put on, unless given. */
+  readonly on?: string | Scene.Made
 }
 /** How a path is painted. A pen has no look to take an arrowhead from, so a head is a path of its own. */
 type PathPaint = Omit<Scene.Paint, "head" | "tail">
@@ -113,11 +117,11 @@ export interface Pen {
 export const under = (name: string, what: string): string => (name === "" ? what : `${name}#${what}`)
 
 /** A mark's id (its part's key, then what it is of the part), its role, what it draws and what it says. */
-const named = (of: Of, name: string, plain: Scene.Role, { label, role = plain }: Options = {}) => {
+const named = (of: Of, name: string, plain: Scene.Role, { label, made, role = plain }: Options = {}) => {
   const tags = Predicate.isString(of) ? { part: of } : of
   const own = tags?.id ?? tags?.part
   const id = own === undefined ? name : name === "" ? own : `${own}#${name}`
-  return { ...tags, ...(label === undefined ? {} : { label }), role, id }
+  return { ...tags, ...(label === undefined ? {} : { label }), ...(made === undefined ? {} : { made }), role, id }
 }
 
 /** What some options say, those left undefined not among them, so what is drawn equals the same drawn without. */
@@ -189,7 +193,7 @@ export const make = (names = ""): Pen => {
       path,
       circle: (of, name, [cx, cy, rx, ry = rx], paint, o) =>
         put({ _tag: "Ellipse", ...named(of, name, "node", o), cx, cy, rx, ry, paint }),
-      text: (of, name, { box, fill, font }, [x, top], { anchor = "start", halo = false, paint, ...o } = {}) => {
+      text: (of, name, { box, fill, font }, [x, top], { anchor = "start", halo = false, on, paint, ...o } = {}) => {
         const { ascent, lines, pieces, widths } = box
         if (lines.length === 0) return
         const shown = globalThis.Number(halo)
@@ -200,7 +204,13 @@ export const make = (names = ""): Pen => {
           rect(of, under(name, "back"), back, ink, { role: "label", radius: 3 })
         }
         const set = { x, y: top + ascent, lines, widths, ...(pieces && { pieces }), font, anchor }
-        put({ _tag: "Text", ...named(of, name, "label", o), ...set, paint: { fill, ...paint } })
+        put({
+          _tag: "Text",
+          ...named(of, name, "label", o),
+          ...set,
+          ...(on === undefined ? {} : { on }),
+          paint: { fill, ...paint }
+        })
       },
       image: (of, name, [x, y, width, height], picture) =>
         put({ _tag: "Image", ...named(of, name, "node"), x, y, width, height, ...given(picture) }),

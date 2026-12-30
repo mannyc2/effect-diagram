@@ -378,6 +378,18 @@ describe("a text cut into lines", () => {
     ])
   })
 
+  it("ends at a quote with a \\ before it only where it is told that one may end a text", () => {
+    const text = "a[\"C:\\\"]\nb[\"c\nd\"]\ne@{ x: \"5\\\" f\" }\ng"
+    expect(cut(K.lines(text, true))).toEqual([
+      [1, 1, "a[\"C:\\\"]"],
+      [2, 3, "b[\"c\nd\"]"],
+      [4, 4, "e@{ x: \"5\\\" f\" }"],
+      [5, 5, "g"]
+    ])
+    // Not told, the first line's quote is open till the next one.
+    expect(cut(K.lines(text))[0]).toEqual([1, 2, "a[\"C:\\\"]\nb[\"c"])
+  })
+
   it("runs on over 50 lines more and then stops, so one quote left open does not take the text", () => {
     const lines = K.lines(`"${String.repeat("\n", 80)}`)
     expect(cut(lines)[0]?.slice(0, 2)).toEqual([1, 51])
@@ -414,6 +426,7 @@ describe("words as Mermaid writes them", () => {
   it.each([
     ["quote", K.quote("a \"b\"\nc #35; #"), "\"a #quot;b#quot;<br>c #35;35; #\""],
     ["quote, of nothing", K.quote(""), "\" \""],
+    ["quote, with a \\ at its end", K.quote("C:\\a\\"), "\"C:\\a#92;\""],
     ["quote, with emphasis", K.quote("a **b**\nc"), "\"`a **b**\nc`\""],
     ["quote, with a word in _", K.quote("a _b_"), "\"`a _b_`\""],
     ["quote, with a _ inside a word", K.quote("a_b_"), "\"a_b_\""],

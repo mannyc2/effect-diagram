@@ -76,14 +76,23 @@ export const className = (written = /^\w+$/): F.Piece<unknown> => ({
   write: ({ class: name }) => (written.test(F.str(name)) ? `:::${F.str(name)}` : undefined)
 })
 
-/** Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. */
-export const lines = (text: string): ReadonlyArray<F.Line> =>
-  joinLines(text, (t) => {
-    if (!/["{]/.test(t)) return false
-    const bare = String.replace(t, /"(?:[^"\\]|\\.)*"|%%[^\n]*/gs, "")
-    const open = String.includes(bare, "\"") || String.split(bare, "{").length > String.split(bare, "}").length
-    return open && String.split(t, "\n").length <= 50
-  })
+/** Whether a quote or a brace is open in `t`, less the texts in quotes and the comments, which `closed` finds. */
+const isOpen = (t: string, closed: RegExp): boolean => {
+  const bare = String.replace(t, closed, "")
+  return String.includes(bare, "\"") || String.split(bare, "{").length > String.split(bare, "}").length
+}
+
+/**
+ * Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. A `\"` is a quote inside a text;
+ * with `plain` it may end the text as well, one whose last character is a `\`, and a line that is whole so is whole.
+ */
+export const lines = (text: string, plain = false): ReadonlyArray<F.Line> =>
+  joinLines(
+    text,
+    (t) =>
+      /["{]/.test(t) && isOpen(t, /"(?:[^"\\]|\\.)*"|%%[^\n]*/gs) && (!plain || isOpen(t, /"[^"]*"|%%[^\n]*/g)) &&
+      String.split(t, "\n").length <= 50
+  )
 
 /** The keyword and, after it, the direction the layout runs. */
 export const heading = (...words: Array.NonEmptyReadonlyArray<string>): F.Piece<unknown> => ({

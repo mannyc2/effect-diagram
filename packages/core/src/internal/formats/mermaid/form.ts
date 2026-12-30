@@ -77,22 +77,29 @@ export const className = (written = /^\w+$/): F.Piece<unknown> => ({
 })
 
 /** A line that is one text to its end: a title or a description, whose quotes and braces are characters of it. */
-const TEXT = /^\s*(?:acc(?:Title|Descr)\s*:|title\s(?!.*[[({>|:@]\s*["{]))/
-
-/** A quote that opens a text: one straight after a letter or a digit, or after such a one, is a mark of its text (`5" disc`). */
-const OPENS = /(?<![\p{L}\p{N}]"*)"/u
+const TEXT = /^\s*(?:acc(?:Title|Descr)\s*:|pie\s+(?:showData\s+)?title\s|title\s(?!.*(?:[[({>|:@]|--|==|-\.)\s*["{]))/
 
 /**
- * Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. A quoted text counts as a letter,
- * for the quote after it.
+ * Whether a quote or a brace is open in `t`, less what `closed` finds: the texts in quotes, the comments, and the quotes
+ * straight after a letter or a digit, which are marks of its text (`5" disc`). Each counts as a letter, for a quote
+ * after it.
  */
-export const lines = (text: string): ReadonlyArray<F.Line> =>
-  joinLines(text, (t) => {
-    if (!/["{]/.test(t) || TEXT.test(t)) return false
-    const bare = String.replace(t, /(?<![\p{L}\p{N}]"*)"(?:[^"\\]|\\.)*"|%%[^\n]*/gsu, "a")
-    const open = OPENS.test(bare) || String.split(bare, "{").length > String.split(bare, "}").length
-    return open && String.split(t, "\n").length <= 50
-  })
+const isOpen = (t: string, closed: RegExp): boolean => {
+  const bare = String.replace(t, closed, "a")
+  return /(?<![\p{L}\p{N}])"/u.test(bare) || String.split(bare, "{").length > String.split(bare, "}").length
+}
+
+/**
+ * Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. A `\"` is a quote inside a text;
+ * with `plain` it may end the text as well, one whose last character is a `\`, and a line that is whole so is whole.
+ */
+export const lines = (text: string, plain = false): ReadonlyArray<F.Line> =>
+  joinLines(
+    text,
+    (t) =>
+      /["{]/.test(t) && !TEXT.test(t) && isOpen(t, /[\p{L}\p{N}]"+|"(?:[^"\\]|\\.)*"|%%[^\n]*/gsu) &&
+      (!plain || isOpen(t, /[\p{L}\p{N}]"+|"[^"]*"|%%[^\n]*/gu)) && String.split(t, "\n").length <= 50
+  )
 
 /** The keyword and, after it, the direction the layout runs. */
 export const heading = (...words: Array.NonEmptyReadonlyArray<string>): F.Piece<unknown> => ({

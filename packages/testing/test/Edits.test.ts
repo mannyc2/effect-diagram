@@ -5,6 +5,7 @@ import * as Testing from "@effect-diagram/testing/testing"
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as EffectData from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
@@ -23,6 +24,9 @@ const strings = (u: unknown): ReadonlyArray<string> =>
     : []
 /** Whether a string is well-formed UTF-16: `encodeURIComponent` throws on half of a pair. */
 const wellFormed = (s: string) => Result.isSuccess(Result.try(() => encodeURIComponent(s)))
+
+const isFalsified = EffectData.taggedEnum<Arbitrary.CheckResult<ReadonlyArray<Testing.Edit<Model>>, never>>()
+  .$is("Falsified")
 
 const ids = (model: Model) => Array.map(model.nodes, (n) => n.id)
 /** The names a model's lines and boxes give of others that no part has. */
@@ -143,9 +147,29 @@ describe("edits", () => {
       expect(yield* most(0)).toBe(0)
     }))
 
-  it.effect("are none where a model has no part and the type nothing else to set", () =>
+  it.effect("begin by adding a part or setting a field where a model has no part to remove, rename, move or change", () =>
     Effect.gen(function*() {
-      const [first] = yield* Arbitrary.sampleEffect(Testing.edits(Boxes, { nodes: [] }), { count: 1, seed: 3, size: 8 })
-      for (const edit of first ?? []) expect(Result.isSuccess(Data.check(Boxes.schema, edit.model))).toBe(true)
+      const none: Model = { nodes: [] }
+      const runs = yield* Arbitrary.sampleEffect(Testing.edits(Boxes, none), { count: 80, seed: 3, size: 8 })
+      const firsts = Array.flatMap(runs, (run) => Array.take(run, 1))
+      const kinds = Array.dedupe(Array.map(firsts, (edit) => kindOf(none, edit.model)))
+      expect(kinds).toContain("added")
+      // Of the other parts, too, there is none yet: one of them can only have been added.
+      expect(Array.difference(kinds, ["added", "another part", "a field set"])).toEqual([])
+    }))
+
+  it.effect("shrink, where a run of them breaks a property, to the one edit that breaks it", () =>
+    Effect.gen(function*() {
+      const result = yield* Arbitrary.checkEffect(
+        Testing.edits(Boxes, START),
+        (run) => Array.every(run, (edit) => ids(edit.model).includes("a")),
+        { seed: 3, runs: 200 }
+      )
+      const [only, ...more] = isFalsified(result) ? result.shrunkInput : []
+      expect(more).toEqual([])
+      // A change keeps a box's id and a move keeps them all, so this one takes `a` away or gives it another id.
+      const model = only?.model ?? START
+      expect(["removed", "renamed"]).toContain(kindOf(START, model))
+      expect(ids(model)).not.toContain("a")
     }))
 })

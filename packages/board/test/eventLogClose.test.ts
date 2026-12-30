@@ -173,7 +173,26 @@ describe("Board/EventLog, a scope closed straight after an edit", () => {
     }).pipe(Effect.provide(measured)))
 
   /**
-   * The same for edits made before the sync: the store has both, held for it, and the sync is interrupted as its first
+   * The start of a sync, as its end: one begun straight after the edits returns with both in the log, and its board
+   * caught up with what the log had, b's new name for card c.
+   */
+  it.effect("a sync begun straight after the edits has both in the log, and the board caught up, as it returns", () =>
+    Effect.gen(function*() {
+      const a = yield* made("a")
+      const b = yield* made("b")
+      yield* Effect.scoped(Effect.gen(function*() {
+        yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+        yield* b.board.update(named("c", "Sea"))
+      }))
+      for (const edit of EDITS) yield* a.board.update(edit)
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      // b's edit is the log's first.
+      expect(Array.drop(yield* logged, 1)).toEqual(LOGGED)
+      expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(named("c", "Sea")(renamed))
+    }).pipe(Effect.scoped, Effect.provide(inMemory)))
+
+  /**
+   * An interrupt of a sync that writes edits made before it: the store has both, held for it, and the sync is interrupted as its first
    * write waits. The next sync is given nothing to write, so what the first leaves out is in no log for good.
    */
   it.effect("a sync interrupted as it writes the edits held for it ends once both are in the log", () =>

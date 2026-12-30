@@ -422,6 +422,8 @@ export const make = (seams: Seams) =>
       Effect.flatMap(Hubs.bind(hub, own, document, live), (held) => pushed(s, held)),
       () => Effect.andThen(written(outbox), Hubs.unbind(hub, own))
     )
+    // An edit made just before is still on its way to the store: a step before its write ends would only wait.
+    yield* written(outbox)
     yield* hear(s, TxQueue.clear(heard))
     yield* settle(s)
     yield* Effect.forkScoped(Effect.forever(Effect.andThen(hear(s, TxQueue.takeAll(heard)), settle(s))))

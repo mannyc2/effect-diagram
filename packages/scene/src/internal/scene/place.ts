@@ -1,16 +1,19 @@
 /**
  * One scene placed inside another as a group of its own: a character drawn into a film's frame, a prop at its
  * holder's hand. The guest's marks and groups take its id as a prefix, its outermost groups and loose marks hang from
- * one root group with the guest's map, and its named points come along, mapped into the host.
+ * one root group with the guest's map, and its named points come along, mapped into the host. So do its gradients,
+ * patterns and effects, one the host has another of by its name under that prefix too.
  */
 import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import { apply } from "../geometry/affine.ts"
 import * as Ids from "./ids.ts"
 import { matrixOf } from "./outline.ts"
-import type { Defs, Group, Matrix, Placement, Point, Scene } from "./sceneTypes.ts"
+import type { Defs, Group, Matrix, Paint, Placement, Point, Scene } from "./sceneTypes.ts"
 import { chainOf } from "./space.ts"
 
 /** Where a guest goes in its host: the map from its space into the host's, and how opaque it is drawn. */
@@ -33,6 +36,78 @@ export const combineDefs = (first: Defs, second: Defs): Defs => ({
     { effects: { ...first.effects, ...second.effects } })
 })
 
+/** Definitions of one family, by name. */
+type Named<D> = Readonly<Record<string, D>>
+
+/** What a scene draws. */
+type Drawn = Pick<Scene, "marks" | "groups">
+
+/** The names that marks and groups give for what they are painted with. */
+const namesOf = ({ groups = [], marks }: Drawn) => {
+  const paints = Array.map(marks, (m) => m.paint)
+  return {
+    fills: new Set(Array.flatMap(paints, (p) => [p?.fill, p?.stroke])),
+    effects: new Set(Array.flatMap([...paints, ...groups], (p) => Array.ensure(p?.effect ?? [])))
+  }
+}
+
+/** The names of a guest's definitions that are another's in the host. */
+const clashes = <D>(there: Named<D> = {}, own: Named<D> = {}): ReadonlyArray<string> =>
+  Array.filter(Record.keys(own), (name) => Record.has(there, name) && !Equal.equals(there[name], own[name]))
+
+/** Each of `names` with a name under `root` that neither the host nor the guest has. */
+const renamed = (root: string, names: ReadonlyArray<string>, ...held: ReadonlyArray<Named<unknown> | undefined>) => {
+  const taken = new Set(Array.flatMap(held, (defs) => Record.keys(defs ?? {})))
+  return new Map(Array.map(names, (name) => {
+    const own = Ids.apart(taken, Ids.under(root, name))
+    taken.add(own)
+    return [name, own] as const
+  }))
+}
+
+/**
+ * What a guest draws and defines, to go beside what its host defines: a gradient, a pattern or an effect the guest names
+ * that is another's there takes a name under `root`, in the marks and groups that name it too. The guest as it is when
+ * none is, which is the frame a film draws most.
+ */
+const defsApart = (there: Defs, guest: Scene, root: string): Drawn & Pick<Scene, "defs"> => {
+  const { defs = {}, groups, marks } = guest
+  const lost = { fills: clashes(there.fills, defs.fills), effects: clashes(there.effects, defs.effects) }
+  if (lost.fills.length + lost.effects.length === 0) return guest
+  const named = namesOf(guest)
+  const fills = renamed(root, Array.filter(lost.fills, (n) => named.fills.has(n)), there.fills, defs.fills)
+  const effects = renamed(root, Array.filter(lost.effects, (n) => named.effects.has(n)), there.effects, defs.effects)
+  const fill = (name: string) => fills.get(name) ?? name
+  const effect = (name: string) => effects.get(name) ?? name
+  const painted = <P extends Pick<Paint, "effect" | "fill" | "stroke">>(paint: P): P => ({
+    ...paint,
+    ...(paint.fill !== undefined && { fill: fill(paint.fill) }),
+    ...(paint.stroke !== undefined && { stroke: fill(paint.stroke) }),
+    ...(paint.effect !== undefined && {
+      effect: Predicate.isString(paint.effect) ? effect(paint.effect) : Array.map(paint.effect, effect)
+    })
+  })
+  return {
+    marks: Array.map(marks, (m) => (m.paint === undefined ? m : { ...m, paint: painted(m.paint) })),
+    groups: groups && Array.map(groups, painted),
+    defs: {
+      ...(defs.fills && { fills: Record.mapKeys(defs.fills, fill) }),
+      ...(defs.effects && { effects: Record.mapKeys(defs.effects, effect) })
+    }
+  }
+}
+
+/** A host's definitions without those that took a name under `root` for a guest replaced, but any that `left` names. */
+const withoutOwn = (defs: Defs, left: Drawn, root: string): Defs => {
+  const own = (name: string) => Ids.isUnder(root, name)
+  if (!Array.some([...Record.keys(defs.fills ?? {}), ...Record.keys(defs.effects ?? {})], own)) return defs
+  const named = namesOf(left)
+  return {
+    ...(defs.fills && { fills: Record.filter(defs.fills, (_, name) => !own(name) || named.fills.has(name)) }),
+    ...(defs.effects && { effects: Record.filter(defs.effects, (_, name) => !own(name) || named.effects.has(name)) })
+  }
+}
+
 /** The host with the guest placed in it; a guest placed before under the same id is replaced. */
 export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene => {
   const root = placement.id
@@ -47,23 +122,29 @@ export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene
     : Array.filter(hostGroups, (g) => !owned.has(g.id) && Ids.isUnder(root, g.id))
   const ownedPoint = (key: string): boolean =>
     owned.size > 0 && Ids.isUnder(root, key) && !Array.some(siblingRoots, (g) => Ids.isUnder(g.id, key))
+  const left: Drawn & { readonly groups: ReadonlyArray<Group> } = {
+    groups: Array.filter(hostGroups, (g) => !owned.has(g.id)),
+    marks: Array.filter(host.marks, (m) => m.group === undefined || !owned.has(m.group))
+  }
+  const there = owned.size === 0 ? host.defs ?? {} : withoutOwn(host.defs ?? {}, left, root)
+  const own = defsApart(there, guest, root)
   const rootGroup: Group = {
     id: root,
     ...(placement.transform !== undefined && { transform: placement.transform }),
     ...(placement.opacity !== undefined && { opacity: placement.opacity })
   }
   const groups: ReadonlyArray<Group> = [
-    ...Array.filter(hostGroups, (g) => !owned.has(g.id)),
+    ...left.groups,
     rootGroup,
     ...Array.map(
-      guest.groups ?? [],
+      own.groups ?? [],
       (g) => ({ ...g, id: prefix(g.id), parent: g.parent === undefined ? root : prefix(g.parent) })
     )
   ]
   const marks = [
-    ...Array.filter(host.marks, (m) => m.group === undefined || !owned.has(m.group)),
+    ...left.marks,
     ...Array.map(
-      guest.marks,
+      own.marks,
       (m) => ({ ...m, id: prefix(m.id), group: m.group === undefined ? root : prefix(m.group) })
     )
   ]
@@ -77,7 +158,7 @@ export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene
     groups,
     points,
     palette: { ...guest.palette, ...host.palette },
-    ...((host.defs ?? guest.defs) !== undefined && { defs: combineDefs(guest.defs ?? {}, host.defs ?? {}) })
+    ...((host.defs ?? guest.defs) !== undefined && { defs: combineDefs(own.defs ?? {}, there) })
   }
 }
 

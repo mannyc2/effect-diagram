@@ -154,8 +154,9 @@ export const isScene = (u: unknown): u is Scene => Predicate.hasProperty(u, Type
 /**
  * Two sets of defs as one, for `effect/Combiner`'s folds: each family (`fills`, `effects`) merged by name, the
  * second's def of a name replacing the first's, the others of both kept, and a family neither has left out. It is
- * associative, and `{}` changes nothing on either side. `place` puts a host's defs over its guest's this way, and
- * `Look.merge` a later look's over an earlier's; `repaint` keeps the same order, the look's over the scene's own.
+ * associative, and `{}` changes nothing on either side. `place` puts a host's defs over its guest's this way, each the
+ * guest would lose first renamed, and `Look.merge` a later look's over an earlier's; `repaint` keeps the same order, the
+ * look's over the scene's own.
  */
 export const CombinerDefs: Combiner.Combiner<SceneDefs> = /*#__PURE__*/ Combiner.make(Places.combineDefs)
 
@@ -381,10 +382,11 @@ export const repaint: {
 
 /**
  * Checks any scene, whatever drew it, as it is drawn (every group, pose and the camera applied): duplicate ids,
- * groups that loop or that marks name but the scene lacks, see-through groups drawn in more than one run, non-finite
- * numbers, marks outside the scene (those the camera moves may leave it), text over text or over lines, text under
- * `minText` (11 px) as drawn, text outside `safeArea` when given one, press targets under 24 px, and text contrast
- * against what it sits on.
+ * groups that loop or that marks name but the scene lacks, see-through groups drawn in more than one run, pictures no
+ * writer loads, effects the scene does not define, colours that are neither the scene's nor CSS (`Color.rgba`; a call
+ * such as `var(--ink)` passes), of its marks and its defs, non-finite numbers, marks outside the scene (those the camera
+ * moves may leave it), text over text or over lines, text under `minText` (11 px) as drawn, text outside `safeArea` when
+ * given one, press targets under 24 px, and text contrast against what it sits on.
  */
 export const lint: {
   (options?: Lints.LintOptions): (scene: Scene) => ReadonlyArray<Problem.Problem>
@@ -506,8 +508,10 @@ export const move: {
 } = /*#__PURE__*/ dual(2, (mark: Mark, by: Point): Mark => Outlines.move(mark, by.x, by.y))
 /**
  * A scene placed inside another as a group of its own: its marks and groups take the placement's id as a prefix and
- * hang from one root group with the placement's map, and its named points come along, mapped. A scene placed before
- * under the same id is replaced. A character drawn into a film's frame; a prop at its holder's hand.
+ * hang from one root group with the placement's map, and its named points come along, mapped. Its gradients, patterns
+ * and effects come with it: one that is another's by its name in the host takes the prefix too, and one the host has
+ * alike is shared. A token both palettes have is the host's. A scene placed before under the same id is replaced. A
+ * character drawn into a film's frame; a prop at its holder's hand.
  * @stability unstable
  */
 export const place: {

@@ -62,6 +62,9 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       expect(wide.widest).toBeGreaterThan(140)
       expect(wide.widest).toBeLessThanOrEqual(280)
       expect(wide.lines).toBeLessThan(standard.lines)
+      // A narrow wrap is taken as it is: 10 em is 10 em, and 6 is 6.
+      expect(yield* linesAt(10)).toEqual(standard)
+      expect((yield* linesAt(6)).widest).toBeLessThanOrEqual(84)
     }))
 
   it("reads shapes by bracket, by name and by alias, and the seven beyond Mermaid's table", () => {

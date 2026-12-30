@@ -1,12 +1,19 @@
 /**
- * Drawings that fit: forms instead of shrinking, words in any script, drawings longer than the screen, zoom on a
- * board, and edits drawn near the drawing before them. Every example's code runs in test/code.
+ * Drawings that fit: forms instead of shrinking, one page for every width, words in any script, drawings longer than
+ * the screen, zoom on a board, and edits drawn near the drawing before them. Every example's code runs in test/code,
+ * and the page's file in test/guidePrograms.test.ts.
  */
-import { type Guide, page, section, shows, text } from "./guide.ts"
+import { file, type Guide, page, section, shows, text } from "./guide.ts"
+
+export const files = {
+  main: "examples/code/guide-responsive.ts",
+  page: "guides/responsive/page.ts"
+} as const
 
 export const guide: Guide = {
   group: "Drawing",
-  page: () =>
+  files,
+  page: (read) =>
     page({
       id: "responsive",
       title: "Drawings that fit",
@@ -28,6 +35,28 @@ export const guide: Guide = {
           "Where no form fits, the drawing says so: [Check and fix](/guides/check-and-fix#width) shows the " +
             "problems a drawing finds at a width."
         ),
+        section("page", "One page for phones and desktops"),
+        text(
+          "page-what",
+          "To put a drawing on a page, draw every form and write them together: `Svg.responsive` gives one element " +
+            "that shows the form its room fits, with no script. It is a string, so it goes into a file, a template or " +
+            "a server's answer. This program writes a whole page that opens from disk, on a phone and on a desktop, " +
+            "in light and in dark."
+        ),
+        file("page-code", files.page, read),
+        text(
+          "page-how",
+          "- **Every width**: `Diagram.responsive` finds the forms and where each starts. `Svg.responsive` switches " +
+            "between them by the room the drawing has, not by the window's width, and enlarges none past its own size.\n" +
+            "- **Light and dark**: `scheme: \"auto\"` follows the reader's setting. Without it the drawing is light.\n" +
+            "- **The letters**: `font: geist` puts the font in the page, once. The words were measured in it. Without it " +
+            "the reader's own font stands in, squeezed or stretched to the same widths.\n" +
+            "- **The page around it**: the look's `canvas` and `text` are the drawing's own background and words, so the " +
+            "page and the drawing are one surface.\n" +
+            "- **A graphic of your own** ([Visual](/guides/visual)) has no forms of its own: compile it once for each " +
+            "arrangement, and give each the width it starts at."
+        ),
+        file("page-run", files.main, read),
         section("scripts", "Words in any script"),
         text(
           "scripts-what",

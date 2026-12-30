@@ -35,6 +35,7 @@ import * as boardMain from "../examples/code/guide-boards.ts"
 import * as repairMain from "../examples/code/guide-check-and-fix.ts"
 import * as shelvesMain from "../examples/code/guide-dragging.ts"
 import * as reelMain from "../examples/code/guide-motion.ts"
+import * as fitsMain from "../examples/code/guide-responsive.ts"
 import * as cardMain from "../examples/code/guide-visual.ts"
 import * as board from "../guides/boards/board.ts"
 import * as repair from "../guides/check-and-fix/repair.ts"
@@ -71,6 +72,33 @@ const widestText = (scene: Scene.Scene, group: string): number =>
     0,
     Number.max
   )
+
+describe("Drawings that fit: one page for phones and desktops", () => {
+  it.effect("holds a phone's form and a wide one, none past its own width, with the font in it once", () =>
+    Effect.gen(function*() {
+      const { forms, page } = yield* fitsMain.main
+      expect(forms[0]?.from).toBe(320)
+      expect(forms.length).toBeGreaterThan(1)
+      const caps = Array.map([...page.matchAll(/style="max-width:([\d.]+)px"/g)], (m) => m[1])
+      expect(caps).toEqual(Array.map(forms, (f) => `${Number.round(f.scene.width, 2)}`))
+      expect(page.split("@font-face")).toHaveLength(2)
+    }))
+
+  it.effect("stands on the look's own canvas, light and dark, as the drawing does", () =>
+    Effect.gen(function*() {
+      const { page } = yield* fitsMain.main
+      expect(page).toContain(`background: light-dark(${Look.standard.light.canvas}, ${Look.standard.dark?.canvas})`)
+      expect(page).toContain("@media (prefers-color-scheme:dark)")
+    }))
+
+  it.effect("gives a graphic of your own a column to a narrow room and a row to a wide one", () =>
+    Effect.gen(function*() {
+      const { graphic } = yield* fitsMain.main
+      expect(graphic).toContain("@container (width < 720px)")
+      expect(graphic).toContain("@container (min-width:720px)")
+      expect(graphic.split("<svg ")).toHaveLength(3)
+    }))
+})
 
 describe("Graphics of your own: the cards", () => {
   const prose = proseOf("visual")

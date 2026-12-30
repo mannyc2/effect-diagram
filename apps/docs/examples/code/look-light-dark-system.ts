@@ -1,6 +1,6 @@
 // One drawing, painted three ways. A scene carries both palettes, light and dark, as colour tokens; the writer
-// picks one (`scheme: "light"` or `"dark"`) or leaves it to the reader (`"auto"`: each colour a CSS `light-dark()`,
-// so the page's `color-scheme` and the reader's setting decide). Nothing is laid out again for either.
+// picks one (`scheme: "light"` or `"dark"`) or leaves it to the reader (`"auto"`: both palettes, switched by
+// `prefers-color-scheme`). Nothing is laid out again for either.
 import * as Svg from "effect-diagram/Svg"
 import * as Option from "effect/Option"
 import * as String from "effect/String"

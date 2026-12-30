@@ -382,36 +382,3 @@ layer(Testing.TestTextMetrics.layer())("a Sankey diagram's bands", (it) => {
       }
     }))
 })
-
-// LOADER, for one run only
-try { await import("./QuadrantPoints.test.ts") } catch (e) { it("loads QuadrantPoints", () => { throw e }) }
-try { await import("./RadarScale.test.ts") } catch (e) { it("loads RadarScale", () => { throw e }) }
-try { await import("./PieSlices.test.ts") } catch (e) { it("loads PieSlices", () => { throw e }) }
-try { await import("./TimelinePeriods.test.ts") } catch (e) { it("loads TimelinePeriods", () => { throw e }) }
-try { await import("./JourneyScores.test.ts") } catch (e) { it("loads JourneyScores", () => { throw e }) }
-try { await import("./AgentSteps.test.ts") } catch (e) { it("loads AgentSteps", () => { throw e }) }
-try { await import("./ArchitectureSides.test.ts") } catch (e) { it("loads ArchitectureSides", () => { throw e }) }
-try { await import("./BlockCells.test.ts") } catch (e) { it("loads BlockCells", () => { throw e }) }
-try { await import("./C4Calls.test.ts") } catch (e) { it("loads C4Calls", () => { throw e }) }
-try { await import("./ClassMembers.test.ts") } catch (e) { it("loads ClassMembers", () => { throw e }) }
-try { await import("./CynefinDomains.test.ts") } catch (e) { it("loads CynefinDomains", () => { throw e }) }
-try { await import("./ErRows.test.ts") } catch (e) { it("loads ErRows", () => { throw e }) }
-try { await import("./EventFrames.test.ts") } catch (e) { it("loads EventFrames", () => { throw e }) }
-try { await import("./FlowchartLines.test.ts") } catch (e) { it("loads FlowchartLines", () => { throw e }) }
-try { await import("./GitHistory.test.ts") } catch (e) { it("loads GitHistory", () => { throw e }) }
-try { await import("./KanbanCards.test.ts") } catch (e) { it("loads KanbanCards", () => { throw e }) }
-try { await import("./MindmapIdeas.test.ts") } catch (e) { it("loads MindmapIdeas", () => { throw e }) }
-try { await import("./PacketBits.test.ts") } catch (e) { it("loads PacketBits", () => { throw e }) }
-try { await import("./RailroadRules.test.ts") } catch (e) { it("loads RailroadRules", () => { throw e }) }
-try { await import("./RequirementFields.test.ts") } catch (e) { it("loads RequirementFields", () => { throw e }) }
-try { await import("./SequenceLanes.test.ts") } catch (e) { it("loads SequenceLanes", () => { throw e }) }
-try { await import("./SequenceList.test.ts") } catch (e) { it("loads SequenceList", () => { throw e }) }
-try { await import("./SequenceSteps.test.ts") } catch (e) { it("loads SequenceSteps", () => { throw e }) }
-try { await import("./SequenceText.test.ts") } catch (e) { it("loads SequenceText", () => { throw e }) }
-try { await import("./StateScopes.test.ts") } catch (e) { it("loads StateScopes", () => { throw e }) }
-try { await import("./SwimlaneBands.test.ts") } catch (e) { it("loads SwimlaneBands", () => { throw e }) }
-try { await import("./TreeEntries.test.ts") } catch (e) { it("loads TreeEntries", () => { throw e }) }
-try { await import("./TreemapCells.test.ts") } catch (e) { it("loads TreemapCells", () => { throw e }) }
-try { await import("./UseCaseLines.test.ts") } catch (e) { it("loads UseCaseLines", () => { throw e }) }
-try { await import("./VennRegions.test.ts") } catch (e) { it("loads VennRegions", () => { throw e }) }
-try { await import("./WardleyPlaces.test.ts") } catch (e) { it("loads WardleyPlaces", () => { throw e }) }

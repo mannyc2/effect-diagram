@@ -6,7 +6,7 @@
  * compaction and rejection (`EventLogSync`), each round of it a span. Every count is checked against what the board,
  * the log and the spans show apart from the sink; with no sink, the boards and the log end as they did.
  *
- * The kanban boards of `board/kit.ts` (the commit core's tests) and `board/eventLog.test.ts`'s scenario
+ * The kanban boards of `board/kit.ts` (the commit core's tests) and the event log's scenario
  * (`laws/kanbanSync.ts`) are reused, and the flowchart of `board/flow.ts`.
  */
 import { describe, expect, it } from "@effect/vitest"
@@ -504,7 +504,7 @@ const watched = <A, E, R>(
   })
 
 /**
- * The scenario of `board/eventLog.test.ts`: a and b each make two edits before either syncs, then b syncs and a, and
+ * The scenario of `laws/kanbanSync.ts`: a and b each make two edits before either syncs, then b syncs and a, and
  * both end at the model replayed in time order (b's move refused); then the log replays, compacting the document. The
  * boards' models, and the log's entries before the replay. b's sync starts in a span of the test's.
  */

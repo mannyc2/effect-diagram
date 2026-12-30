@@ -285,18 +285,31 @@ describe("Svg.toCss and Svg.responsive", () => {
       scene: { ...wide, fit: { ...wide.fit, scale: 0.5 } }
     }])
     const caps = Array.fromIterable(
-      html.matchAll(/<div class="ed-r[^"]*" style="max-width:([\d.]+)px"><svg [^>]*width="100%"/g)
+      String.matchAll(html, /<div class="ed-r[^"]*" style="max-width:([\d.]+)px"><svg [^>]*width="100%"/g)
     )
     // The second, half its size at the width it starts at, may grow back to its own 640.
     expect(Array.map(caps, (m) => m[1])).toEqual([`${phone.width}`, "640"])
   })
 
+  it("lets the gaps between a monospaced face's letters give where another face stands in, and not the letters", () => {
+    const adjusts = (family: string) =>
+      Array.map(
+        Array.fromIterable(
+          String.matchAll(Svg.write(drawing(1, Look.standard, family, "red")), /lengthAdjust="(\w+)"/g)
+        ),
+        (m) => m[1]
+      )
+    // The drawing has two texts of a line each.
+    expect(adjusts("JetBrains Mono")).toEqual(["spacing", "spacing"])
+    expect(adjusts("Geist ED")).toEqual(["spacingAndGlyphs", "spacingAndGlyphs"])
+  })
+
   it("embeds the font data it is given once, whatever the number of forms", () => {
     const forms = Array.map([0, 400, 800], (from) => ({ from, scene: drawing(1, Look.standard, "Geist ED", "red") }))
     const html = Svg.responsive(forms, { font: Geist.geist })
-    expect(html.split("@font-face")).toHaveLength(2)
+    expect(String.split(html, "@font-face")).toHaveLength(2)
     // Each form still names the face it is measured in.
-    expect(html.split("--ed-face:")).toHaveLength(4)
+    expect(String.split(html, "--ed-face:")).toHaveLength(4)
   })
 
   it("hardens CSS values, font.src, XML 1.0 forbidden chars, facesOf styles, and responsive ids (S1, S2, S9)", () => {

@@ -154,8 +154,11 @@ export const countedOver = <M, E, R>(
     ? counted(law, why, run)
     : Effect.suspend(() => run({ checked: 0 }))
 
-/** A thrown value in one line. */
-export const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : globalThis.String(e))
+/** A thrown value in one line: what a Schema's own code threw, not the error its parser wraps that in. */
+export const thrown = (e: unknown): string => {
+  const from = e instanceof Error && Cause.isCause(e.cause) ? Cause.squash(e.cause) : e
+  return from instanceof Error ? `${from.name}: ${from.message}` : globalThis.String(from)
+}
 
 /** Spans without a captured stack: each would cost an Error a check, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const

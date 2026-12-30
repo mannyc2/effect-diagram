@@ -3,7 +3,7 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Effect from "effect/Effect"
-import { riso } from "../looks.ts"
+import { riso } from "../src/looks.ts"
 
 const week: Kanban = {
   columns: [{ id: "todo", name: "To do" }, { id: "done", name: "Done" }],

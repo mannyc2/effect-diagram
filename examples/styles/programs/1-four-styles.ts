@@ -5,7 +5,7 @@ import * as Svg from "effect-diagram/Svg"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
-import { all } from "../looks.ts"
+import { all } from "../src/looks.ts"
 
 const order: Flowchart = {
   nodes: [

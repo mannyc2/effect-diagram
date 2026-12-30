@@ -34,21 +34,22 @@ const LIGHT: Readonly<Record<Light, number>> = { lit: -0.14, plain: 0, shade: 0.
 const STEPS = 12
 const PITCH = 5
 
-const ANGLES = Array.dedupe(Array.map(Record.values(TONES), ([, angle]) => angle))
+const ANGLES = /*#__PURE__*/ (() => Array.dedupe(Array.map(Record.values(TONES), ([, angle]) => angle)))()
 /** Lines at each angle, from a hair to nearly touching. */
-const cuts: Record<string, Scene.FillDef> = Record.fromEntries(
-  Array.flatMap(ANGLES, (angle) =>
-    Array.makeBy(STEPS - 1, (i) =>
-      [`cut${angle}/${i + 1}`, {
-        _tag: "Pattern",
-        kind: "hatch",
-        size: PITCH,
-        color: "ink",
-        background: "canvas",
-        angle,
-        strokeWidth: 0.35 + ((i + 1) / STEPS) * PITCH * 0.86
-      }] as const))
-)
+const cuts: Record<string, Scene.FillDef> = /*#__PURE__*/ (() =>
+  Record.fromEntries(
+    Array.flatMap(ANGLES, (angle) =>
+      Array.makeBy(STEPS - 1, (i) =>
+        [`cut${angle}/${i + 1}`, {
+          _tag: "Pattern",
+          kind: "hatch",
+          size: PITCH,
+          color: "ink",
+          background: "canvas",
+          angle,
+          strokeWidth: 0.35 + ((i + 1) / STEPS) * PITCH * 0.86
+        }] as const))
+  ))()
 const cut = (tone: number, angle: number): string => {
   const step = Math.round(Number.clamp(tone, { minimum: 0, maximum: 1 }) * STEPS)
   return step === 0 ? "canvas" : step >= STEPS ? "ink" : `cut${angle}/${step}`
@@ -91,98 +92,99 @@ export const stamp = ({ height, width }: Scene.Size): Scene.Coats => {
   return [{ name: "mat", fill: "mat", outline: { ...outline, fillRule: "nonzero" } }]
 }
 
-export const engraved: Look.Look = Look.merge(Look.standard, {
-  name: "engraved",
-  // The typeface stays the built-in one, whose tables every program has: an app merges its own (`metrics.font`).
-  light: { canvas: PAPER },
-  dark: { canvas: INK },
-  motion: {
-    reveal: { _tag: "Pose", wipe: "right", opacity: 1, easing: "ease-in-out" },
-    travel: "ease-in-out",
-    easing: "ease-out"
-  },
-  finish: {
-    // Drawn for a film 1280 px wide; finer than this, a screen can't keep the lines apart.
-    scale: 0.55,
-    colors: {
-      ink: { light: INK, dark: PAPER },
-      canvas: { light: PAPER, dark: INK },
-      mat: { light: "#d9cfb4", dark: "#12302a" },
-      half: { light: "#66816f", dark: "#a9bba6" },
-      faint: { light: "#cdd1bd", dark: "#426a5b" },
-      // The one other colour a stamp ever gets: its postmark.
-      postmark: { light: "#a03328", dark: "#f3b3a4" }
+export const engraved: Look.Look = /*#__PURE__*/ (() =>
+  Look.merge(Look.standard, {
+    name: "engraved",
+    // The typeface stays the built-in one, whose tables every program has: an app merges its own (`metrics.font`).
+    light: { canvas: PAPER },
+    dark: { canvas: INK },
+    motion: {
+      reveal: { _tag: "Pose", wipe: "right", opacity: 1, easing: "ease-in-out" },
+      travel: "ease-in-out",
+      easing: "ease-out"
     },
-    defs: {
-      fills: {
-        ...cuts,
-        sky: {
-          _tag: "Pattern",
-          kind: "hatch",
-          size: 7,
-          color: "ink",
-          background: "canvas",
-          angle: 0,
-          strokeWidth: 0.55,
-          opacity: 0.5
-        },
-        dotted: { _tag: "Pattern", kind: "dots", size: 7, color: "ink", background: "canvas" },
-        crossed: { _tag: "Pattern", kind: "cross", size: 7, color: "ink", background: "canvas", strokeWidth: 1.2 },
-        banded: { _tag: "Pattern", kind: "stripes", size: 13, color: "ink", background: "canvas", angle: -45 }
-      }
-    },
-    surfaces: {
-      ...Record.map(TONES, ([tone, angle], name) => engrave(tone, angle, name === "cloud" ? 1 : 1.8)),
-      // A diagram's own: a card is bare paper with an outline, and what is set apart is ruled very lightly.
-      surface: engrave(0, 0),
-      canvas: "canvas",
-      subtle: engrave(0.09, 0, 0.9),
-      muted: engrave(0.16, 90, 0.9),
-      accentTint: engrave(0.16, 45),
-      dangerTint: engrave(0.16, 45),
-      warning: inked("banded"),
-      success: engrave(0.3, 60)
-    },
-    // Next to each other they differ in darkness, and those as dark as each other in how they are cut.
-    series: Array.map(
-      ["dotted", cut(0.34, -45), cut(0.5, 90), "banded", cut(0.66, 45), cut(0.16, 0), "crossed", "ink"],
-      inked
-    ),
-    tones: Array.makeBy(8, (i) => [{
-      fill: i === 0 ? "canvas" : cut(0.12 + (i / 7) * 0.88, 45),
-      stroke: "ink",
-      strokeWidth: 0.4
-    }]),
-    line: {
-      stroke: "ink",
-      widths: [0.9, 1.8, 4.2],
-      cap: "round",
-      of: {
-        // On what is dark, a line of what is light is paper left bare.
-        ...Record.map(Record.filter(TONES, ([tone]) => tone < 0.3), () => "canvas"),
-        accent: "ink",
-        danger: "postmark",
-        warning: "postmark",
-        success: "ink",
-        grid: "faint"
+    finish: {
+      // Drawn for a film 1280 px wide; finer than this, a screen can't keep the lines apart.
+      scale: 0.55,
+      colors: {
+        ink: { light: INK, dark: PAPER },
+        canvas: { light: PAPER, dark: INK },
+        mat: { light: "#d9cfb4", dark: "#12302a" },
+        half: { light: "#66816f", dark: "#a9bba6" },
+        faint: { light: "#cdd1bd", dark: "#426a5b" },
+        // The one other colour a stamp ever gets: its postmark.
+        postmark: { light: "#a03328", dark: "#f3b3a4" }
       },
-      series: [
-        { stroke: "ink", dash: [3, 7] },
-        { stroke: "half", dash: [3, 7] },
-        { stroke: "ink", dash: [14, 8] },
-        { stroke: "ink", dash: [18, 6, 3, 6] },
-        { stroke: "half", dash: [18, 6, 3, 6] },
-        { stroke: "half" },
-        { stroke: "half", dash: [14, 8] },
-        { stroke: "ink" }
-      ]
-    },
-    words: {
-      fill: ["ink", "canvas"],
-      plate: "canvas",
-      // Solid like the ink, but a tyre or a strap is no sign: words on it get a label.
-      on: { rubber: { fill: "ink", plate: "canvas" } }
-    },
-    sheet: "canvas"
-  }
-})
+      defs: {
+        fills: {
+          ...cuts,
+          sky: {
+            _tag: "Pattern",
+            kind: "hatch",
+            size: 7,
+            color: "ink",
+            background: "canvas",
+            angle: 0,
+            strokeWidth: 0.55,
+            opacity: 0.5
+          },
+          dotted: { _tag: "Pattern", kind: "dots", size: 7, color: "ink", background: "canvas" },
+          crossed: { _tag: "Pattern", kind: "cross", size: 7, color: "ink", background: "canvas", strokeWidth: 1.2 },
+          banded: { _tag: "Pattern", kind: "stripes", size: 13, color: "ink", background: "canvas", angle: -45 }
+        }
+      },
+      surfaces: {
+        ...Record.map(TONES, ([tone, angle], name) => engrave(tone, angle, name === "cloud" ? 1 : 1.8)),
+        // A diagram's own: a card is bare paper with an outline, and what is set apart is ruled very lightly.
+        surface: engrave(0, 0),
+        canvas: "canvas",
+        subtle: engrave(0.09, 0, 0.9),
+        muted: engrave(0.16, 90, 0.9),
+        accentTint: engrave(0.16, 45),
+        dangerTint: engrave(0.16, 45),
+        warning: inked("banded"),
+        success: engrave(0.3, 60)
+      },
+      // Next to each other they differ in darkness, and those as dark as each other in how they are cut.
+      series: Array.map(
+        ["dotted", cut(0.34, -45), cut(0.5, 90), "banded", cut(0.66, 45), cut(0.16, 0), "crossed", "ink"],
+        inked
+      ),
+      tones: Array.makeBy(8, (i) => [{
+        fill: i === 0 ? "canvas" : cut(0.12 + (i / 7) * 0.88, 45),
+        stroke: "ink",
+        strokeWidth: 0.4
+      }]),
+      line: {
+        stroke: "ink",
+        widths: [0.9, 1.8, 4.2],
+        cap: "round",
+        of: {
+          // On what is dark, a line of what is light is paper left bare.
+          ...Record.map(Record.filter(TONES, ([tone]) => tone < 0.3), () => "canvas"),
+          accent: "ink",
+          danger: "postmark",
+          warning: "postmark",
+          success: "ink",
+          grid: "faint"
+        },
+        series: [
+          { stroke: "ink", dash: [3, 7] },
+          { stroke: "half", dash: [3, 7] },
+          { stroke: "ink", dash: [14, 8] },
+          { stroke: "ink", dash: [18, 6, 3, 6] },
+          { stroke: "half", dash: [18, 6, 3, 6] },
+          { stroke: "half" },
+          { stroke: "half", dash: [14, 8] },
+          { stroke: "ink" }
+        ]
+      },
+      words: {
+        fill: ["ink", "canvas"],
+        plate: "canvas",
+        // Solid like the ink, but a tyre or a strap is no sign: words on it get a label.
+        on: { rubber: { fill: "ink", plate: "canvas" } }
+      },
+      sheet: "canvas"
+    }
+  }))()

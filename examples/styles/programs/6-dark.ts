@@ -2,7 +2,7 @@
 import * as Look from "effect-diagram/Look"
 import * as Svg from "effect-diagram/Svg"
 import * as Effect from "effect/Effect"
-import { poster } from "../looks.ts"
+import { poster } from "../src/looks.ts"
 import { road } from "./2-one-truck-two-scenes.ts"
 
 export const dayAndNight = road.pipe(

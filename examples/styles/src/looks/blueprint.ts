@@ -73,90 +73,91 @@ export const border = ({ height, width }: Scene.Size): Scene.Coats => [
   { name: "rule", stroke: "soft", strokeWidth: 1.4, outline: Shape.outline(box(18, 18, width - 36, height - 36)) }
 ]
 
-export const blueprint: Look.Look = Look.merge(Look.standard, {
-  name: "blueprint",
-  // The typeface stays the built-in one, whose tables every program has: an app merges its own (`metrics.font`).
-  // Pale on dark by day too, so its colours by name are those of the standard dark palette.
-  light: { ...Look.standard.dark, canvas: SHEET, text: LINE },
-  dark: { canvas: "#0a2340" },
-  motion: {
-    reveal: { _tag: "Pose", draw: true, easing: "ease-in-out" },
-    travel: "linear",
-    easing: "ease-out"
-  },
-  finish: {
-    // Drawn for a film 1280 px wide; a diagram's words and lines are about half as big.
-    scale: 0.55,
-    colors: {
-      canvas: { light: SHEET, dark: "#0a2340" },
-      line: { light: LINE, dark: "#dcebfd" },
-      soft: { light: "#9cc3e6", dark: "#86aed3" },
-      mark: { light: "#ffd166", dark: "#f7cb63" },
-      aqua: { light: "#7fd8ff", dark: "#74c9ef" },
-      coral: { light: "#ffab98", dark: "#f39d8a" },
-      mint: { light: "#93e6b8", dark: "#86d6aa" },
-      lilac: { light: "#cdbdff", dark: "#bdaef0" },
-      "wash-lit": { light: "#1b4c7c", dark: "#0f2f54" },
-      "wash-shade": { light: "#103556", dark: "#071a31" },
-      solid: { light: "#0c2947", dark: "#040f1e" },
-      pencil: { light: "#6b9ccb", dark: "#5583b0" },
-      "grid-small": { light: "#2a5c8d", dark: "#173a61" },
-      "grid-large": { light: "#3f74a8", dark: "#24507d" },
-      rule: { light: "#2f6496", dark: "#1d466f" }
+export const blueprint: Look.Look = /*#__PURE__*/ (() =>
+  Look.merge(Look.standard, {
+    name: "blueprint",
+    // The typeface stays the built-in one, whose tables every program has: an app merges its own (`metrics.font`).
+    // Pale on dark by day too, so its colours by name are those of the standard dark palette.
+    light: { ...Look.standard.dark, canvas: SHEET, text: LINE },
+    dark: { canvas: "#0a2340" },
+    motion: {
+      reveal: { _tag: "Pose", draw: true, easing: "ease-in-out" },
+      travel: "linear",
+      easing: "ease-out"
     },
-    defs: {
-      fills: {
-        small: { _tag: "Pattern", kind: "grid", size: 20, color: "grid-small", strokeWidth: 0.6 },
-        large: { _tag: "Pattern", kind: "grid", size: 100, color: "grid-large", strokeWidth: 1 },
-        close: hatch(6, 45, "soft", 0.9),
-        wide: hatch(11, 45, "pencil"),
-        level: hatch(7, 0, "pencil"),
-        ...Record.fromEntries(Array.map(SERIES, ([color, fill], i) => [`series${i + 1}`, fill(color)] as const))
-      }
-    },
-    surfaces: {
-      ...Record.map(HATCHED, (fill, name) =>
-        lights((light) =>
-          outlined(
-            fill ?? WASH[light],
-            name === "accent" ? "mark" : name === "cloud" || name === "ground" ? "soft" : "line",
-            name === "cloud" ? { dash: [8, 6] } : {}
-          )
-        )),
-      // A diagram's own: a card is an outline over the grid, and what is set apart is a wash with a quieter one.
-      surface: lights((light) => outlined(WASH[light])),
-      canvas: "canvas",
-      subtle: outlined("wash-lit", "pencil", { strokeWidth: 1.2 }),
-      muted: outlined("wash-shade", "soft", { strokeWidth: 1.2 }),
-      accentTint: outlined("wash-shade", "mark", { strokeWidth: 1.2 }),
-      danger: outlined("wash-shade", "coral"),
-      dangerTint: outlined("wash-shade", "coral", { strokeWidth: 1.2 }),
-      warning: outlined("wash-shade", "mark", { dash: [8, 6] }),
-      success: outlined("wash-shade", "mint")
-    },
-    series: Array.map(SERIES, ([color], i) => outlined(`series${i + 1}`, color)),
-    tones: Array.makeBy(8, (i) =>
-      i === 0
-        ? [{ fill: "canvas", stroke: "rule", strokeWidth: 0.8 }]
-        : [{ fill: "line", opacity: 0.14 + (i / 7) * 0.86 }]),
-    line: {
-      stroke: "line",
-      widths: [1, 1.8, 3.4],
-      cap: "round",
-      of: { accent: "mark", danger: "coral", warning: "mark", success: "mint", grid: "rule" },
-      series: [
-        { stroke: "lilac", dash: [14, 8] },
-        { stroke: "soft", dash: [14, 8] },
-        { stroke: "coral" },
-        { stroke: "line", dash: [3, 7] },
-        { stroke: "line", dash: [14, 8] },
-        { stroke: "aqua" },
-        { stroke: "mint" },
-        { stroke: "mark", dash: [14, 8] }
-      ]
-    },
-    // Pale first here, for the sheet is dark; the sheet's own colour is for words on something filled with lines' white.
-    words: { fill: ["line", "canvas"], soft: ["soft", "line", "canvas"], plate: "canvas" },
-    sheet: [{ name: "blue", fill: "canvas" }, { name: "small", fill: "small" }, { name: "large", fill: "large" }]
-  }
-})
+    finish: {
+      // Drawn for a film 1280 px wide; a diagram's words and lines are about half as big.
+      scale: 0.55,
+      colors: {
+        canvas: { light: SHEET, dark: "#0a2340" },
+        line: { light: LINE, dark: "#dcebfd" },
+        soft: { light: "#9cc3e6", dark: "#86aed3" },
+        mark: { light: "#ffd166", dark: "#f7cb63" },
+        aqua: { light: "#7fd8ff", dark: "#74c9ef" },
+        coral: { light: "#ffab98", dark: "#f39d8a" },
+        mint: { light: "#93e6b8", dark: "#86d6aa" },
+        lilac: { light: "#cdbdff", dark: "#bdaef0" },
+        "wash-lit": { light: "#1b4c7c", dark: "#0f2f54" },
+        "wash-shade": { light: "#103556", dark: "#071a31" },
+        solid: { light: "#0c2947", dark: "#040f1e" },
+        pencil: { light: "#6b9ccb", dark: "#5583b0" },
+        "grid-small": { light: "#2a5c8d", dark: "#173a61" },
+        "grid-large": { light: "#3f74a8", dark: "#24507d" },
+        rule: { light: "#2f6496", dark: "#1d466f" }
+      },
+      defs: {
+        fills: {
+          small: { _tag: "Pattern", kind: "grid", size: 20, color: "grid-small", strokeWidth: 0.6 },
+          large: { _tag: "Pattern", kind: "grid", size: 100, color: "grid-large", strokeWidth: 1 },
+          close: hatch(6, 45, "soft", 0.9),
+          wide: hatch(11, 45, "pencil"),
+          level: hatch(7, 0, "pencil"),
+          ...Record.fromEntries(Array.map(SERIES, ([color, fill], i) => [`series${i + 1}`, fill(color)] as const))
+        }
+      },
+      surfaces: {
+        ...Record.map(HATCHED, (fill, name) =>
+          lights((light) =>
+            outlined(
+              fill ?? WASH[light],
+              name === "accent" ? "mark" : name === "cloud" || name === "ground" ? "soft" : "line",
+              name === "cloud" ? { dash: [8, 6] } : {}
+            )
+          )),
+        // A diagram's own: a card is an outline over the grid, and what is set apart is a wash with a quieter one.
+        surface: lights((light) => outlined(WASH[light])),
+        canvas: "canvas",
+        subtle: outlined("wash-lit", "pencil", { strokeWidth: 1.2 }),
+        muted: outlined("wash-shade", "soft", { strokeWidth: 1.2 }),
+        accentTint: outlined("wash-shade", "mark", { strokeWidth: 1.2 }),
+        danger: outlined("wash-shade", "coral"),
+        dangerTint: outlined("wash-shade", "coral", { strokeWidth: 1.2 }),
+        warning: outlined("wash-shade", "mark", { dash: [8, 6] }),
+        success: outlined("wash-shade", "mint")
+      },
+      series: Array.map(SERIES, ([color], i) => outlined(`series${i + 1}`, color)),
+      tones: Array.makeBy(8, (i) =>
+        i === 0
+          ? [{ fill: "canvas", stroke: "rule", strokeWidth: 0.8 }]
+          : [{ fill: "line", opacity: 0.14 + (i / 7) * 0.86 }]),
+      line: {
+        stroke: "line",
+        widths: [1, 1.8, 3.4],
+        cap: "round",
+        of: { accent: "mark", danger: "coral", warning: "mark", success: "mint", grid: "rule" },
+        series: [
+          { stroke: "lilac", dash: [14, 8] },
+          { stroke: "soft", dash: [14, 8] },
+          { stroke: "coral" },
+          { stroke: "line", dash: [3, 7] },
+          { stroke: "line", dash: [14, 8] },
+          { stroke: "aqua" },
+          { stroke: "mint" },
+          { stroke: "mark", dash: [14, 8] }
+        ]
+      },
+      // Pale first here, for the sheet is dark; the sheet's own colour is for words on something filled with lines' white.
+      words: { fill: ["line", "canvas"], soft: ["soft", "line", "canvas"], plate: "canvas" },
+      sheet: [{ name: "blue", fill: "canvas" }, { name: "small", fill: "small" }, { name: "large", fill: "large" }]
+    }
+  }))()

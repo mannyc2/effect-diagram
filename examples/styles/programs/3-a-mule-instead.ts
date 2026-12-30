@@ -1,8 +1,8 @@
 /** A mule in the truck's place, the scene untouched: it asks for a `Carrier`, and only for where its load sits. */
 import * as Shape from "effect-diagram/Shape"
 import * as Effect from "effect/Effect"
-import { Carrier, mule, parcel, truck } from "../cast.ts"
-import { box } from "../forms.ts"
+import { Carrier, mule, parcel, truck } from "../src/cast.ts"
+import { box } from "../src/forms.ts"
 
 export const delivery = Effect.gen(function*() {
   const carrier = yield* Carrier

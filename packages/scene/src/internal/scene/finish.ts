@@ -29,7 +29,7 @@ type Hues = readonly [light: string, dark: string]
 // ── What a surface is ────────────────────────────────────────────────────────
 
 /** The look's colours that are drawn as lines are, whatever they fill: an arrowhead, a dot, a bar of a barcode. */
-const LINES: ReadonlySet<string> = new Set(["border", "edge", "strong", "text", "text2", "grid"])
+const LINES: ReadonlySet<string> = /*#__PURE__*/ new Set(["border", "edge", "strong", "text", "text2", "grid"])
 
 /** The look's colours that say the same thing as another, for a finish that has a row for that one only. */
 const SAME: Readonly<Record<string, string>> = {
@@ -530,7 +530,7 @@ const SHEET = "canvas"
 const MIXED = "~mixed"
 const CLEAR = "~clear"
 
-const readers = new WeakMap<Finish, WeakMap<Palette, ReturnType<typeof reader>>>()
+const readers = /*#__PURE__*/ new WeakMap<Finish, WeakMap<Palette, ReturnType<typeof reader>>>()
 const readerOf = (finish: Finish, palette: Palette) => {
   const own = readers.get(finish) ?? new WeakMap<Palette, ReturnType<typeof reader>>()
   readers.set(finish, own)
@@ -539,7 +539,7 @@ const readerOf = (finish: Finish, palette: Palette) => {
   return known
 }
 
-const wholes = new WeakMap<
+const wholes = /*#__PURE__*/ new WeakMap<
   ReturnType<typeof reader>,
   Map<string, readonly [ReadonlyArray<Mark>, ReadonlyArray<Mark>]>
 >()

@@ -43,7 +43,7 @@ const byNight = (light: string): Scene.Swatch => ({ light, dark: night(light) })
 const always = (light: string): Scene.Swatch => ({ light, dark: light })
 
 /** `kraft`, `kraft-lit` and `kraft-shade`, and so on. The accent glows at night, and what is ink turns pale. */
-const materials: Record<string, Scene.Swatch> = {
+const materials: Record<string, Scene.Swatch> = /*#__PURE__*/ (() => ({
   ...Record.fromEntries(Array.flatMap(Record.toEntries(COLOURS), ([name, [lit, plain, shade]]) => {
     const swatch = name === "accent" ? always : byNight
     return [[`${name}-lit`, swatch(lit)], [name, swatch(plain)], [`${name}-shade`, swatch(shade)]] as const
@@ -51,7 +51,7 @@ const materials: Record<string, Scene.Swatch> = {
   "ink-lit": { light: COLOURS.ink[0], dark: "#ffffff" },
   ink: { light: NAVY, dark: CREAM },
   "ink-shade": { light: COLOURS.ink[2], dark: "#d9cdb2" }
-}
+}))()
 
 /** What tells things apart that are only different: strong on the day's sky and on the night's. */
 const SERIES: Record<string, Scene.Swatch> = {
@@ -79,119 +79,120 @@ const RAMP: ReadonlyArray<Scene.Swatch> = [
 const ramp = (share: number) =>
   share === 0 ? "ramp0" : `ramp${Math.min(RAMP.length, Math.floor(share * RAMP.length) + 1)}`
 
-export const poster: Look.Look = Look.merge(Look.standard, {
-  name: "poster",
-  // The typeface stays the built-in one, whose tables every program has: an app merges its own (`metrics.font`).
-  light: { canvas: "#fbeed2" },
-  dark: { canvas: "#1a2338" },
-  motion: {
-    reveal: {
-      _tag: "Pose",
-      from: { y: 36 },
-      easing: { _tag: "Spring", frequency: 2.4, damping: 0.62, velocity: 0 },
-      fade: 0.3
-    },
-    travel: "ease-in-out",
-    easing: { _tag: "Spring", frequency: 2.2, damping: 0.6, velocity: 0 }
-  },
-  finish: {
-    // Drawn for a film 1280 px wide; a diagram's words and lines are about half as big.
-    scale: 0.5,
-    colors: {
-      ...materials,
-      ...SERIES,
-      ...Record.fromEntries(Array.map(RAMP, (swatch, i) => [`ramp${i + 1}`, swatch] as const)),
-      ramp0: { light: "#f3dcae", dark: "#2a334c" },
-      canvas: { light: "#fbeed2", dark: "#1a2338" },
-      "sky-top": { light: "#f3c98b", dark: "#10172a" },
-      "sky-middle": { light: "#f9e3b6", dark: "#162036" },
-      card: { light: "#fffaf0", dark: "#3a4a68" },
-      "card-shadow": { light: "#a26a33", dark: "#0a0f1c" },
-      sand: { light: "#e9bd7a", dark: "#26324e" },
-      dune: { light: "#dba75f", dark: "#2f3e5e" },
-      blush: { light: "#f8cfae", dark: "#6e3322" },
-      rule: { light: "#e3c48e", dark: "#3c4866" },
-      glow: { light: COLOURS.accent[1], dark: "#f5835c" },
-      bright: always(CREAM),
-      deep: always(NAVY),
-      turned: { light: CREAM, dark: NAVY },
-      quiet: { light: "#6a4a2c", dark: "#f0e2c8" },
-      "quiet-bright": always("#f3d3b0")
-    },
-    defs: {
-      fills: {
-        sky: {
-          _tag: "LinearGradient",
-          angle: 90,
-          stops: [{ offset: 0, color: "sky-top" }, { offset: 0.55, color: "sky-middle" }, {
-            offset: 1,
-            color: "canvas"
-          }]
-        },
-        turn: {
-          _tag: "LinearGradient",
-          angle: 0,
-          stops: [{ offset: 0, color: NAVY, opacity: 0 }, { offset: 1, color: NAVY, opacity: 0.16 }]
-        }
-      }
-    },
-    surfaces: {
-      ...Record.map(COLOURS, (_, name) =>
-        lights((light) =>
-          light === "plain"
-            ? name === "paper" || name === "ink" ? name : [{ fill: name }, { name: "turn", fill: "turn" }]
-            : `${name}-${light}`
-        )),
-      // A diagram's own: a card is paper on the shadow it throws, since nothing here has an outline.
-      surface: [{ name: "shadow", fill: "card-shadow", shift: [5, 7] }, { name: "face", fill: "card" }],
-      canvas: "canvas",
-      subtle: "sand",
-      muted: "dune",
-      accentTint: "blush",
-      danger: "brick",
-      dangerTint: "blush",
-      warning: "apricot",
-      success: "moss"
-    },
-    // Neighbours differ. Brick and ink, near the accent and a line's own colour, stand where a chart that has used those
-    // comes to them last.
-    series: ["moss", "apricot", "gold", "mint", "brick", "teal", "plum", "ink"],
-    tones: Array.makeBy(8, (i) => ramp(i / 7)),
-    line: {
-      stroke: "ink",
-      widths: [1.6, 3, 6],
-      cap: "round",
-      of: {
-        ...Record.map(COLOURS, (_, name) => name),
-        accent: "glow",
-        danger: "brick",
-        warning: "rust",
-        success: "moss",
-        grid: "rule"
+export const poster: Look.Look = /*#__PURE__*/ (() =>
+  Look.merge(Look.standard, {
+    name: "poster",
+    // The typeface stays the built-in one, whose tables every program has: an app merges its own (`metrics.font`).
+    light: { canvas: "#fbeed2" },
+    dark: { canvas: "#1a2338" },
+    motion: {
+      reveal: {
+        _tag: "Pose",
+        from: { y: 36 },
+        easing: { _tag: "Spring", frequency: 2.4, damping: 0.62, velocity: 0 },
+        fade: 0.3
       },
-      series: [
-        { stroke: "moss", dash: [14, 9] },
-        { stroke: "rust", dash: [14, 9] },
-        { stroke: "ochre" },
-        { stroke: "sea", dash: [14, 9] },
-        { stroke: "brick" },
-        { stroke: "teal" },
-        { stroke: "plum" },
-        { stroke: "ink" }
-      ]
+      travel: "ease-in-out",
+      easing: { _tag: "Spring", frequency: 2.2, damping: 0.6, velocity: 0 }
     },
-    words: {
-      // Dark by day and pale at night, then the three other pairs, so that some word reads on any flat colour.
-      fill: ["ink", "bright", "turned", "deep"],
-      soft: ["quiet", "quiet-bright", "ink", "bright", "turned", "deep"],
-      plate: "canvas",
-      // On terracotta and moss neither has the contrast small words need, so by itself a finish would lay a plate. A
-      // poster's words are large: it takes the nearer one.
-      on: {
-        rock: { fill: "bright", soft: "quiet-bright" },
-        leaf: { fill: "ink", soft: "quiet" }
-      }
-    },
-    sheet: "sky"
-  }
-})
+    finish: {
+      // Drawn for a film 1280 px wide; a diagram's words and lines are about half as big.
+      scale: 0.5,
+      colors: {
+        ...materials,
+        ...SERIES,
+        ...Record.fromEntries(Array.map(RAMP, (swatch, i) => [`ramp${i + 1}`, swatch] as const)),
+        ramp0: { light: "#f3dcae", dark: "#2a334c" },
+        canvas: { light: "#fbeed2", dark: "#1a2338" },
+        "sky-top": { light: "#f3c98b", dark: "#10172a" },
+        "sky-middle": { light: "#f9e3b6", dark: "#162036" },
+        card: { light: "#fffaf0", dark: "#3a4a68" },
+        "card-shadow": { light: "#a26a33", dark: "#0a0f1c" },
+        sand: { light: "#e9bd7a", dark: "#26324e" },
+        dune: { light: "#dba75f", dark: "#2f3e5e" },
+        blush: { light: "#f8cfae", dark: "#6e3322" },
+        rule: { light: "#e3c48e", dark: "#3c4866" },
+        glow: { light: COLOURS.accent[1], dark: "#f5835c" },
+        bright: always(CREAM),
+        deep: always(NAVY),
+        turned: { light: CREAM, dark: NAVY },
+        quiet: { light: "#6a4a2c", dark: "#f0e2c8" },
+        "quiet-bright": always("#f3d3b0")
+      },
+      defs: {
+        fills: {
+          sky: {
+            _tag: "LinearGradient",
+            angle: 90,
+            stops: [{ offset: 0, color: "sky-top" }, { offset: 0.55, color: "sky-middle" }, {
+              offset: 1,
+              color: "canvas"
+            }]
+          },
+          turn: {
+            _tag: "LinearGradient",
+            angle: 0,
+            stops: [{ offset: 0, color: NAVY, opacity: 0 }, { offset: 1, color: NAVY, opacity: 0.16 }]
+          }
+        }
+      },
+      surfaces: {
+        ...Record.map(COLOURS, (_, name) =>
+          lights((light) =>
+            light === "plain"
+              ? name === "paper" || name === "ink" ? name : [{ fill: name }, { name: "turn", fill: "turn" }]
+              : `${name}-${light}`
+          )),
+        // A diagram's own: a card is paper on the shadow it throws, since nothing here has an outline.
+        surface: [{ name: "shadow", fill: "card-shadow", shift: [5, 7] }, { name: "face", fill: "card" }],
+        canvas: "canvas",
+        subtle: "sand",
+        muted: "dune",
+        accentTint: "blush",
+        danger: "brick",
+        dangerTint: "blush",
+        warning: "apricot",
+        success: "moss"
+      },
+      // Neighbours differ. Brick and ink, near the accent and a line's own colour, stand where a chart that has used those
+      // comes to them last.
+      series: ["moss", "apricot", "gold", "mint", "brick", "teal", "plum", "ink"],
+      tones: Array.makeBy(8, (i) => ramp(i / 7)),
+      line: {
+        stroke: "ink",
+        widths: [1.6, 3, 6],
+        cap: "round",
+        of: {
+          ...Record.map(COLOURS, (_, name) => name),
+          accent: "glow",
+          danger: "brick",
+          warning: "rust",
+          success: "moss",
+          grid: "rule"
+        },
+        series: [
+          { stroke: "moss", dash: [14, 9] },
+          { stroke: "rust", dash: [14, 9] },
+          { stroke: "ochre" },
+          { stroke: "sea", dash: [14, 9] },
+          { stroke: "brick" },
+          { stroke: "teal" },
+          { stroke: "plum" },
+          { stroke: "ink" }
+        ]
+      },
+      words: {
+        // Dark by day and pale at night, then the three other pairs, so that some word reads on any flat colour.
+        fill: ["ink", "bright", "turned", "deep"],
+        soft: ["quiet", "quiet-bright", "ink", "bright", "turned", "deep"],
+        plate: "canvas",
+        // On terracotta and moss neither has the contrast small words need, so by itself a finish would lay a plate. A
+        // poster's words are large: it takes the nearer one.
+        on: {
+          rock: { fill: "bright", soft: "quiet-bright" },
+          leaf: { fill: "ink", soft: "quiet" }
+        }
+      },
+      sheet: "sky"
+    }
+  }))()

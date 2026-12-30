@@ -255,7 +255,7 @@ export interface DrawnOptions extends SceneOptions {
   readonly measure?: Text.Measure | undefined
 }
 
-const TABLES: ReadonlyMap<string, Text.Table> = new Map()
+const TABLES: ReadonlyMap<string, Text.Table> = /*#__PURE__*/ new Map()
 
 /** A scene of shapes with no Effect to run, for a test or a script: `scene` with its look and its measure given. */
 export const drawn = <Material extends string = string>(

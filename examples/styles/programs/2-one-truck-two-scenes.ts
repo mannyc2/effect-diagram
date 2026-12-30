@@ -1,7 +1,7 @@
 /** One truck in two scenes: on the road, and twice at a depot. */
 import * as Shape from "effect-diagram/Shape"
-import { parcel, truck } from "../cast.ts"
-import { box } from "../forms.ts"
+import { parcel, truck } from "../src/cast.ts"
+import { box } from "../src/forms.ts"
 
 export const road = Shape.scene({ width: 640, height: 320 }, (brush) => {
   brush.body("ground", box(0, 260, 640, 60), "ground")

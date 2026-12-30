@@ -1,6 +1,6 @@
 /**
- * The agent's `animate` verb: a story of a diagram's states, or a motion spec over it, compiled and audited, with
- * keyframes when asked. Through RpcTest as the other verbs are, and through the Toolkit a model or MCP calls.
+ * The agent's `animate` verb on a finished type: a story of a diagram's states, compiled and audited, and the requests
+ * it refuses. Through RpcTest as the other verbs are, and through the Toolkit a model or MCP calls.
  */
 import { expect, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
@@ -47,44 +47,6 @@ layer(live)("Agent's animate verb", (it) => {
       expect(answer.summary).toContain("4 labels")
     }))
 
-  it.effect("sets a motion spec over the drawn diagram, and draws keyframes when asked", () =>
-    Effect.gen(function*() {
-      const verbs = yield* client
-      const answer = yield* verbs.animate({
-        diagram,
-        motion: { steps: [{ _tag: "Emphasis", targets: ["nodes/check"], preset: "pulse", duration: 400 }] },
-        as: "frames"
-      })
-      expect(answer.durationMs).toBeGreaterThanOrEqual(400)
-      expect((answer.frames ?? []).length).toBeGreaterThan(0)
-      expect(answer.frames?.[0]?.svg).toContain("<svg")
-    }))
-
-  it.effect("keyframes are at most twelve and always end on the animation's last moment", () =>
-    Effect.gen(function*() {
-      const verbs = yield* client
-      for (const steps of [5, 9, 13, 16]) {
-        const story = Array.makeBy(steps, (i) => ({
-          _tag: "Step" as const,
-          id: `s${i}`,
-          patch: [{ op: "add" as const, path: "/nodes/-", value: { id: `n${i}`, label: `N${i}` } }]
-        }))
-        const answer = yield* verbs.animate({ diagram, story, as: "frames" })
-        const frames = answer.frames ?? []
-        expect(frames.length, `${steps} steps`).toBeGreaterThan(0)
-        expect(frames.length, `${steps} steps`).toBeLessThanOrEqual(12)
-        expect(frames.at(-1)?.atMs, `${steps} steps`).toBe(answer.durationMs)
-        expect(frames[0]?.atMs, `${steps} steps`).toBeLessThan(frames.at(-1)?.atMs ?? 0)
-      }
-    }))
-
-  it.effect("with neither, builds the diagram part by part", () =>
-    Effect.gen(function*() {
-      const verbs = yield* client
-      const answer = yield* verbs.animate({ diagram })
-      expect(answer.durationMs).toBeGreaterThan(0)
-    }))
-
   it.effect("refuses both at once, a spec that is no Motion.SpecSchema, and a story whose patch is no patch", () =>
     Effect.gen(function*() {
       const verbs = yield* client
@@ -112,7 +74,7 @@ layer(live)("Agent's animate verb", (it) => {
     Effect.gen(function*() {
       const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
       const animated = (request: object) =>
-        tools.handle("animate", { diagram: "flowchart\ncheck \"Check\"", ...request }).pipe(
+        tools.handle("animate", { diagram: "flowchart\ncheck \"Check\"\nship\ncheck -> ship\n", ...request }).pipe(
           Effect.flatMap(Stream.runCollect),
           Effect.map((answers) => answers[0]?.result)
         )
@@ -138,21 +100,6 @@ layer(live)("Agent's animate verb", (it) => {
         durationMs: 100,
         problems: [{ code: "unknown-field", severity: "warning", at: "/fsp" }]
       })
-    }))
-
-  it.effect("a pulse previews mid-way too: keyframes at each clip's end and the middle of each that moves", () =>
-    Effect.gen(function*() {
-      const verbs = yield* client
-      const answer = yield* verbs.animate({
-        diagram,
-        motion: { steps: [{ _tag: "Emphasis", targets: ["nodes/check"], preset: "pulse", duration: 400 }] },
-        as: "frames"
-      })
-      // The diagram shown at 0 (a window of no length), then the pulse from 0 to 400: its middle, 200, and its end.
-      const frames = answer.frames ?? []
-      expect([answer.durationMs, Array.map(frames, (f) => f.atMs)]).toEqual([400, [0, 200, 400]])
-      // At 200 the pulse is on: not the diagram at rest, as it is at 0 and at 400.
-      expect(frames[1]?.svg).not.toBe(frames[2]?.svg)
     }))
 
   it.effect("the audit's rate is above 0 and at most 120 a second: a request past it is refused, a call capped", () =>

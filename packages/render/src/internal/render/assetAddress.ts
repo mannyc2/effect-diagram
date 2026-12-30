@@ -124,6 +124,7 @@ const BLOCKED_V6: ReadonlyArray<readonly [string, number]> = [
   ["::1", 128], // loopback
   ["64:ff9b:1::", 48], // local-use NAT64, never routed publicly
   ["100::", 64], // discard-only
+  ["100:0:0:1::", 64], // the dummy prefix, which no packet goes to
   ["2001::", 32], // Teredo, a tunnel to an IPv4 address
   ["2001:2::", 48], // benchmarking
   ["2001:10::", 28], // ORCHID

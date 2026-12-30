@@ -7,7 +7,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Option from "effect/Option"
 
 describe("Assets.isPublicAddress, by range", () => {
-  /** A range: its name, the address before it, its first, its last and the one after; none where that is another's. */
+  /**
+   * A range: its name, the address before it, its first, its last and the one after; none where that is another's, or
+   * is in none IANA has given out (all of IPv6 but `2000::/3`), of which nothing is said here.
+   */
   type Range = readonly [string, string | undefined, string, string, string | undefined]
   const ranges: ReadonlyArray<Range> = [
     ["this network", undefined, "0.0.0.0", "0.255.255.255", "1.0.0.0"],
@@ -32,7 +35,8 @@ describe("Assets.isPublicAddress, by range", () => {
       "64:ff9b:1:ffff:ffff:ffff:ffff:ffff",
       "64:ff9b:2::"
     ],
-    ["discard", undefined, "100::", "100::ffff:ffff:ffff:ffff", "100:0:0:1::"],
+    ["discard", undefined, "100::", "100::ffff:ffff:ffff:ffff", undefined],
+    ["the dummy prefix", undefined, "100:0:0:1::", "100:0:0:1:ffff:ffff:ffff:ffff", undefined],
     ["Teredo", undefined, "2001::", "2001:0:ffff:ffff:ffff:ffff:ffff:ffff", "2001:1::"],
     ["benchmarks, IPv6", "2001:1:ffff::", "2001:2::", "2001:2:0:ffff:ffff:ffff:ffff:ffff", "2001:2:1::"],
     ["ORCHID", "2001:f:ffff:ffff:ffff:ffff:ffff:ffff", "2001:10::", "2001:1f:ffff:ffff:ffff:ffff:ffff:ffff", undefined],
@@ -51,13 +55,7 @@ describe("Assets.isPublicAddress, by range", () => {
       "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff",
       "3fff:1000::"
     ],
-    [
-      "segment routing",
-      "5eff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
-      "5f00::",
-      "5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
-      "5f01::"
-    ],
+    ["segment routing", undefined, "5f00::", "5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined],
     ["unique-local", undefined, "fc00::", "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined],
     ["reserved, IPv6", undefined, "fe00::", "fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined],
     ["link-local, IPv6", undefined, "fe80::", "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined],

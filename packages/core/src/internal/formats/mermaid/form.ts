@@ -76,12 +76,21 @@ export const className = (written = /^\w+$/): F.Piece<unknown> => ({
   write: ({ class: name }) => (written.test(F.str(name)) ? `:::${F.str(name)}` : undefined)
 })
 
-/** Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. */
+/** A line that is one text to its end: a title or a description, whose quotes and braces are characters of it. */
+const TEXT = /^\s*(?:acc(?:Title|Descr)\s*:|title\s(?!.*[[({>|:@]\s*["{]))/
+
+/** A quote that opens a text: one straight after a letter or a digit, or after such a one, is a mark of its text (`5" disc`). */
+const OPENS = /(?<![\p{L}\p{N}]"*)"/u
+
+/**
+ * Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. A quoted text counts as a letter,
+ * for the quote after it.
+ */
 export const lines = (text: string): ReadonlyArray<F.Line> =>
   joinLines(text, (t) => {
-    if (!/["{]/.test(t)) return false
-    const bare = String.replace(t, /"(?:[^"\\]|\\.)*"|%%[^\n]*/gs, "")
-    const open = String.includes(bare, "\"") || String.split(bare, "{").length > String.split(bare, "}").length
+    if (!/["{]/.test(t) || TEXT.test(t)) return false
+    const bare = String.replace(t, /(?<![\p{L}\p{N}]"*)"(?:[^"\\]|\\.)*"|%%[^\n]*/gsu, "a")
+    const open = OPENS.test(bare) || String.split(bare, "{").length > String.split(bare, "}").length
     return open && String.split(t, "\n").length <= 50
   })
 

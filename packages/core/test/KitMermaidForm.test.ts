@@ -378,6 +378,29 @@ describe("a text cut into lines", () => {
     ])
   })
 
+  it("runs on for no quote straight after a letter or a digit, which is a mark of the text", () => {
+    expect(cut(K.lines("a 5\" b\nc[\"d 5\ne\"]\nf\"\"g\n\"h, \"\"i\"\"\"\nj"))).toEqual([
+      [1, 1, "a 5\" b"],
+      [2, 3, "c[\"d 5\ne\"]"],
+      [4, 4, "f\"\"g"],
+      [5, 5, "\"h, \"\"i\"\"\""],
+      [6, 6, "j"]
+    ])
+  })
+
+  it("runs on for nothing in a title or a description on a line, but in a name that is `title`", () => {
+    const text = "title a \"b\n accTitle: {\naccDescr : \"c\ntitle { d\ntitle --> e[\"f\ng\"]\ntitle@{ h\n}\ni"
+    expect(cut(K.lines(text))).toEqual([
+      [1, 1, "title a \"b"],
+      [2, 2, " accTitle: {"],
+      [3, 3, "accDescr : \"c"],
+      [4, 4, "title { d"],
+      [5, 6, "title --> e[\"f\ng\"]"],
+      [7, 8, "title@{ h\n}"],
+      [9, 9, "i"]
+    ])
+  })
+
   it("runs on over 50 lines more and then stops, so one quote left open does not take the text", () => {
     const lines = K.lines(`"${String.repeat("\n", 80)}`)
     expect(cut(lines)[0]?.slice(0, 2)).toEqual([1, 51])

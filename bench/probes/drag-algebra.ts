@@ -113,6 +113,7 @@ const load = async (ctx: Context) => {
       kernel: Kernel.defaultKernel,
       before: undefined,
       beforeKeys: [],
+      beforeLabel: "",
       chain: target.chain,
       heldAfter: target.heldAfter,
       decide: false

@@ -228,6 +228,20 @@ for (const [solver, layer] of solvers) {
         expect(missOf(problem, q)).toBeLessThan(missOf(problem, [2, 3]))
       }))
 
+    it.effect("a constraint that is none past some numbers holds them where it is one", () =>
+      Effect.gen(function*() {
+        const problem = pull({
+          params: [2, 3],
+          scale: [1, 1],
+          at: ([a = 0, b = 0]) => [a, b],
+          to: [10, 7],
+          constraints: [([a = 0]) => a > 4 ? Number.NaN : -1]
+        })
+        const q = yield* solved(layer, problem)
+        expect(q[0]).toBeLessThanOrEqual(4)
+        expect(missOf(problem, q)).toBeLessThan(missOf(problem, [2, 3]))
+      }))
+
     it.effect.each([
       { name: "no number", constraint: () => Number.NaN },
       { name: "endless", constraint: () => Infinity },

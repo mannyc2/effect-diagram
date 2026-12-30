@@ -192,8 +192,9 @@ describe("Board/EventLog, a scope closed straight after an edit", () => {
     }).pipe(Effect.scoped, Effect.provide(inMemory)))
 
   /**
-   * An interrupt of a sync that writes edits made before it: the store has both, held for it, and the sync is interrupted as its first
-   * write waits. The next sync is given nothing to write, so what the first leaves out is in no log for good.
+   * An interrupt of a sync that writes edits made before it: the store has both, held for it, and the sync is
+   * interrupted as its first write waits. The next sync is given nothing to write, so what the first leaves out is in
+   * no log for good.
    */
   it.effect("a sync interrupted as it writes the edits held for it ends once both are in the log", () =>
     Effect.gen(function*() {

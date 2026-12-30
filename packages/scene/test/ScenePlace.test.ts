@@ -137,6 +137,18 @@ describe("what a guest is painted with", () => {
     expect(paintsOf(placed, "a/").fill).toEqual(dusk)
     expect(placed.defs?.fills?.["a/paint-0"]).toEqual(dots)
   })
+
+  it("is its own beside a token of the host's by its name, and the host's marks keep the token", () => {
+    // The host's box is painted with its token paint-0; a gradient by that name would be drawn in its place.
+    const host: Scene.Scene = { ...drawing(sky, lift), defs: {}, palette: { "paint-0": { light: "#3050d0" } } }
+    const placed = Scene.place(host, drawing(dusk, glow), { id: "a" })
+    expect(paintsOf(placed, "a/")).toEqual(all(dusk, glow))
+    expect(placed.defs?.fills).toEqual({ "a/paint-0": dusk })
+    expect(Scene.place(placed, drawing(dusk, glow), { id: "a" })).toEqual(placed)
+    // One the guest does not name is not brought: nothing would be painted with it but the host's box.
+    const unnamed = { ...drawing(dusk, glow), marks: [] }
+    expect(Scene.place(host, unnamed, { id: "a" }).defs?.fills).toEqual({})
+  })
 })
 
 describe("Scene.place under a name the host uses", () => {

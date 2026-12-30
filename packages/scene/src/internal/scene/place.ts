@@ -51,9 +51,12 @@ const namesOf = ({ groups = [], marks }: Drawn) => {
   }
 }
 
-/** The names of a guest's definitions that are another's in the host. */
-const clashes = <D>(there: Named<D> = {}, own: Named<D> = {}): ReadonlyArray<string> =>
-  Array.filter(Record.keys(own), (name) => Record.has(there, name) && !Equal.equals(there[name], own[name]))
+/** The names of a guest's definitions that are another's in the host: another definition's, or one of its `tokens`. */
+const clashes = <D>(there: Named<D> = {}, own: Named<D> = {}, tokens: Named<unknown> = {}): ReadonlyArray<string> =>
+  Array.filter(
+    Record.keys(own),
+    (name) => Record.has(there, name) ? !Equal.equals(there[name], own[name]) : Record.has(tokens, name)
+  )
 
 /** Each of `names` with a name under `root` that neither the host nor the guest has. */
 const renamed = (root: string, names: ReadonlyArray<string>, ...held: ReadonlyArray<Named<unknown> | undefined>) => {
@@ -67,18 +70,20 @@ const renamed = (root: string, names: ReadonlyArray<string>, ...held: ReadonlyAr
 
 /**
  * What a guest draws and defines, to go beside what its host defines: a gradient, a pattern or an effect the guest names
- * that is another's there takes a name under `root`, in the marks and groups that name it too. The guest as it is when
- * none is, which is the frame a film draws most.
+ * that is another's there takes a name under `root`, in the marks and groups that name it too, and one it doesn't name
+ * stays behind. A gradient named as a token of the host's is such a one: the host's marks would be painted with it. The
+ * guest as it is when none is, which is the frame a film draws most.
  */
-const defsApart = (there: Defs, guest: Scene, root: string): Drawn & Pick<Scene, "defs"> => {
+const defsApart = (there: Defs, tokens: Scene["palette"], guest: Scene, root: string): Drawn & Pick<Scene, "defs"> => {
   const { defs = {}, groups, marks } = guest
-  const lost = { fills: clashes(there.fills, defs.fills), effects: clashes(there.effects, defs.effects) }
+  const lost = { fills: clashes(there.fills, defs.fills, tokens), effects: clashes(there.effects, defs.effects) }
   if (lost.fills.length + lost.effects.length === 0) return guest
   const named = namesOf(guest)
-  const fills = renamed(root, Array.filter(lost.fills, (n) => named.fills.has(n)), there.fills, defs.fills)
+  const fills = renamed(root, Array.filter(lost.fills, (n) => named.fills.has(n)), there.fills, defs.fills, tokens)
   const effects = renamed(root, Array.filter(lost.effects, (n) => named.effects.has(n)), there.effects, defs.effects)
   const fill = (name: string) => fills.get(name) ?? name
   const effect = (name: string) => effects.get(name) ?? name
+  const stays = (name: string) => fills.has(name) || !Array.contains(lost.fills, name)
   const painted = <P extends Pick<Paint, "effect" | "fill" | "stroke">>(paint: P): P => ({
     ...paint,
     ...(paint.fill !== undefined && { fill: fill(paint.fill) }),
@@ -91,7 +96,7 @@ const defsApart = (there: Defs, guest: Scene, root: string): Drawn & Pick<Scene,
     marks: Array.map(marks, (m) => (m.paint === undefined ? m : { ...m, paint: painted(m.paint) })),
     groups: groups && Array.map(groups, painted),
     defs: {
-      ...(defs.fills && { fills: Record.mapKeys(defs.fills, fill) }),
+      ...(defs.fills && { fills: Record.mapKeys(Record.filter(defs.fills, (_, name) => stays(name)), fill) }),
       ...(defs.effects && { effects: Record.mapKeys(defs.effects, effect) })
     }
   }
@@ -127,7 +132,7 @@ export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene
     marks: Array.filter(host.marks, (m) => m.group === undefined || !owned.has(m.group))
   }
   const there = owned.size === 0 ? host.defs ?? {} : withoutOwn(host.defs ?? {}, left, root)
-  const own = defsApart(there, guest, root)
+  const own = defsApart(there, host.palette, guest, root)
   const rootGroup: Group = {
     id: root,
     ...(placement.transform !== undefined && { transform: placement.transform }),

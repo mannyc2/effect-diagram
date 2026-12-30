@@ -122,7 +122,7 @@ describe("an entity-relationship diagram written as Mermaid", () => {
   for (const [name, text] of texts) {
     it(`writes ${name} as they are read`, () => {
       const all = ["erDiagram", ...text]
-      const { model, problems } = read(all.join("\n"))
+      const { model, problems } = read(Array.join(all, "\n"))
       expect(problems).toEqual([])
       if (model === undefined) return expect.fail("a model")
       const got = write(model)
@@ -149,18 +149,18 @@ layer(Testing.TestTextMetrics.layer())("an entity-relationship diagram's drawing
       const texts = Array.filter(scene.marks, isText)
       const rows = Array.map(
         Array.dedupe(Array.sort(Array.map(texts, (m) => m.y), Order.Number)),
-        (y) =>
-          Array.map(
-            Array.sortWith(Array.filter(texts, (m) => m.y === y), (m) => m.x, Order.Number),
-            (m) => m.lines.join(" ")
-          )
+        (y) => {
+          const row = Array.filter(texts, (m) => m.y === y)
+          const across = Array.sortWith(row, (m) => m.x, Order.Number)
+          return Array.map(across, (m) => Array.join(m.lines, " "))
+        }
       )
       expect(rows).toEqual([["Order"], ["int", "id", "PK, FK", "the key"], ["string", "word"], [
         "date",
         "day",
         "of sale"
       ]])
-      const x = (word: string) => Array.filter(texts, (m) => m.lines.join(" ") === word)[0]?.x
+      const x = (word: string) => Array.filter(texts, (m) => Array.join(m.lines, " ") === word)[0]?.x
       expect([x("string"), x("word"), x("of sale")]).toEqual([x("int"), x("id"), x("the key")])
     }))
 

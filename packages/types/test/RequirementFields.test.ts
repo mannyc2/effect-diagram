@@ -34,7 +34,7 @@ describe("a requirement in Mermaid's requirementDiagram", () => {
     it(`by the word ${word} is ${kind ?? "a plain one"}, and is written so`, () => {
       const model: RequirementDiagram = { requirements: [{ id: "a", ...(kind && { kind }) }], relations: [] }
       const text = ["requirementDiagram", `${word} a {`, "}"]
-      expect(read(text.join("\n"))).toEqual({ model, problems: [] })
+      expect(read(Array.join(text, "\n"))).toEqual({ model, problems: [] })
       const got = write(model)
       expect([lines(got.text), got.problems]).toEqual([text, []])
     })
@@ -139,8 +139,11 @@ layer(Testing.TestTextMetrics.layer())("a requirement diagram's drawing", (it) =
       const ys = Array.dedupe(Array.sort(Array.map(own, (m) => m.y), Order.Number))
       return Array.map(
         ys,
-        (y) =>
-          Array.flatMap(Array.sortWith(Array.filter(own, (m) => m.y === y), (m) => m.x, Order.Number), (m) => m.lines)
+        (y) => {
+          const row = Array.filter(own, (m) => m.y === y)
+          const across = Array.sortWith(row, (m) => m.x, Order.Number)
+          return Array.flatMap(across, (m) => m.lines)
+        }
       )
     })
 
@@ -180,8 +183,9 @@ layer(Testing.TestTextMetrics.layer())("a requirement diagram's drawing", (it) =
         requirements: [{ id: "a" }, { id: "b" }, { id: "c" }],
         relations: [{ from: "a", to: "b", type: "contains" }, { from: "b", to: "c", type: "refines" }]
       }, { width: 1440 })
+      const texts = Array.filter(scene.marks, isText)
       const of = (part: string) => ({
-        words: Array.flatMap(Array.filter(scene.marks, isText), (m) => (m.part === part ? m.lines : [])),
+        words: Array.flatMap(texts, (m) => (m.part === part ? m.lines : [])),
         dotted: Array.map(
           Array.filter(Array.filter(scene.marks, isPath), (m) => m.id === part),
           (m) => (m.paint?.dash?.length ?? 0) > 0

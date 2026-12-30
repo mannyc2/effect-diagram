@@ -119,7 +119,7 @@ describe("a block diagram written as Mermaid", () => {
   for (const [name, text] of texts) {
     it(`writes ${name} as they are read`, () => {
       const all = ["block", ...text]
-      const { model, problems } = read(all.join("\n"))
+      const { model, problems } = read(Array.join(all, "\n"))
       expect(problems).toEqual([])
       if (model === undefined) return expect.fail("a model")
       const got = write(model)

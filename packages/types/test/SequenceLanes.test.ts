@@ -90,7 +90,8 @@ layer(Testing.TestTextMetrics.layer())("a message in lanes", (it) => {
       expect(filled).toEqual([false, true, false, true, false])
       // A line is flat, so its box's top is where it runs.
       for (const [upper, lower] of [["half", "low"], ["stick", "lowstick"]] as const) {
-        const [up, down] = [sides(scene, `steps/${upper}#head`), sides(scene, `steps/${lower}#head`)]
+        const up = sides(scene, `steps/${upper}#head`)
+        const down = sides(scene, `steps/${lower}#head`)
         expect([up.bottom, down.top]).toEqual([
           expect.closeTo(sides(scene, `steps/${upper}`).top, 6),
           expect.closeTo(sides(scene, `steps/${lower}`).top, 6)
@@ -139,7 +140,9 @@ layer(Testing.TestTextMetrics.layer())("a message in lanes", (it) => {
       const { scene } = yield* draw(
         of([say("a", "b", { id: "m", text: "one" }), say("b", "c", { id: "n", text: "two" })])
       )
-      const [m, words, n] = [sides(scene, "steps/m"), sides(scene, "steps/n#label"), sides(scene, "steps/n")]
+      const m = sides(scene, "steps/m")
+      const words = sides(scene, "steps/n#label")
+      const n = sides(scene, "steps/n")
       expect(words.top).toBeGreaterThan(m.bottom)
       expect(words.bottom).toBeLessThan(n.top)
     }))
@@ -151,13 +154,14 @@ layer(Testing.TestTextMetrics.layer())("a message in lanes", (it) => {
           draw(of([say("c", "a", { id: "m", text: "short" })], { options: { align } })),
           ({ scene }) => {
             const { left, right } = sides(scene, "steps/m#label")
-            return [left - lineOf(scene, "a"), lineOf(scene, "c") - right] as const
+            return { before: left - lineOf(scene, "a"), after: lineOf(scene, "c") - right }
           }
-        ))
-      const [[near = 0, far = 0] = [], [l = 0, r = 1] = [], [far2, near2] = []] = rooms
-      expect(near).toBeLessThan(far)
-      expect(l).toBeCloseTo(r, 6)
-      expect([far2, near2]).toEqual([expect.closeTo(far, 6), expect.closeTo(near, 6)])
+        ), { concurrency: 1 })
+      const [left, center, right] = rooms
+      if (center === undefined || right === undefined) return expect.fail("a room is missing")
+      expect(left.before).toBeLessThan(left.after)
+      expect(center.before).toBeCloseTo(center.after, 6)
+      expect(right).toEqual({ before: expect.closeTo(left.after, 6), after: expect.closeTo(left.before, 6) })
     }))
 
   it.effect("wraps wide only when it asks to", () =>
@@ -256,7 +260,8 @@ layer(Testing.TestTextMetrics.layer())("an activation in lanes", (it) => {
         say("b", "a", { id: "one", deactivate: true }),
         say("a", "c")
       ]))
-      const [low, high] = [sides(scene, "participants/b#bar"), sides(scene, "participants/b#bar2")]
+      const low = sides(scene, "participants/b#bar")
+      const high = sides(scene, "participants/b#bar2")
       expect(high.left).toBeGreaterThan(low.left)
       expect(high.top).toBeGreaterThan(low.top)
       expect(high.bottom).toBeCloseTo(sides(scene, "steps/one").top, 6)
@@ -275,7 +280,9 @@ layer(Testing.TestTextMetrics.layer())("a participant in lanes", (it) => {
   it.effect("made by a message has its head level with it, and the line stops at the head", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw(of([say("a", "c"), say("a", "b", { id: "m", create: true, head: "none" })]))
-      const [head, other, m] = [sides(scene, "participants/b"), sides(scene, "participants/a"), sides(scene, "steps/m")]
+      const head = sides(scene, "participants/b")
+      const other = sides(scene, "participants/a")
+      const m = sides(scene, "steps/m")
       expect(head.down).toBeCloseTo(m.top, 6)
       expect(head.top).toBeGreaterThan(other.bottom)
       expect(Math.abs(m.right - head.left)).toBeLessThan(2)
@@ -300,7 +307,8 @@ layer(Testing.TestTextMetrics.layer())("a participant in lanes", (it) => {
     Effect.gen(function*() {
       const steps = [say("a", "b", { destroy: "receiver" }), say("a", "c")]
       const { scene } = yield* draw(of(steps, { options: { mirror: true } }))
-      const [head, foot] = [sides(scene, "participants/a"), sides(scene, "participants/a#foot")]
+      const head = sides(scene, "participants/a")
+      const foot = sides(scene, "participants/a#foot")
       expect([foot.left, foot.right]).toEqual([expect.closeTo(head.left, 6), expect.closeTo(head.right, 6)])
       expect(foot.top).toBeCloseTo(sides(scene, "participants/a#line").bottom, 6)
       expect(has(scene, "participants/b#foot")).toBe(false)
@@ -312,7 +320,8 @@ layer(Testing.TestTextMetrics.layer())("a participant in lanes", (it) => {
       const participants = [{ id: "a", box: "q" }, { id: "b", box: "q" }, { id: "c" }, { id: "d", box: "q" }]
       const boxes = [{ id: "q", label: "Q" }]
       const { problems, scene } = yield* draw({ participants, boxes, steps: [say("a", "d")] })
-      const [one, two] = [sides(scene, "boxes/q"), sides(scene, "boxes/q#run3")]
+      const one = sides(scene, "boxes/q")
+      const two = sides(scene, "boxes/q#run3")
       expect(one.left).toBeLessThan(sides(scene, "participants/a").left)
       expect(one.right).toBeGreaterThan(sides(scene, "participants/b").right)
       expect(one.right).toBeLessThan(sides(scene, "participants/c").left)
@@ -370,7 +379,8 @@ layer(Testing.TestTextMetrics.layer())("a note in lanes", (it) => {
   it.effect("over two spans from the one to the other, whichever is named first", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw(of([note("over", "a", "c"), note("over", "c", "a")]))
-      const [one, two] = [sides(scene, "steps/#0"), sides(scene, "steps/#1")]
+      const one = sides(scene, "steps/#0")
+      const two = sides(scene, "steps/#1")
       expect(one.left).toBeLessThan(lineOf(scene, "a"))
       expect(one.right).toBeGreaterThan(lineOf(scene, "c"))
       expect(one.across).toBeCloseTo((lineOf(scene, "a") + lineOf(scene, "c")) / 2, 6)
@@ -380,7 +390,8 @@ layer(Testing.TestTextMetrics.layer())("a note in lanes", (it) => {
 
 layer(Testing.TestTextMetrics.layer())("a block in lanes", (it) => {
   const contains = (scene: Scene.Scene, band: string, id: string) => {
-    const [a, b] = [sides(scene, band), sides(scene, id)]
+    const a = sides(scene, band)
+    const b = sides(scene, id)
     return a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom
   }
 
@@ -398,7 +409,8 @@ layer(Testing.TestTextMetrics.layer())("a block in lanes", (it) => {
         Array.filter(["before", "in", "deep", "after"], (id) => contains(scene, band, `steps/${id}`))
       expect(held("steps/l")).toEqual(["in", "deep"])
       expect(held("steps/o")).toEqual(["deep"])
-      const [outer, inner] = [sides(scene, "steps/l"), sides(scene, "steps/o")]
+      const outer = sides(scene, "steps/l")
+      const inner = sides(scene, "steps/o")
       expect(outer.left).toBeLessThan(inner.left)
       expect(outer.right).toBeGreaterThan(inner.right)
       expect(outer.bottom).toBeGreaterThan(inner.bottom)
@@ -429,7 +441,8 @@ layer(Testing.TestTextMetrics.layer())("a block in lanes", (it) => {
         { type: "else", id: "no", label: "no", in: "x" },
         say("a", "b", { id: "two", in: "x" })
       ]))
-      const [band, cut] = [sides(scene, "steps/x"), sides(scene, "steps/no")]
+      const band = sides(scene, "steps/x")
+      const cut = sides(scene, "steps/no")
       expect([cut.left, cut.right]).toEqual([expect.closeTo(band.left, 6), expect.closeTo(band.right, 6)])
       expect(cut.top).toBeGreaterThan(sides(scene, "steps/one").bottom)
       expect(sides(scene, "steps/no#label").top).toBeGreaterThan(cut.bottom)

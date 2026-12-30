@@ -485,7 +485,10 @@ layer(Testing.TestTextMetrics.layer())("a git graph across the page", (it) => {
     Effect.gen(function*() {
       const scene = yield* draw(story, 1440)
       const at = (id: string) => middle(scene, `commits/${id}#dot`)
-      const [a, b, c, d] = [at("a"), at("b"), at("c"), at("d")]
+      const a = at("a")
+      const b = at("b")
+      const c = at("c")
+      const d = at("d")
       expect([a.x < b.x, b.x < c.x, c.x < d.x]).toEqual([true, true, true])
       expect([c.y, d.y]).toEqual([expect.closeTo(a.y, 6), expect.closeTo(b.y, 6)])
       expect(b.y).toBeGreaterThan(a.y)
@@ -496,9 +499,11 @@ layer(Testing.TestTextMetrics.layer())("a git graph across the page", (it) => {
   it.effect("has a commit's words under its dot, and its tags over it, one over another", () =>
     Effect.gen(function*() {
       const scene = yield* draw(story, 1440)
-      const [dot, label] = [middle(scene, "commits/a#dot"), middle(scene, "commits/a#label")]
+      const dot = middle(scene, "commits/a#dot")
+      const label = middle(scene, "commits/a#label")
       expect([label.x, label.y > dot.y]).toEqual([expect.closeTo(dot.x, 6), true])
-      const [one, two] = [middle(scene, "commits/a#chip0"), middle(scene, "commits/a#chip1")]
+      const one = middle(scene, "commits/a#chip0")
+      const two = middle(scene, "commits/a#chip1")
       expect([one.y < two.y, two.y < dot.y]).toEqual([true, true])
       expect([words(scene, "commits/a#chip0"), words(scene, "commits/b#label")]).toEqual(["v1", "b work"])
     }))
@@ -563,7 +568,8 @@ layer(Testing.TestTextMetrics.layer())("a git graph across the page", (it) => {
         return [x, x + width, y, y + height]
       }
       const between = (one: string, two: string) => {
-        const [p, q] = [middle(scene, `commits/${one}#dot`), middle(scene, `commits/${two}#dot`)]
+        const p = middle(scene, `commits/${one}#dot`)
+        const q = middle(scene, `commits/${two}#dot`)
         return Array.map([Math.min(p.x, q.x), Math.max(p.x, q.x), Math.min(p.y, q.y), Math.max(p.y, q.y)], (n) =>
           expect.closeTo(n, 6))
       }
@@ -583,7 +589,8 @@ layer(Testing.TestTextMetrics.layer())("a git graph down the page", (it) => {
 
   it.effect("has a row to each commit, the first at the top, or the newest there when it runs up", () =>
     Effect.gen(function*() {
-      const [down, up] = [yield* rows("TB"), yield* rows("BT")]
+      const down = yield* rows("TB")
+      const up = yield* rows("BT")
       expect(Array.map(Array.zip(down.y, Array.drop(down.y, 1)), ([one, next]) => one < next)).toEqual([
         true,
         true,

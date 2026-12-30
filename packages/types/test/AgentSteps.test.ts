@@ -10,6 +10,8 @@ import { mermaid } from "@effect-diagram/types/types/agentflow/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
 import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -164,7 +166,12 @@ layer(Testing.TestTextMetrics.layer())("an agent flow drawn", (it) => {
   const words = (scene: Scene.Scene, part: string) =>
     Array.flatMap(scene.marks, (m) => (isText(m) && m.part === part ? m.lines : []))
   const parts = (scene: Scene.Scene, coll: string) =>
-    Array.dedupe(Array.flatMap(scene.marks, ({ part }) => (part?.startsWith(`${coll}/`) ? [part] : [])))
+    Array.dedupe(
+      Array.flatMap(
+        scene.marks,
+        ({ part }) => (part !== undefined && String.startsWith(`${coll}/`)(part) ? [part] : [])
+      )
+    )
 
   it.effect("a collapsed flow says how many steps it holds, those of the flows in it with them", () =>
     Effect.gen(function*() {
@@ -174,8 +181,9 @@ layer(Testing.TestTextMetrics.layer())("an agent flow drawn", (it) => {
         lines: [{ from: "a", to: "d" }, { from: "c", to: "d" }]
       })
       expect([words(scene, "flows/f"), words(scene, "flows/h")]).toEqual([["f", "2 steps"], ["h", "1 step"]])
-      expect([parts(scene, "steps"), parts(scene, "flows").toSorted()]).toEqual([["steps/d"], ["flows/f", "flows/h"]])
-      expect(parts(scene, "lines").toSorted()).toEqual(["lines/a->d", "lines/c->d"])
+      expect(parts(scene, "steps")).toEqual(["steps/d"])
+      expect(Array.sort(parts(scene, "flows"), Order.String)).toEqual(["flows/f", "flows/h"])
+      expect(Array.sort(parts(scene, "lines"), Order.String)).toEqual(["lines/a->d", "lines/c->d"])
     }))
 
   it.effect("one collapsed inside a collapsed one is not drawn: the outermost stands for both", () =>

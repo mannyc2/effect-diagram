@@ -62,7 +62,7 @@ describe("an element's call in Mermaid's C4", () => {
       const model: C4Diagram = { elements: [{ id: "a", ...element }], relations: [] }
       expect(read(`C4Context\n${call}`)).toEqual({ model: { level: "context", ...model }, problems: [] })
       const { problems, text } = write(model)
-      expect([lines(text), problems.filter((p) => p.code !== "lossy")]).toEqual([["C4Context", call], []])
+      expect([lines(text), Array.filter(problems, (p) => p.code !== "lossy")]).toEqual([["C4Context", call], []])
     })
   }
 
@@ -122,7 +122,7 @@ describe("a boundary's call in Mermaid's C4", () => {
         relations: []
       }
       const text = ["C4Context", `${call} {`, "Person(a, \"A\")", "}"]
-      expect(read(text.join("\n"))).toEqual({ model, problems: [] })
+      expect(read(Array.join(text, "\n"))).toEqual({ model, problems: [] })
       const got = write(model)
       expect([lines(got.text), got.problems]).toEqual([text, []])
     })
@@ -207,7 +207,7 @@ describe("the levels and the rows of Mermaid's C4", () => {
     it(`${header} is the level ${level}`, () => {
       const model: C4Diagram = { level, title: "T", elements: [{ id: "a", kind: "person", label: "A" }], relations: [] }
       const text = [header, "title T", "Person(a, \"A\")"]
-      expect(read(text.join("\n"))).toEqual({ model, problems: [] })
+      expect(read(Array.join(text, "\n"))).toEqual({ model, problems: [] })
       expect(lines(write(model).text)).toEqual(text)
       expect(Diagram.describe(C4Diagram, model)).toBe(`T: a C4 ${level} diagram of 1 element and 0 relations: A.`)
     })
@@ -319,7 +319,8 @@ layer(Testing.TestTextMetrics.layer())("a C4 diagram's drawing", (it) => {
       scene,
       words: (part: string) => {
         const own = Array.filter(Array.filter(scene.marks, isText), (m) => m.part === part)
-        return Array.flatMap(Array.sortWith(own, (m) => m.y, Order.Number), (m) => m.lines)
+        const down = Array.sortWith(own, (m) => m.y, Order.Number)
+        return Array.flatMap(down, (m) => m.lines)
       },
       ends: (part: string) => {
         const own = Array.map(Array.filter(scene.marks, isPath), (m) => m.id)

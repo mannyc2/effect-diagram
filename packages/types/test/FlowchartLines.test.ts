@@ -7,6 +7,7 @@ import { Flowchart } from "@effect-diagram/types/types/flowchart"
 import { mermaid } from "@effect-diagram/types/types/flowchart/mermaid"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Flowchart, mermaid)
@@ -255,7 +256,7 @@ describe("a click on a node", () => {
       edges: []
     })
     expect(problems).toEqual([])
-    expect(Array.filter(lines(text), (l) => l.startsWith("click"))).toEqual([
+    expect(Array.filter(lines(text), (l) => String.startsWith("click")(l))).toEqual([
       "click a href \"/x\"",
       "click c href \"/y\""
     ])
@@ -295,7 +296,7 @@ describe("a flowchart's linkStyle", () => {
       const got = write(model)
       expect(got.problems).toEqual([])
       expect(read(got.text).model).toEqual(model)
-      return Array.filter(lines(got.text), (l) => l.startsWith("linkStyle"))
+      return Array.filter(lines(got.text), (l) => String.startsWith("linkStyle")(l))
     }
     expect(text({ ids: ["edges/b->a"] })).toEqual(["linkStyle 1 stroke:red"])
     expect(text({ ids: ["edges/a->b"] })).toEqual(["linkStyle 0 stroke:red"])
@@ -329,7 +330,7 @@ describe("a flowchart's curve", () => {
     const curve = (routes?: "straight" | "orthogonal" | "curved") =>
       Array.filter(
         lines(write({ ...joined(), ...(routes && { layout: { routes } }) }).text),
-        (l) => l.startsWith("curve")
+        (l) => String.startsWith("curve")(l)
       )
     expect([curve("straight"), curve("orthogonal"), curve("curved"), curve()]).toEqual([
       ["curve: linear"],

@@ -7,6 +7,7 @@ import { Mindmap } from "@effect-diagram/types/types/mindmap"
 import { mermaid } from "@effect-diagram/types/types/mindmap/mermaid"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Mindmap, mermaid)
@@ -38,7 +39,7 @@ describe("an idea in Mermaid's mindmap", () => {
       const model: Mindmap = { nodes: [node] }
       expect(read(`mindmap\n${line}`)).toEqual({ model, problems: [] })
       const { problems, text } = write(model)
-      expect([lines(text), problems]).toEqual([["mindmap", ...written.split("\n")], []])
+      expect([lines(text), problems]).toEqual([["mindmap", ...String.split(written, "\n")], []])
     })
   }
 

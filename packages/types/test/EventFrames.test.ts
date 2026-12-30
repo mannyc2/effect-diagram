@@ -11,6 +11,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
@@ -276,8 +277,10 @@ layer(Testing.TestTextMetrics.layer())("the arrows into a frame", (it) => {
         at("4", "readmodel", { sources: ["2"] })
       ]
       const { scene } = yield* draw({ frames }, 390)
-      const card = Math.min(...Array.map(["1", "2", "3", "4"], (id) => box(scene, `frames/${id}#box`).x))
-      const [one, two] = [box(scene, "frames/3#from/1").x, box(scene, "frames/4#from/2").x]
+      const lefts = Array.map(Array.make("1", "2", "3", "4"), (id) => box(scene, `frames/${id}#box`).x)
+      const card = Array.min(lefts, Order.Number)
+      const one = box(scene, "frames/3#from/1").x
+      const two = box(scene, "frames/4#from/2").x
       expect([one < card, two < card]).toEqual([true, true])
       expect(one).not.toBeCloseTo(two, 1)
       expect(box(scene, "frames/2#from/1").x).toBeGreaterThanOrEqual(card)

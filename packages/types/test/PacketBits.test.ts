@@ -10,6 +10,7 @@ import { mermaid } from "@effect-diagram/types/types/packet/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -21,7 +22,7 @@ const { box, lines } = TestDiagram.Asserts
 const of = (bits: ReadonlyArray<number>, more: Partial<Packet> = {}): Packet => ({
   ...more,
   fields: Array.map(bits, (n, i) => {
-    const id = "ABCDEFGH".charAt(i)
+    const id = "ABCDEFGH"[i] ?? ""
     return { id, label: id, bits: n }
   })
 })
@@ -120,7 +121,7 @@ const numbers = (scene: Scene.Scene) =>
   Array.flatMap(
     scene.marks,
     (m) =>
-      isText(m) && m.id.includes("#bit-")
+      isText(m) && String.includes("#bit-")(m.id)
         ? [[Array.join(m.lines, ""), box(scene, m.id).x + box(scene, m.id).width / 2] as const]
         : []
   )
@@ -154,12 +155,10 @@ layer(Testing.TestTextMetrics.layer())("a packet's grid", (it) => {
 
   it.effect("its rows run from the right when the bits descend", () =>
     Effect.gen(function*() {
-      const [up, down] = [
-        yield* draw(of([6, 12], { bitsPerRow: 8 })),
-        yield* draw(of([6, 12], { bitsPerRow: 8, bitOrder: "descending" }))
-      ]
-      const right = Math.max(...Array.map(pieces(up, "B"), (p) => p.x + p.width))
-      const left = Math.min(...Array.map(pieces(up, "B"), (p) => p.x))
+      const up = yield* draw(of([6, 12], { bitsPerRow: 8 }))
+      const down = yield* draw(of([6, 12], { bitsPerRow: 8, bitOrder: "descending" }))
+      const right = Array.reduce(pieces(up, "B"), -Infinity, (most, p) => Math.max(most, p.x + p.width))
+      const left = Array.reduce(pieces(up, "B"), Infinity, (least, p) => Math.min(least, p.x))
       const turned = Array.map(["A", "B"], (id) =>
         Array.map(pieces(up, id), (p) => [expect.closeTo(left + right - p.x - p.width, 6), expect.closeTo(p.width, 6)]))
       expect(Array.map(["A", "B"], (id) =>
@@ -184,7 +183,8 @@ layer(Testing.TestTextMetrics.layer())("a packet's grid", (it) => {
     Effect.gen(function*() {
       const at = (bitWidth?: number) =>
         Effect.map(draw(of([2, 2], bitWidth === undefined ? {} : { bitWidth })), (scene) => {
-          const [a, b] = [pieces(scene, "A")[0], pieces(scene, "B")[0]]
+          const a = pieces(scene, "A")[0]
+          const b = pieces(scene, "B")[0]
           return a && b ? (b.x - a.x) / 2 : 0
         })
       expect(yield* at()).toBeCloseTo(32, 6)

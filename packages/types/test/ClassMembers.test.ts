@@ -117,7 +117,7 @@ describe("a class diagram written as Mermaid", () => {
   for (const [name, text] of texts) {
     it(`writes ${name} as they are read`, () => {
       const all = ["classDiagram", ...text]
-      const { model, problems } = read(all.join("\n"))
+      const { model, problems } = read(Array.join(all, "\n"))
       expect(problems).toEqual([])
       if (model === undefined) return expect.fail("a model")
       const got = write(model)
@@ -138,7 +138,8 @@ layer(Testing.TestTextMetrics.layer())("a class's box", (it) => {
   const words = (one: ClassDiagram["classes"][number]) =>
     Effect.map(td.drawing().succeedEffect({ classes: [one], relations: [] }, { width: 1440 }), ({ scene }) => {
       const own = Array.filter(Array.filter(scene.marks, isText), (m) => m.part === `classes/${one.id}`)
-      return Array.flatMap(Array.sortWith(own, (m) => m.y, Order.Number), (m) => m.lines)
+      const down = Array.sortWith(own, (m) => m.y, Order.Number)
+      return Array.flatMap(down, (m) => m.lines)
     })
 
   it.effect("has its annotations over its name, then its attributes, then its methods, each in their order", () =>

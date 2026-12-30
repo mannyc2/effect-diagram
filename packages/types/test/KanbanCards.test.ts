@@ -11,7 +11,9 @@ import { mermaid } from "@effect-diagram/types/types/kanban/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -61,7 +63,7 @@ describe("a card in Mermaid's kanban", () => {
     it(`${line} loses it, and says so`, () => {
       const { model, problems } = read(`kanban\ntodo[Todo]\n  ${line}`)
       expect(Array.map(problems, (p) => [p.code, p.message])).toEqual([["lossy", expect.stringContaining(says)]])
-      expect(model?.cards).toEqual(line.startsWith("a") ? [{ id: "a", name: "A", column: "todo" }] : [])
+      expect(model?.cards).toEqual(String.startsWith("a")(line) ? [{ id: "a", name: "A", column: "todo" }] : [])
     })
   }
 
@@ -142,7 +144,7 @@ describe("where a card sits", () => {
   const shown = (model: Kanban, column: string) => Array.map(placesIn(model.cards, column), (i) => model.cards[i]?.id)
   /** A list with one more in it at an index, counted from its start and held within it. */
   const withAt = (others: ReadonlyArray<string>, index: number, id: string) => {
-    const at = Math.min(Math.max(index, 0), others.length)
+    const at = Number.clamp(index, { minimum: 0, maximum: others.length })
     return [...Array.take(others, at), id, ...Array.drop(others, at)]
   }
 
@@ -270,12 +272,10 @@ layer(Testing.TestTextMetrics.layer())("a card drawn", (it) => {
   it.effect("stands in its column's lane, under its name, each under the one before; lanes are of one height", () =>
     Effect.gen(function*() {
       const scene = yield* draw([{ id: "a", name: "A" }, { id: "b", name: "B" }])
-      const [lane, name, a, b] = [
-        box(scene, "columns/todo#lane"),
-        box(scene, "columns/todo"),
-        box(scene, "cards/a#box"),
-        box(scene, "cards/b#box")
-      ]
+      const lane = box(scene, "columns/todo#lane")
+      const name = box(scene, "columns/todo")
+      const a = box(scene, "cards/a#box")
+      const b = box(scene, "cards/b#box")
       expect([name.y + name.height < a.y, a.y + a.height < b.y, b.y + b.height < lane.y + lane.height]).toEqual([
         true,
         true,
@@ -290,11 +290,9 @@ layer(Testing.TestTextMetrics.layer())("a card drawn", (it) => {
   it.effect("narrow, its column ends right under it and the next is below", () =>
     Effect.gen(function*() {
       const scene = yield* draw([{ id: "a", name: "A" }], 390)
-      const [lane, a, other] = [
-        box(scene, "columns/todo#lane"),
-        box(scene, "cards/a#box"),
-        box(scene, "columns/done#lane")
-      ]
+      const lane = box(scene, "columns/todo#lane")
+      const a = box(scene, "cards/a#box")
+      const other = box(scene, "columns/done#lane")
       expect(a.y + a.height).toBeLessThan(lane.y + lane.height)
       expect(other.y).toBeGreaterThan(lane.y + lane.height)
       expect(other.height).toBeLessThan(lane.height)

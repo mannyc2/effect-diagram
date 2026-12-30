@@ -9,6 +9,8 @@ import { mermaid } from "@effect-diagram/types/types/state/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
 import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -109,7 +111,10 @@ describe("a move in Mermaid's stateDiagram", () => {
 
 describe("a state that holds others", () => {
   const parents = (text: string) =>
-    Array.map(read(`stateDiagram-v2\n${text}`).model?.states ?? [], (s) => `${s.id} in ${s.parent ?? "none"}`).sort()
+    Array.sort(
+      Array.map(read(`stateDiagram-v2\n${text}`).model?.states ?? [], (s) => `${s.id} in ${s.parent ?? "none"}`),
+      Order.String
+    )
 
   const cases: ReadonlyArray<readonly [name: string, text: string, states: ReadonlyArray<string>]> = [
     ["holds the states its lines name", "state A {\na --> b\nc\n}\nd", [
@@ -141,7 +146,7 @@ describe("a state that holds others", () => {
   ]
   for (const [name, text, states] of cases) {
     it(name, () => {
-      expect(parents(text)).toEqual([...states].sort())
+      expect(parents(text)).toEqual(Array.sort(states, Order.String))
     })
   }
 
@@ -181,7 +186,7 @@ describe("a state diagram written as Mermaid", () => {
   for (const [name, text] of texts) {
     it(`writes ${name} as they are read`, () => {
       const all = ["stateDiagram-v2", ...text]
-      const { model, problems } = read(all.join("\n"))
+      const { model, problems } = read(Array.join(all, "\n"))
       expect(problems).toEqual([])
       if (model === undefined) return expect.fail("a model")
       const got = write(model)
@@ -247,16 +252,18 @@ layer(Testing.TestTextMetrics.layer())("a state diagram's drawing", (it) => {
       const model = read(text).model
       if (model === undefined) return expect.fail("a model")
       const { scene } = yield* td.drawing().succeedEffect(model, { width: 1440 })
+      const texts = Array.filter(scene.marks, isText)
       const words = Array.flatMap(
-        Array.filter(scene.marks, isText),
-        (m) => (m.part?.startsWith("states/") ? [[m.part, m.lines.join(" ")]] : [])
+        texts,
+        ({ lines, part }) =>
+          part !== undefined && String.startsWith("states/")(part) ? [`${part}: ${Array.join(lines, " ")}`] : []
       )
-      expect(words.sort()).toEqual([
-        ["states/A", "The first"],
-        ["states/a", "It waits"],
-        ["states/a", "long"],
-        ["states/b", "b"],
-        ["states/d", "d"]
+      expect(Array.sort(words, Order.String)).toEqual([
+        "states/A: The first",
+        "states/a: It waits",
+        "states/a: long",
+        "states/b: b",
+        "states/d: d"
       ])
     }))
 })

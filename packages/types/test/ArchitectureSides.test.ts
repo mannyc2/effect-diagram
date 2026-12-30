@@ -11,6 +11,7 @@ import { mermaid } from "@effect-diagram/types/types/architecture/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { isPath } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -26,7 +27,7 @@ const ab = [{ id: "a" }, { id: "b" }]
 /** A text of lines as the library writes them, its model by hand. */
 const same = (text: ReadonlyArray<string>, model: ArchitectureDiagram) => {
   const all = ["architecture-beta", ...text]
-  expect(read(all.join("\n"))).toEqual({ model, problems: [] })
+  expect(read(Array.join(all, "\n"))).toEqual({ model, problems: [] })
   const got = write(model)
   expect([lines(got.text), got.problems]).toEqual([all, []])
 }
@@ -138,7 +139,7 @@ describe("an align line in Mermaid's architecture", () => {
       const model: ArchitectureDiagram = { services: ab, edges: [], layout: { rules: [rule] } }
       const { problems, text } = write(model)
       expect(problems).toEqual([])
-      expect(Array.filter(lines(text), (l) => l.startsWith("align"))).toEqual([])
+      expect(Array.filter(lines(text), (l) => String.startsWith("align")(l))).toEqual([])
       expect(read(text).model).toEqual(model)
     })
   }
@@ -210,7 +211,8 @@ layer(Testing.TestTextMetrics.layer())("an architecture's drawing", (it) => {
     it.effect(`has a part ${where} the one whose ${fromSide} its ${toSide} is joined to`, () =>
       Effect.gen(function*() {
         const { scene } = yield* drawn({ services: icons, edges: [{ from: "a", to: "b", fromSide, toSide }] })
-        const [a, b] = [box(scene, "services/a"), box(scene, "services/b")]
+        const a = box(scene, "services/a")
+        const b = box(scene, "services/b")
         expect(is(a, b)).toBe(true)
         // The line starts on the side of a it names and ends on b's.
         const line = mark(scene, "edges/a->b")

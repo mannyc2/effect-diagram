@@ -74,7 +74,7 @@ layer(live)("Agent's animate verb", (it) => {
     Effect.gen(function*() {
       const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
       const animated = (request: object) =>
-        tools.handle("animate", { diagram: "flowchart\ncheck \"Check\"", ...request }).pipe(
+        tools.handle("animate", { diagram: "flowchart\ncheck \"Check\"\nship\ncheck -> ship\n", ...request }).pipe(
           Effect.flatMap(Stream.runCollect),
           Effect.map((answers) => answers[0]?.result)
         )

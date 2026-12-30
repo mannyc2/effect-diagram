@@ -25,8 +25,11 @@ const step = (id: string) =>
     ]
   }) as const
 const pulse = { steps: [{ _tag: "Emphasis", targets: ["nodes/a"], preset: "pulse", duration: 400 }] } as const
-const times = ({ frames = [] }: AnimateResult) => Array.map(frames, (f) => f.atMs)
-type AnimateResult = typeof Agent.AnimateResult.Type
+const times = ({ frames = [] }: Agent.AnimateResult) => Array.map(frames, (f) => f.atMs)
+/** How large an SVG draws the first box: 1 where no group of the motion's scales it. */
+const scaleOf = (svg: string) => Number(/data-group="nodes\/a~[^"]*" transform="matrix\((\S+) /.exec(svg)?.[1] ?? "1")
+/** The colours an SVG declares. */
+const coloursOf = (svg: string) => /--ed-canvas:[^}]*/.exec(svg)?.[0]
 const last = <A>(all: ReadonlyArray<A>) => Option.getOrUndefined(Array.last(all))
 
 layer(host())("animate", (it) => {
@@ -79,9 +82,8 @@ layer(host())("animate", (it) => {
       const answer = yield* Agent.animate({ diagram: LINES, motion: pulse, as: "frames" })
       expect(answer).toMatchObject({ ok: true, durationMs: 400, labels: [], findings: [], problems: [] })
       expect(times(answer)).toEqual([0, 200, 400])
-      const [still, on, off] = Array.map(answer.frames ?? [], (f) => f.svg)
-      expect(on).not.toBe(still)
-      expect(off).toBe(still)
+      // A pulse is a tenth larger halfway, and ends where it began.
+      expect(Array.map(answer.frames ?? [], (f) => scaleOf(f.svg))).toEqual([1, 1.1, 1])
     }))
 
   it.effect("draws keyframes in the scheme asked for", () =>
@@ -91,11 +93,13 @@ layer(host())("animate", (it) => {
           Agent.animate({ diagram: LINES, motion: pulse, as: "frames", scheme }),
           (a) => a.frames?.[0]?.svg ?? ""
         )
-      const { svg } = yield* Effect.map(Agent.draw({ diagram: LINES, as: "svg", scheme: "dark" }), (d) => ({
-        svg: "svg" in d ? d.svg : "none"
-      }))
-      expect(yield* first("dark")).toBe(svg)
-      expect(yield* first("light")).not.toBe(svg)
+      const drawn = (scheme: "light" | "dark") =>
+        Effect.map(Agent.draw({ diagram: LINES, as: "svg", scheme }), (d) => "svg" in d ? d.svg : "")
+      const light = coloursOf(yield* first("light"))
+      const dark = coloursOf(yield* first("dark"))
+      expect(light).toBeDefined()
+      expect(light).not.toBe(dark)
+      expect([light, dark]).toEqual([coloursOf(yield* drawn("light")), coloursOf(yield* drawn("dark"))])
     }))
 
   it.effect("told neither, builds the diagram part by part", () =>
@@ -110,12 +114,16 @@ layer(host())("animate", (it) => {
 
   it.effect("says what the audit finds and when, and is not ok for it", () =>
     Effect.gen(function*() {
-      // The label is 16 px.
+      // The label is 16 px, and 17.6 at the most as it pulses: under 20 from the start to the end.
       const at = (minText: number) => Agent.animate({ diagram: LINES, motion: pulse, minText })
       expect((yield* at(16)).findings).toEqual([])
-      const small = yield* at(17)
+      const small = yield* at(20)
       expect(small.ok).toBe(false)
-      expect(small.findings).toMatchObject([{ startMs: 0, endMs: 400, problem: { severity: "warning" } }])
+      expect(small.findings).toMatchObject([{
+        startMs: 0,
+        endMs: 400,
+        problem: { code: "small-text", at: "/nodes/a" }
+      }])
       expect(small.problems).toEqual([])
       expect(small.summary).toMatch(/^400 ms, 0 labels, 1 finding: 0 errors, 1 warning \(first: /)
     }))
@@ -124,12 +132,18 @@ layer(host())("animate", (it) => {
     Effect.gen(function*() {
       const links = [{ from: "a", to: "b" }, { from: "a", to: "zz" }]
       const answer = yield* Agent.animate({ diagram: { type: "boxes", model: { ...example, links } }, story: [] })
-      expect(answer).toMatchObject({ ok: false, durationMs: 600, findings: [] })
-      expect(answer.summary).toMatch(/^600 ms, 1 labels, 0 findings: /)
+      const problems = [{ code: "dangling-ref", severity: "error", at: "/links/a->zz/to" }]
+      expect(answer).toMatchObject({ ok: false, durationMs: 600, findings: [], problems })
+      expect(answer.summary).toMatch(/^600 ms, 1 labels, 0 findings: 1 error, 0 warnings \(first: dangling-ref at /)
+      // And so of a motion over it, and of a request that is refused besides.
+      const diagram = { type: "boxes", model: { ...example, links } }
+      expect(yield* Agent.animate({ diagram, motion: pulse })).toMatchObject({ ok: false, durationMs: 400, problems })
+      const refused = yield* Agent.animate({ diagram, motion: { steps: [{ _tag: "Hold", duration: -100 }] } })
+      expect(Array.map(refused.problems, (p) => p.at)).toEqual(["/links/a->zz/to", "/motion"])
     }))
 
   const refused: ReadonlyArray<
-    readonly [string, Partial<typeof Agent.AnimateParams.Type>, at: string, message: RegExp]
+    readonly [string, Partial<Agent.AnimateParams>, at: string, message: RegExp]
   > = [
     ["a story and a motion at once", { story: [], motion: pulse }, "", /^give a story or a motion spec, not both$/],
     [
@@ -162,7 +176,10 @@ layer(host())("animate", (it) => {
 
   it.effect("looks at no more than 120 frames a second, whatever it is called with", () =>
     Effect.gen(function*() {
-      const at = (fps: number) => Agent.animate({ diagram: LINES, motion: pulse, minText: 17, fps })
-      expect(yield* at(1e9)).toEqual(yield* at(120))
+      const at = (fps: number) => Agent.animate({ diagram: LINES, motion: pulse, minText: 17.1, fps })
+      const most = yield* at(120)
+      // The label grows past 17.1 px at 96.5 ms: the 11th frame of 120 a second is the last to find it small.
+      expect(most.findings[0]?.endMs).toBeCloseTo(11_000 / 120)
+      expect(yield* at(1e9)).toEqual(most)
     }))
 })

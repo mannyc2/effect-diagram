@@ -179,14 +179,16 @@ const animated = /*#__PURE__*/ Effect.fnUntraced(function*(params: AnimateParams
     return yield* Problem.invalid([said("wrong-value", "give a story or a motion spec, not both")])
   }
   const ref = yield* putRef(r.diagram, r.model)
-  const model = encoded(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
+  const kept = Diagram.salvage(r.diagram, r.model, { budget: r.budget })
+  const model = encoded(r.diagram, kept.model)
+  const found = [...r.problems, ...kept.problems]
   const made = yield* Effect.result(
     params.story !== undefined
       ? fromStory(r.diagram, model, params.story)
       : fromMotion(r.diagram, model, params.motion)
   )
   if (Result.isFailure(made)) {
-    const answer: AnimateResult = { ...unanimated([...r.problems, ...made.failure.problems]), ref }
+    const answer: AnimateResult = { ...unanimated([...found, ...made.failure.problems]), ref }
     return { answer, preview: undefined } satisfies Previewed
   }
   const compiled = made.success
@@ -203,7 +205,7 @@ const animated = /*#__PURE__*/ Effect.fnUntraced(function*(params: AnimateParams
   const drawn = params.as === "frames" || preview ? yield* framesOf(compiled, params.scheme) : undefined
   const frames = params.as === "frames" ? drawn : undefined
   const problems = dedupeProblems([
-    ...r.problems,
+    ...found,
     ...compiled.problems,
     ...Array.flatMap(frames ?? [], (f) => f.problems)
   ])

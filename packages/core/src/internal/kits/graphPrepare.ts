@@ -28,15 +28,15 @@ const MARKER = /[*_]/
 /**
  * Markdown emphasis as the words it marks: the drawing shows the text, not the markers. Every label measured comes
  * through here, most with no marker, so they skip the replaces: two stars, two underscores (inside single ones too),
- * then one of either.
+ * then one of either. A run of underscores alone, a blank to fill in, stays.
  */
 const plain = (s: string) =>
   !MARKER.test(s)
     ? s
     : pipe(
       String.replace(s, /\*\*(.+?)\*\*/g, "$1"),
-      String.replace(/(^|[\s(*])__(\S(?:.*?\S)??)__(?=$|[\s).,!?:;*])/g, "$1$2"),
-      String.replace(/(^|[\s(])([*_])(\S(?:.*?\S)??)\2(?=$|[\s).,!?:;])/g, "$1$3")
+      String.replace(/(^|[\s(*])__(?!_+(?:$|[\s).,!?:;*]))(\S(?:.*?\S)??)__(?=$|[\s).,!?:;*])/g, "$1$2"),
+      String.replace(/(^|[\s(])(?!_{2,}(?:$|[\s).,!?:;]))([*_])(\S(?:.*?\S)??)\2(?=$|[\s).,!?:;])/g, "$1$3")
     )
 
 /** A part key's collection: `nodes` in `nodes/review`. */

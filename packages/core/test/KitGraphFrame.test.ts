@@ -125,6 +125,7 @@ describe("emphasis in a graph's words", () => {
     ["is taken out, two underscores", "__not__ a __very few__, (__n__)", "not a very few, (n)"],
     ["is taken out, one kind in another", "*__not__* a **_few_**", "not a few"],
     ["ends with the mark it began with", "*a_ b* _c* d_", "a_ b c* d"],
+    ["is not a run of underscores, a blank to fill in", "Name: _____, ____", "Name: _____, ____"],
     ["is not two underscores in a name", "is__not__few", "is__not__few"],
     ["is not an underscore in a name", "is_not_few", "is_not_few"],
     ["is not a star with a space on both its sides", "2 * 3 * 4", "2 * 3 * 4"],

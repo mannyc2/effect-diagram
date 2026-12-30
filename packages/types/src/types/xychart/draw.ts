@@ -505,7 +505,7 @@ const plotOf = (c: Chart_, model: XyChart) => {
   const padding = bars.length > 0 ? 0.3 : 0.5
   const slots = Math.max(1, n + padding)
   const gaps = Number.sumAll(before)
-  const end = Math.max(Math.min(x0 + wide, inner), x0 + LEAST * g)
+  const end = inner - x0 < LEAST * g ? x0 + LEAST * g : Math.min(x0 + wide, inner)
   const x1 = end + Math.max(0, gaps + Math.min(slots * g, end - x0) - (end - x0))
   const step = (x1 - x0 - gaps) / slots
   const band = step * (1 - padding)

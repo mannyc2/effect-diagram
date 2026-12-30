@@ -60,17 +60,17 @@ sees, ask for `Scene.finished(scene)`.
 Say what you want to change and leave the rest out: `Look.merge` puts your parts over the finish the look has, or over a
 plain one (surfaces and lines much as the look has them).
 
-| Part             | What it says                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `surfaces`       | what each surface becomes, by what it is made of. `surface` is every surface with no row of its own                  |
-| `line`           | lines and arrowheads: `stroke`, `widths` for fine, plain and bold, `of` for lines made of something                  |
-| `words`          | their colours, the first to try first (the lines' unless given), and the `plate` laid under words that would be lost |
-| `colors`         | your colours by name, `{ light, dark }`                                                                              |
-| `defs`           | gradients, patterns and effects by name (`fills`, `effects`)                                                         |
-| `series`         | what a chart's categories become, going round: a list of surfaces. `line.series` is the same for a line chart        |
-| `tones`          | from 0 to 1 in even steps: a number a surface tells, and any colour with no row (0 the canvas, 1 text)               |
-| `sheet`, `frame` | under and over the whole drawing. Both stay still while the camera moves. Half of a frame's line falls outside       |
-| `scale`          | how big every width, dash, shift and pattern in the finish is drawn. A small diagram wants half of what a film wants |
+| Part             | What it says                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `surfaces`       | what each surface becomes, by what it is made of. `surface` is every surface with no row of its own                                                    |
+| `line`           | lines and arrowheads: `stroke`, `widths` for fine, plain and bold, `of` for lines made of something: a colour each, or `{ stroke, dash, strokeWidth }` |
+| `words`          | their colours, the first to try first (the lines' unless given), and the `plate` laid under words that would be lost                                   |
+| `colors`         | your colours by name, `{ light, dark }`                                                                                                                |
+| `defs`           | gradients, patterns and effects by name (`fills`, `effects`)                                                                                           |
+| `series`         | what a chart's categories become, going round: a list of surfaces. `line.series` is the same for a line chart                                          |
+| `tones`          | from 0 to 1 in even steps: a number a surface tells, and any colour with no row (0 the canvas, 1 text)                                                 |
+| `sheet`, `frame` | under and over the whole drawing. Both stay still while the camera moves. Half of a frame's line falls outside                                         |
+| `scale`          | how big every width, dash, shift and pattern in the finish is drawn. A small diagram wants half of what a film wants                                   |
 
 With no `series` a chart keeps the look's own category colours, and with no `tones` a number keeps the look's own scale.
 
@@ -116,6 +116,20 @@ a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `success`, `warning
 `surface`, and `Scene.lint` says which, unless `line.of` has it. The look's own names may be left out: `canvas` is then the
 sheet's colour, `strong` or `edge` that of a line, and any other takes the tone that is as far from the look's canvas as it
 is, as a bare colour does.
+
+Every diagram type says what its surfaces are, so no style has to guess. Most say it by the name of their colour. Where
+that name is not what the thing is, the mark says it (`made`): a timeline's period is of its section's category
+(`categorical.0`), whatever it is filled with, and a slip of paper in the canvas's colour is a `surface`. `none` is what
+nothing is drawn for: the box of words that stand by themselves.
+
+**The line round a surface.** A finish draws its own, in the surface's coats, and the usual border of the drawing is
+left out. A border that says something takes its place, as the coat `border`:
+
+- one in a category's colour is drawn as `line.series` draws that category;
+- one in a colour that `line.of` has a row for (`accent`, `danger`) is drawn by that row;
+- a bold one (2.5 px and more), a `strong` one and one in a colour an author picked are drawn in `line.stroke`.
+
+`line.widths` gives the width, unless the row has one of its own. A dash the drawing gives stays.
 
 **Words.** Each text takes the first of `words.fill` that has 4.5:1 against what is behind it, the sheet or a surface, in
 light and in dark. On a surface that is dots or hatching, on a picture, or where none of them reads, `words.plate` is laid under

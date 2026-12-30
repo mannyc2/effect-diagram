@@ -202,6 +202,7 @@ export const model = <F extends Schema.Struct.Fields>(
 /** Parse a trimmed CSV cell with optional `,` separators as a finite number, keeping invalid text for Schema. */
 export const csvNumber = (raw: string | undefined): number | string => {
   const cell = String.trim(raw ?? "")
-  const n = Number(String.replace(cell, /,/g, ""))
-  return cell !== "" && Number.isFinite(n) ? n : cell
+  const digits = String.trim(String.replace(cell, /,/g, ""))
+  const n = Number(digits)
+  return digits !== "" && Number.isFinite(n) ? n : cell
 }

@@ -321,6 +321,8 @@ describe("csvNumber", () => {
     ["gives a cell that is not there back as empty words", undefined, ""],
     ["gives words back, without the space at their ends", " 12 kg ", "12 kg"],
     ["gives words back with their commas", "a,b", "a,b"],
+    ["gives a cell of nothing but commas back as it is", ",", ","],
+    ["gives one with space between them back too", ", ,", ", ,"],
     ["gives what is no finite number back as words", "Infinity", "Infinity"]
   ]
   for (const [name, cell, expected] of cases) {

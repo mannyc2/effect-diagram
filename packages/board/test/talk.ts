@@ -41,13 +41,16 @@ const Model = M.model({
 
 export interface Talk extends M.Of<typeof Model> {}
 
+/** A part's words: with none, its mark has no label. */
+const worded = (label: string) => (label === "" ? {} : { label })
+
 const drawing: Diagram.Drawing<Talk> = (model) => {
   const people = Array.map(model.participants, ({ id, label }, n): Scene.Mark => ({
     _tag: "Rect",
     id: `participants/${id}`,
     part: `participants/${id}`,
     role: "node",
-    label,
+    ...worded(label),
     x: 20 + 100 * n,
     y: 20,
     width: 60,
@@ -64,7 +67,7 @@ const drawing: Diagram.Drawing<Talk> = (model) => {
       id: `steps/${key}`,
       part: `steps/${key}`,
       role: "edge",
-      label: text,
+      ...worded(text),
       outline,
       paint: { stroke: "edge" }
     }

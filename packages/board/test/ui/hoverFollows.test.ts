@@ -36,7 +36,7 @@
  *
  * Shown failing on the board before, and on mutants planted for the check (not kept): the camera's follower that only
  * publishes (`board.ts`), the page's case; a follower that re-hovers where the board framed the drawing too,
- * `../board/drag.test.ts`'s drop, idle after it; a re-hover over a part in hand (`live.ts`), the drag's; the re-hover
+ * `../drops.test.ts`'s drop, idle after it; a re-hover over a part in hand (`live.ts`), the drag's; the re-hover
  * read through the camera before it moved, or its change not told, the pinch's, the key's and the page's; every
  * cancel letting the hover go (`input.ts`), the tap's; every pointer's move hovering, or a pressed pointer's move taken
  * for the mouse's (`../../../board/src/internal/stage/pointers.ts`), the finger's whose drag ended. Two change nothing

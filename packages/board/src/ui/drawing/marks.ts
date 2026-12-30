@@ -101,7 +101,8 @@ const ringsOf = (scene: Scene.Scene, parts: ReadonlyArray<string>): ReadonlyArra
 const RING = "stroke-width:2;stroke-dasharray:5 3"
 
 /**
- * What a scene's `svg` element is given: its viewBox, its size, its face and its colours' scheme, and its name.
+ * What a scene's `svg` element is given: its viewBox, its size, its face and its colours' scheme, and its name. One that
+ * fills its room is as wide as the room, up to its own width: a form shrunk to the width it starts at grows back.
  * @stability experimental
  */
 export const rootOf = (scene: Scene.Scene, o: Options) => {
@@ -111,7 +112,9 @@ export const rootOf = (scene: Scene.Scene, o: Options) => {
   const scrolls = scene.fit.given !== undefined && width > scene.fit.given + 0.5
   const fill = o.fill === true
   const sizing = fill
-    ? `;max-width:${Svg.num(width)}px;${scrolls ? `min-width:${Svg.num(width)}px;` : ""}height:auto;display:block`
+    ? `;max-width:${Svg.num(scrolls ? width : scene.width)}px;${
+      scrolls ? `min-width:${Svg.num(width)}px;` : ""
+    }height:auto;display:block`
     : ""
   const schemeCss = o.inherit === true
     ? ""

@@ -279,6 +279,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A Chinese or Japanese name in a pie, a quadrant, radar, Sankey, Venn or XY chart was kept on one line, and the chart
   was laid out round it. A word of half-width katakana was cut with hyphens.
 - An xychart's longest axis label was cut at the drawing's edge.
+- A column of an XY chart is never drawn with a width below 0, nor the columns from right to left: a gap an author asks
+  between two, or a label of the value axis, could be wider than the chart, and what was left for the columns was less
+  than nothing. The chart asks for the width it needs.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.
 - In `Layout.visualGraph` a label on a straight line, as the `grid`, `manual` and `stress` engines draw most, lay on the

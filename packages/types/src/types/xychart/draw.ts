@@ -30,6 +30,8 @@ import { drawnOf, held, LARGEST, span, valueRange } from "./range.ts"
 const LAYOUTS = ["columns", "compact", "rows"] as const
 /** A press target's least size, as the board's (WCAG 2.5.8). */
 const PRESS = 24
+/** A plot's least width, in grid steps: what is left beside labels as wide as the chart. */
+const LEAST = 10
 
 const collections: ReadonlyArray<Part.Keying> = [{ key: "series" }, { key: "rows", id: "label" }]
 
@@ -477,7 +479,7 @@ const settled = (c: Chart_, top: number, natural: number) => {
     const scale = c.scale([top + height, top])
     const ticks = Scale.ticks(scale, { room: height, width: () => m.type.caption.line + g, format: tick })
     const x0 = Math.max(0, ...Array.map(ticks.ticks, (t) => s.words(t.label, "caption").width)) + 2 * g
-    const [wide, tall] = s.size("plot", [inner - x0, natural], [10 * g, 500 * g, inner - x0], true)
+    const [wide, tall] = s.size("plot", [inner - x0, natural], [LEAST * g, 500 * g, inner - x0], true)
     return { ticks, x0, wide, tall }
   }
   const first = settle(natural)
@@ -495,14 +497,17 @@ const plotOf = (c: Chart_, model: XyChart) => {
   const above = s.frame[1] - margin + top
   const natural = model.height === undefined ? 80 * g : Math.max(40 * g, model.height - above - 24 * g)
   const { tall, ticks, wide, x0 } = settled(c, top, natural)
-  const x1 = Math.min(x0 + wide, inner)
   const scale = c.scale([top + tall, top])
 
-  // Bands (points for lines only), with the extra room gap rules ask for.
+  // Bands (points for lines only), with the extra room gap rules ask for. Gaps that leave a band less than a grid step
+  // widen the plot past the room, and the chart asks for that width.
   const n = rows.length
   const padding = bars.length > 0 ? 0.3 : 0.5
   const slots = Math.max(1, n + padding)
-  const step = (x1 - x0 - Number.sumAll(before)) / slots
+  const gaps = Number.sumAll(before)
+  const end = inner - x0 < LEAST * g ? x0 + LEAST * g : Math.min(x0 + wide, inner)
+  const x1 = end + Math.max(0, gaps + Math.min(slots * g, end - x0) - (end - x0))
+  const step = (x1 - x0 - gaps) / slots
   const band = step * (1 - padding)
   const numeric = numericAxis(model, [x0, x1])
   const middles = numeric === undefined
@@ -632,7 +637,8 @@ const upright = (c: Chart_, model: XyChart): Laid => {
   const { inner, rows, s } = c
   const labels = labelsOf(p)
   const need = Math.max(labels.need, ...Array.map(rows, (row, k) => drawBars(p, row, k, model.showValues === true)))
-  const width = inner + (need > step + 0.01 ? (need - step) * slots : 0) + Math.max(0, wide - (inner - x0))
+  const past = Math.max(0, wide - (inner - x0), x1 - inner)
+  const width = inner + (need > step + 0.01 ? (need - step) * slots : 0) + past
   // Each line, then its dots.
   const r = s.m.stroke.emphasis * 1.5
   drawLines(c, at, y)

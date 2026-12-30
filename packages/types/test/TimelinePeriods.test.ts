@@ -98,7 +98,11 @@ describe("timelines on one time scale", () => {
       ["(2004)", "(1991)", "Now"]
     ]],
     ["a name of spaces as no number", [named("5", " "), named("3")], [["5", " ", "(3)"], ["(5)", "( )", "3"]]],
-    ["a period named twice as two", [named("2", "1", "2"), named("3")], [["1", "2", "2", "(3)"], ["(1)", "(2)", "3"]]]
+    // So 3 is the fourth of each.
+    ["a period named twice as two, in each of them", [named("2", "1", "2"), named("2", "3")], [
+      ["1", "2", "2", "(3)"],
+      ["(1)", "2", "(2)", "3"]
+    ]]
   ]
   for (const [name, all, periods] of cases) {
     it(`have ${name}`, () => {

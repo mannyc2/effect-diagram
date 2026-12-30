@@ -21,8 +21,7 @@ export const narrowest = 320
 type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
 
 /** The widest of a drawing's forms, as `Responsive` sizes it: the widest a room's box goes. */
-export const widestOf = (forms: Forms): number =>
-  Number.ReducerMax.combineAll(Array.map(forms, (f) => f.scene.width * f.scene.fit.scale))
+export const widestOf = (forms: Forms): number => Number.ReducerMax.combineAll(Array.map(forms, (f) => f.scene.width))
 
 /** The widths at which a drawing takes another form, narrowest first: the edges a room's box can cross. */
 export const edgesOf = (forms: Forms): ReadonlyArray<number> =>

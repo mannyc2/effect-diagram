@@ -97,7 +97,10 @@ const drawColumn = ({ s }: Board, { cards, key, name }: Drawn, [x, y, w, h]: S.B
   s.text(key, "", name, [x + 3 * g, y + 2 * g])
   for (const { draw, height, part, stripe } of cards) {
     draw(part, [x, top, w, height], { fill: "surface", stroke: "border", strokeWidth: m.stroke.border })
-    if (stripe !== undefined) s.rect(part, "priority", [x, top, g, height], { fill: stripe }, { role: "decoration" })
+    if (stripe !== undefined) {
+      const made = { of: stripe === "accentLine" ? "accent" : stripe }
+      s.rect(part, "priority", [x, top, g, height], { fill: stripe }, { role: "decoration", made })
+    }
     top += height + 2 * g
   }
 }

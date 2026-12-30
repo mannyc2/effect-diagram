@@ -194,7 +194,9 @@ export const pen = (s: S.Sheet, { markers, light }: Look.Look, numbers: ReturnTy
         ? "subtle"
         : "accentTint"
       const paint = q.type === "rect" ? { fill: own } : { fill: own, ...ruled }
-      s.under.rect(key, "", box, paint, { role: "group", radius: 10 })
+      // In the author's colour, it is still a tint of the band's.
+      const made = q.type === "rect" ? { made: { of: "accentTint" } } : {}
+      s.under.rect(key, "", box, paint, { role: "group", radius: 10, ...made })
     },
     branch: (key: string, [from, to]: Span, y: number) =>
       s.path(key, "", D.poly([from, y, to, y]), { ...ruled, dash: [4, 3] }, { role: "group" })

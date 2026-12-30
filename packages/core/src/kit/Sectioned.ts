@@ -79,6 +79,11 @@ export const sectioned = (
     const k = section === undefined && sections.length === 0 ? i : own
     return k < 0 ? "border" : `categorical.${k % 8}`
   }
+  /** What a section's box, and an item's in it, is made of: the section's category, or a plain surface in none. */
+  const made = (section: string | undefined, i: number) => {
+    const of = ink(section, i)
+    return { of: of === "border" ? "surface" : of }
+  }
   for (const r of runs) {
     const xs = Array.map(r.at, (i) => at(items[i]?.part ?? "")[0])
     const left = Number.ReducerMin.combineAll(xs)
@@ -86,8 +91,9 @@ export const sectioned = (
     const part = `sections/${r.section}`
     const y = at(r.line)[1]
     const paint = { fill: "subtle", stroke: ink(r.section, -1), strokeWidth: m.stroke.emphasis }
-    s.rect({ part, id: r.line }, "box", [left, y, wide, head], paint, { role: "group", radius: m.radius.node })
+    const look = { role: "group", radius: m.radius.node, made: made(r.section, -1) } as const
+    s.rect({ part, id: r.line }, "box", [left, y, wide, head], paint, look)
     s.text({ part, id: r.line }, "", r.name, [left + wide / 2, y + (head - r.name.height) / 2], { anchor: "middle" })
   }
-  return { at, ink, tall }
+  return { at, ink, made, tall }
 }

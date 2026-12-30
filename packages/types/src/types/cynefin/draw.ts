@@ -228,7 +228,7 @@ const write = (s: S.Sheet, name: Name, { blocks, middles }: Plan): Array<S.Box> 
   for (const card of cards) {
     const at = box(card)
     const [dx, dy] = s.nudge(card.part)
-    s.rect(card.part, "", [at[0] + dx, at[1] + dy, at[2], at[3]], edge, { radius: 6 })
+    s.rect(card.part, "", [at[0] + dx, at[1] + dy, at[2], at[3]], edge, { radius: 6, made: { of: "surface" } })
     s.text(card.part, "text", card.words, [cx + dx, middle(at, card.words) + dy], { anchor: "middle" })
   }
   if (more !== undefined) {
@@ -313,7 +313,7 @@ const moves = (s: S.Sheet, model: Cynefin, p: Plan, taken: ReadonlyArray<S.Box>)
     if (over > 0) s.say("overlap", `/${part}/label`, `The words of the move ${id} lie over other words`)
     const [dx, dy] = s.nudge(part)
     const edge = { fill: "canvas", stroke: "edge", strokeWidth: s.m.stroke.border }
-    s.rect(part, "back", [x + dx, y + dy, w, h], edge, { role: "label", radius: h / 2 })
+    s.rect(part, "back", [x + dx, y + dy, w, h], edge, { role: "label", radius: h / 2, made: { of: "surface" } })
     s.text(part, "label", words, [x + w / 2 + dx, y + 4 + dy], { anchor: "middle" })
   })
 }

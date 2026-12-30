@@ -7,6 +7,7 @@ import * as D from "@effect-diagram/core/kit/Draw"
 import { sectioned, widthOf } from "@effect-diagram/core/kit/Sectioned"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Part from "@effect-diagram/doc/Part"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type { Timeline } from "./model.ts"
@@ -43,18 +44,20 @@ export const drawing: Diagram.Drawing<Timeline> = (model, attempt) => {
     return { part: `periods/${keys[i]}`, section: p.section, name, events, height: name.height + 4 * g, past }
   })
   const wide = width + 6 * g
-  const { at, ink, tall } = sectioned(s, items, sections, { gap, stacked, width: wide })
+  const { at, ink, made, tall } = sectioned(s, items, sections, { gap, stacked, width: wide })
   const chip = (
     part: string,
     name: string,
     [x, y, w, h]: D.Box,
     words: S.Words,
     stroke: string,
-    strokeWidth: number
+    strokeWidth: number,
+    made: Scene.Made
   ) => {
     const fill = name === "" ? "surface" : "canvas"
     s.rect(part, name === "" ? "box" : `${name}#box`, [x, y, w, h], { fill, stroke, strokeWidth }, {
-      radius: m.radius.node
+      radius: m.radius.node,
+      made
     })
     s.text(part, name, words, [x + w / 2, y + (h - words.height) / 2], { anchor: "middle" })
   }
@@ -67,14 +70,14 @@ export const drawing: Diagram.Drawing<Timeline> = (model, attempt) => {
     right = Math.max(right, x + wide)
     foot = Math.max(foot, y + tall, ey + eh)
     top = Math.min(top, y)
-    chip(part, "", [x, y, wide, tall], name, ink(section, i), m.stroke.emphasis)
+    chip(part, "", [x, y, wide, tall], name, ink(section, i), m.stroke.emphasis, made(section, i))
     const cy = y + Math.min(tall, (events[0]?.height ?? 0) + 4 * g) / 2
     const spine = stacked ? [x + wide, cy, ex, cy] : [x + wide / 2, y + tall, x + wide / 2, ey + eh]
     const thin = { stroke: "border", strokeWidth: m.stroke.grid }
     if (events.length > 0) s.under.path(part, "spine", D.poly(spine), thin)
     let ty = ey
     for (const [j, e] of events.entries()) {
-      chip(part, `events/${j}`, [ex, ty, wide, e.height + 4 * g], e, "border", m.stroke.border)
+      chip(part, `events/${j}`, [ex, ty, wide, e.height + 4 * g], e, "border", m.stroke.border, { of: "surface" })
       ty += e.height + 6 * g
     }
   })

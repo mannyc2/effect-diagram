@@ -278,7 +278,8 @@ const boxes = ({ cols, foot, later, model, narrow, put, s, top, wrapEm }: Stage)
       const y = top(line)
       const fill = s.tint(color, "subtle", `/boxes/${section}/color`)
       const paint = { fill, stroke: "border", strokeWidth: s.m.stroke.border }
-      const look = { role: "group", radius: s.m.radius.group } as const
+      // In the author's colour or not, a box is set apart.
+      const look = { role: "group", radius: s.m.radius.group, made: { of: "subtle" } } as const
       const run = line === `sections/${section}` ? "" : `run${at[0]}`
       s.under.rect(`boxes/${section}`, run, [x, y, wide, foot() + BOX_PAD - y], paint, look)
       s.under.text(`boxes/${section}`, run === "" ? "label" : `${run}#label`, words, [x + wide / 2, y + 8], {
@@ -422,7 +423,8 @@ const note = (t: Stage, node: Node<Kinded<"note">>, a: Column, b: Column): Taken
     const nx = (narrow ? D.clamp(x, 0, s.room - wide) : x) + dx
     const ny = top(key) + 4 + dy
     const card = { fill: "subtle", stroke: "border", strokeWidth: s.m.stroke.border }
-    s.over.rect(key, "", [nx, ny, wide, h], card, { role: "note", radius: 4 })
+    // A slip of paper of its own, that may lie on a box.
+    s.over.rect(key, "", [nx, ny, wide, h], card, { role: "note", radius: 4, made: { of: "surface" } })
     s.over.text(key, "label", words, [nx + wide / 2, ny + 8], { anchor: "middle" })
   })
   return plain(a, b)

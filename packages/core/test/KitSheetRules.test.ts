@@ -299,6 +299,21 @@ describe("what is said of a rule that is not kept", () => {
       ])
       expect(yield* said([], { settings: { engine: "spiral" }, engines: ["rows", "spiral"] })).toEqual([])
     }))
+
+  it.effect("says a setting that does nothing in the type, and takes it out", () =>
+    Effect.gen(function*() {
+      const settings: Layout.Settings = { spacing: { node: 9 }, routes: "straight", edgeLabels: "notes" }
+      const found = yield* said([], { settings, takes: ["routes"] })
+      expect(Array.map(found, (p) => [p.code, p.at, p.message, p.fix])).toEqual([
+        ["unhonored", "/layout/spacing", "a toy places its parts itself: spacing does nothing", [
+          { op: "remove", path: "/layout/spacing" }
+        ]],
+        ["unhonored", "/layout/edgeLabels", "a toy places its parts itself: edgeLabels does nothing", [
+          { op: "remove", path: "/layout/edgeLabels" }
+        ]]
+      ])
+      expect(yield* said([], { settings, takes: ["spacing", "routes", "edgeLabels"] })).toEqual([])
+    }))
 })
 
 describe("tracks solved as the author's rules have them", () => {

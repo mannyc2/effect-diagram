@@ -205,8 +205,9 @@ const ladderOf = <M>(
   const listed: ReadonlyArray<Form<M>> = forms.length > 0 ? forms : [{ name: "as-is" }]
   // The author's forms in their order, then the rest in the type's (unsigned, indexOf's -1 comes last).
   const rank = (f: Form<M>) => named.indexOf(f.name) >>> 0
+  // As written, a drawing is tried tighter only where one of the type's forms is.
   const order: ReadonlyArray<Form<M>> = asWritten
-    ? [{ name: "as-written" }]
+    ? [{ name: "as-written", tight: Array.some(listed, (f) => f.tight !== false) }]
     : Array.sortWith(listed, rank, Order.Number)
   const wanted = new Map(Array.map(order, (f) => [f, f.settings?.(model, width ?? 0) ?? {}] as const))
   const wants = (f: Form<M>): Layout.Settings => wanted.get(f) ?? {}

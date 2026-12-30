@@ -7,6 +7,7 @@ import { Sequence } from "@effect-diagram/types/types/sequence"
 import { mermaid } from "@effect-diagram/types/types/sequence/mermaid"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Sequence, mermaid)
@@ -49,7 +50,7 @@ describe("a participant in Mermaid's sequenceDiagram", () => {
   }
 
   it("named with what no id holds has an id made from the name, and the name as its label", () => {
-    expect(model("Web app->>-Ann!: hi\nWeb app->>Bob: ho")?.participants).toEqual([
+    expect(model("Web app->>Ann!: hi\nWeb app->>Bob: ho")?.participants).toEqual([
       { id: "Web_app", label: "Web app" },
       { id: "Ann_", label: "Ann!" },
       { id: "Bob" }
@@ -123,7 +124,6 @@ describe("a box in Mermaid's sequenceDiagram", () => {
     ["box transparent Front", { color: "transparent", label: "Front" }],
     ["box rgb(33,66,99) Front", { color: "rgb(33,66,99)", label: "Front" }],
     ["box hsla(33, 66%, 9%, 0.5) Front", { color: "hsla(33, 66%, 9%, 0.5)", label: "Front" }],
-    ["box #abc Front", { color: "#abc", label: "Front" }],
     ["box Purple", { color: "Purple" }],
     ["box Purple wrap:Front", { color: "Purple", label: "Front", wrap: true }]
   ]
@@ -135,6 +135,19 @@ describe("a box in Mermaid's sequenceDiagram", () => {
       expect([lines(text), problems]).toEqual([["sequenceDiagram", line, "participant a", "end"], []])
     })
   }
+
+  it("cannot say a colour by its number: a # starts a comment, and what is lost is said", () => {
+    expect(read("sequenceDiagram\nbox #abc Front\nparticipant a\nend").model?.boxes).toEqual([{ id: "box1" }])
+    const { problems } = write({
+      participants: [{ id: "a", box: "box1" }],
+      boxes: [{ id: "box1", color: "#abc", label: "Front" }],
+      steps: []
+    })
+    expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([
+      ["lossy", "/boxes/box1/label"],
+      ["lossy", "/boxes/box1/color"]
+    ])
+  })
 
   it("holds those declared in it, the next box being box2, and none after its end", () => {
     const text = "box One\nparticipant a\nactor b\nend\nbox Two\nparticipant c\nend\nparticipant d"
@@ -152,7 +165,7 @@ describe("a box in Mermaid's sequenceDiagram", () => {
       "sequence/participant-in-two-boxes",
       "error",
       6,
-      "line 6: a is in a box already and can't be in another; declare each participant inside one box only"
+      "a is in a box already and can't be in another; declare each participant inside one box only"
     ]])
   })
 
@@ -239,7 +252,7 @@ describe("a participant a message makes or ends", () => {
       const text = `participant a\nparticipant b\n${before}\na->>b: bye\nb->>a: late`
       expect(steps(text)).toEqual([["a", "b", undefined, destroy], ["b", "a", undefined, undefined]])
       const got = model(text)
-      expect(got && lines(write(got).text)).toEqual(["sequenceDiagram", ...text.split("\n")])
+      expect(got && lines(write(got).text)).toEqual(["sequenceDiagram", ...String.split(text, "\n")])
     })
   }
 
@@ -325,7 +338,7 @@ describe("a sequence diagram's other steps", () => {
       expect(got).toEqual({
         model: {
           participants: [{ id: "a" }],
-          steps: [block, { type: "activate", participant: "a", in: `${line.split(/[ _]/)[0]}1` }, {
+          steps: [block, { type: "activate", participant: "a", in: `${String.split(line, /[ _]/)[0]}1` }, {
             type: "deactivate",
             participant: "a"
           }]

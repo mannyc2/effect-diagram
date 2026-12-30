@@ -152,7 +152,7 @@ const cell = (scene: Scene.Scene, id: string) => {
 const leaves = (values: ReadonlyArray<number>): Treemap => ({
   width: 400,
   height: 400,
-  nodes: Array.map(values, (value, i) => ({ id: "abcdef".charAt(i), value }))
+  nodes: Array.map(values, (value, i) => ({ id: "abcdef"[i] ?? "", value }))
 })
 
 layer(Testing.TestTextMetrics.layer())("a treemap's cells", (it) => {
@@ -178,7 +178,8 @@ layer(Testing.TestTextMetrics.layer())("a treemap's cells", (it) => {
     Effect.gen(function*() {
       const model = { ...leaves([10, 60, 30]), width: 600 }
       const square = yield* draw(model)
-      const [small, large] = [cell(square, "a"), cell(square, "b")]
+      const small = cell(square, "a")
+      const large = cell(square, "b")
       expect([large.x < small.x, large.height > small.height]).toEqual([true, true])
       const ordered = yield* draw(model, "ordered")
       const [a, b, c] = Array.map(["a", "b", "c"], (id) => cell(ordered, id))
@@ -189,7 +190,8 @@ layer(Testing.TestTextMetrics.layer())("a treemap's cells", (it) => {
   it.effect("ordered, a strip runs down a section that is taller than wide", () =>
     Effect.gen(function*() {
       const scene = yield* draw({ ...leaves([1, 1]), width: 200 }, "ordered")
-      const [a, b] = [cell(scene, "a"), cell(scene, "b")]
+      const a = cell(scene, "a")
+      const b = cell(scene, "b")
       expect([a.x, a.width]).toEqual([b.x, b.width])
       expect(a.y + a.height).toBeLessThanOrEqual(b.y)
     }))

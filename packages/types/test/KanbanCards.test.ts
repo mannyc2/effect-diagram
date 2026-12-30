@@ -289,7 +289,8 @@ layer(Testing.TestTextMetrics.layer())("a card drawn", (it) => {
 
   it.effect("narrow, its column ends right under it and the next is below", () =>
     Effect.gen(function*() {
-      const scene = yield* draw([{ id: "a", name: "A" }], 390)
+      const scene = yield* draw([{ id: "a", name: "A" }], 320)
+      expect(scene.fit.form).toBe("narrow")
       const lane = box(scene, "columns/todo#lane")
       const a = box(scene, "cards/a#box")
       const other = box(scene, "columns/done#lane")

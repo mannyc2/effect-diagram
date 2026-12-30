@@ -4,14 +4,16 @@
  * each other by the sides their edges name.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Testing from "@effect-diagram/testing/testing/text"
 import { ArchitectureDiagram } from "@effect-diagram/types/types/architecture"
 import { mermaid } from "@effect-diagram/types/types/architecture/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Order from "effect/Order"
 import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import { isPath } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -214,16 +216,23 @@ layer(Testing.TestTextMetrics.layer())("an architecture's drawing", (it) => {
         const a = box(scene, "services/a")
         const b = box(scene, "services/b")
         expect(is(a, b)).toBe(true)
-        // The line starts on the side of a it names and ends on b's.
+        // The line starts nearest the side of a it names and ends nearest b's.
         const line = mark(scene, "edges/a->b")
         const p = isPath(line) ? line.outline.contours[0]?.points ?? [] : []
-        const on = (x: number, y: number, s: Edge["fromSide"], of: Scene.Box) =>
-          Math.abs(
-            { left: x - of.x, right: x - right(of), top: y - of.y, bottom: y - bottom(of) }[s]
-          )
-        const reach = Math.max(a.height, b.height)
-        expect(on(p[0] ?? NaN, p[1] ?? NaN, fromSide, a)).toBeLessThan(reach)
-        expect(on(p.at(-2) ?? NaN, p.at(-1) ?? NaN, toSide, b)).toBeLessThan(reach)
+        const nearest = (x: number, y: number, part: string) => {
+          // A service's name is under its icon, and a line leaves past both.
+          const of = Scene.bounds(Array.filter(scene.marks, (m) => m.part === part))
+          const away = { left: x - of.x, right: x - right(of), top: y - of.y, bottom: y - bottom(of) }
+          const near = Array.sortWith(Struct.keys(away), (side) => Math.abs(away[side]), Order.Number)
+          return near[0]
+        }
+        expect([
+          nearest(p[0] ?? NaN, p[1] ?? NaN, "services/a"),
+          nearest(p.at(-2) ?? NaN, p.at(-1) ?? NaN, "services/b")
+        ]).toEqual([
+          fromSide,
+          toSide
+        ])
       }))
   }
 

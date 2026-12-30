@@ -32,7 +32,7 @@ describe("a line in Mermaid's venn-beta", () => {
     ["an overlap, its sets in order", ["set A", "set B", "union B,A[\"Both\"]:3"], {
       sets: ab,
       overlaps: [{ sets: ["A", "B"], label: "Both", size: 3 }]
-    }, ["set A", "set B", "union A,B[\"Both\"]:3"]],
+    }, ["set A", "set B", "union A, B[\"Both\"]:3"]],
     ["a text that names its set", ["set A", "text A one[\"Words\"]"], {
       sets: [{ id: "A" }],
       texts: [{ id: "one", in: ["A"], label: "Words" }]
@@ -41,7 +41,7 @@ describe("a line in Mermaid's venn-beta", () => {
       sets: ab,
       overlaps: [{ sets: ["A", "B"] }],
       texts: [{ id: "one", in: ["A", "B"] }]
-    }, ["set A", "set B", "union A,B", "text A,B one"]],
+    }, ["set A", "set B", "union A, B", "text A, B one"]],
     ["a style of a set", ["set A", "style A fill:#ff0000,stroke-width:2"], {
       sets: [{ id: "A" }],
       styles: [{ on: ["A"], style: { fill: "#ff0000", "stroke-width": "2" } }]
@@ -50,7 +50,7 @@ describe("a line in Mermaid's venn-beta", () => {
       sets: ab,
       overlaps: [{ sets: ["A", "B"] }],
       styles: [{ on: ["A", "B"], style: { color: "rgb(1, 2, 3)" } }]
-    }, ["set A", "set B", "union A,B", "style A,B color:rgb(1, 2, 3)"]]
+    }, ["set A", "set B", "union A, B", "style A, B color:rgb(1, 2, 3)"]]
   ]
   for (const [name, text, model, written = text] of cases) {
     it(`${name}: read as it says, and written so that it reads the same`, () => {

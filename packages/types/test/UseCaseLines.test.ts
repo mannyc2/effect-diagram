@@ -9,6 +9,7 @@ import { mermaid } from "@effect-diagram/types/types/usecase/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -132,18 +133,19 @@ describe("a system in Mermaid's usecase-beta", () => {
     const text = "systemBoundary s[\"Shop\"]\na\nactor b\nend\nc"
     const { model, problems } = read(`usecase-beta\n${text}`)
     expect(problems).toEqual([])
+    // What no system holds comes first, as it is written.
     expect(model).toEqual({
       actors: [{ id: "b", boundary: "s" }],
-      useCases: [{ id: "a", boundary: "s" }, { id: "c" }],
+      useCases: [{ id: "c" }, { id: "a", boundary: "s" }],
       boundaries: [{ id: "s", label: "Shop" }],
       relationships: []
     })
     expect(model && read(write(model).text)).toEqual({ model, problems: [] })
   })
 
-  it("does not take in an actor from outside that a line in it only names", () => {
-    const { model } = read("usecase-beta\nactor b\nsystemBoundary s\nb\nend")
-    expect(model?.actors).toEqual([{ id: "b" }])
+  it("takes in an actor made before it that a line in it names, unless another system holds it", () => {
+    const { model } = read("usecase-beta\nactor b\nsystemBoundary s\nb\nend\nsystemBoundary t\nb\nend")
+    expect(model?.actors).toEqual([{ id: "b", boundary: "s" }])
   })
 
   it("may be a package, and nothing else", () => {
@@ -231,7 +233,9 @@ layer(Testing.TestTextMetrics.layer())("a use case diagram drawn", (it) => {
       })
       const dashed = Array.flatMap(
         scene.marks,
-        (m) => (m.id === m.part && m.id.startsWith("relationships/") && m.paint?.dash !== undefined ? [m.id] : [])
+        (
+          m
+        ) => (m.id === m.part && String.startsWith("relationships/")(m.id) && m.paint?.dash !== undefined ? [m.id] : [])
       )
       expect(dashed).toEqual(["relationships/include", "relationships/extend"])
     }))
@@ -275,7 +279,8 @@ layer(Testing.TestTextMetrics.layer())("a use case diagram drawn", (it) => {
         useCases: [{ id: "a" }],
         relationships: [{ from: "x", to: "a" }]
       })
-      const [actor, use] = [box(scene, "actors/x"), box(scene, "useCases/a")]
+      const actor = box(scene, "actors/x")
+      const use = box(scene, "useCases/a")
       expect(actor.x + actor.width).toBeLessThan(use.x)
     }))
 })

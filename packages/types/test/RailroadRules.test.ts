@@ -27,7 +27,9 @@ const times = (element: Node, min: number, max?: number): Node => ({
   min,
   ...(max !== undefined && { max })
 })
-const [a, b, c] = [text("a"), name("b"), text("c")]
+const a = text("a")
+const b = name("b")
+const c = text("c")
 
 type Notation = NonNullable<Railroad["notation"]>
 type Case = readonly [definition: string, node: Node, written?: string]

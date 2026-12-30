@@ -146,7 +146,8 @@ layer(Testing.TestTextMetrics.layer())("a block in the list", (it) => {
       ])
       expect(left("in")).toBeGreaterThan(left("before"))
       expect(left("after")).toBeCloseTo(left("before"), 6)
-      const [outer, inner] = [sides(scene, "steps/l"), sides(scene, "steps/o")]
+      const outer = sides(scene, "steps/l")
+      const inner = sides(scene, "steps/o")
       const held = ({ bottom, top }: { readonly top: number; readonly bottom: number }) =>
         Array.filter(["before", "in", "deep", "after"], (id) => {
           const row = sides(scene, `steps/${id}#label`)
@@ -166,7 +167,8 @@ layer(Testing.TestTextMetrics.layer())("a block in the list", (it) => {
         { type: "else", id: "no", label: "no", in: "x" },
         say("a", "b", { id: "two", text: "x", in: "x" })
       ])
-      const [band, cut] = [sides(scene, "steps/x"), sides(scene, "steps/no")]
+      const band = sides(scene, "steps/x")
+      const cut = sides(scene, "steps/no")
       expect([cut.left, cut.right]).toEqual([expect.closeTo(band.left, 6), expect.closeTo(band.right, 6)])
       expect(cut.top).toBeGreaterThan(sides(scene, "steps/one#label").bottom)
       expect(cut.top).toBeLessThan(sides(scene, "steps/no#label").top)

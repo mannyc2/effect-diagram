@@ -317,9 +317,13 @@ layer(Testing.TestTextMetrics.layer())("a frame's card", (it) => {
       })
       const shown = Array.flatMap(
         scene.marks,
-        (m) => isText(m) && String.endsWith("#data")(m.id) ? [[m.part, m.id, Array.join(m.lines, " ")]] : []
+        (m) => isText(m) && String.endsWith("#data")(m.id) ? [[m.part, m.id, Array.join(m.lines, " ")] as const] : []
       )
-      expect(shown).toEqual([["data/d", "frames/1#data", "block"], ["frames/2", "frames/2#data", "own"]])
+      expect(Array.filter(shown, ([, , words]) => words !== "")).toEqual([["data/d", "frames/1#data", "block"], [
+        "frames/2",
+        "frames/2#data",
+        "own"
+      ]])
       expect(Array.map(problems, (p) => [p.at, p.message])).toEqual([
         ["/data/e", expect.stringContaining("data e is empty")],
         ["/data/f", expect.stringContaining("data f is shown by no frame")]

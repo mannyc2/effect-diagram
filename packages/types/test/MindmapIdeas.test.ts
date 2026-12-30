@@ -27,7 +27,7 @@ describe("an idea in Mermaid's mindmap", () => {
     ["a(Plan it(", { id: "a", label: "Plan it", shape: "cloud" }, "a)Plan it("],
     ["a))Plan it((", { id: "a", label: "Plan it", shape: "bang" }],
     ["a{{Plan it}}", { id: "a", label: "Plan it", shape: "hexagon" }],
-    ["a(-Plan it-)", { id: "a", label: "Plan it" }, "a(-\"Plan it\"-)"],
+    ["a(-\"Plan it\"-)", { id: "a", label: "Plan it" }],
     ["[Plan it]", { id: "Plan_it", label: "Plan it", shape: "square" }, "Plan_it[Plan it]"],
     ["a[\"Plan [it]\"]", { id: "a", label: "Plan [it]", shape: "square" }],
     ["a[\"say #quot;hi#quot;\"]", { id: "a", label: "say \"hi\"", shape: "square" }],

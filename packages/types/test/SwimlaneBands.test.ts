@@ -22,7 +22,8 @@ const { box, lines } = TestDiagram.Asserts
 /** Where a part's box starts and ends across the lanes and along the flow. */
 const spanOf = (scene: Scene.Scene, id: string, down: boolean) => {
   const { height, width, x, y } = box(scene, id)
-  const [across, along] = [[x, x + width], [y, y + height]] as const
+  const across = [x, x + width] as const
+  const along = [y, y + height] as const
   return down ? { across, along } : { across: along, along: across }
 }
 const inside = ([a, b]: readonly [number, number], [from, to]: readonly [number, number]) => a >= from && b <= to
@@ -58,12 +59,14 @@ layer(Testing.TestTextMetrics.layer())("a swimlane diagram's lanes", (it) => {
           expect(next.along).toEqual([expect.closeTo(one.along[0], 6), expect.closeTo(one.along[1], 6)])
         })
         for (const { group = "", id } of shop.nodes) {
-          const [step, band] = [at(`nodes/${id}`), at(`groups/${group}`)]
+          const step = at(`nodes/${id}`)
+          const band = at(`groups/${group}`)
           expect([inside(step.across, band.across), inside(step.along, band.along)], id).toEqual([true, true])
         }
         // The flow runs one way: each step is past the one before it.
         for (const { from, to } of shop.edges) {
-          const [one, next] = [at(`nodes/${from}`).along[0], at(`nodes/${to}`).along[0]]
+          const one = at(`nodes/${from}`).along[0]
+          const next = at(`nodes/${to}`).along[0]
           expect((next - one) * way, `${from} to ${to}`).toBeGreaterThan(0)
         }
       }))
@@ -90,7 +93,8 @@ layer(Testing.TestTextMetrics.layer())("a swimlane diagram's lanes", (it) => {
         }
         const { scene } = yield* draw(model, direction)
         const at = (id: string) => spanOf(scene, id, down)
-        const [two, within] = [at("groups/two"), at("groups/in")]
+        const two = at("groups/two")
+        const within = at("groups/in")
         expect([inside(within.across, two.across), inside(within.along, two.along)]).toEqual([true, true])
         for (const id of ["b", "c"]) {
           const step = at(`nodes/${id}`)
@@ -129,7 +133,8 @@ layer(Testing.TestTextMetrics.layer())("a swimlane diagram's lanes", (it) => {
       const { scene } = yield* draw(model, "LR")
       const points = Array.flatMap(scene.marks, (m) =>
         m.id === "edges/to" && isPath(m) ? (m.outline.contours[0]?.points ?? []) : [])
-      const [x = 0, y = 0] = [points.at(-2), points.at(-1)]
+      const x = points.at(-2) ?? 0
+      const y = points.at(-1) ?? 0
       const { across, along } = spanOf(scene, "nodes/b", false)
       expect([x >= along[0] - 1, x <= along[1] + 1, y >= across[0] - 1, y <= across[1] + 1]).toEqual([
         true,

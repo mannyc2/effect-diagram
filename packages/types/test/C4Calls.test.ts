@@ -10,6 +10,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
+import * as String from "effect/String"
 import { isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -21,6 +22,8 @@ const { lines } = TestDiagram.Asserts
 type Element = C4Diagram["elements"][number]
 type Boundary = NonNullable<C4Diagram["boundaries"]>[number]
 type Relation = C4Diagram["relations"][number]
+/** A call as it is written: nothing in quotes is a space there, which Mermaid needs. */
+const asWritten = (call: string) => String.replace(call, /""/g, "\" \"")
 const said = (text: string) => Array.map(read(`C4Context\n${text}`).problems, (p) => [p.code, p.severity, p.message])
 
 describe("an element's call in Mermaid's C4", () => {
@@ -60,9 +63,12 @@ describe("an element's call in Mermaid's C4", () => {
   for (const [call, element] of cases) {
     it(`${call} is read as it says, and written the same`, () => {
       const model: C4Diagram = { elements: [{ id: "a", ...element }], relations: [] }
-      expect(read(`C4Context\n${call}`)).toEqual({ model: { level: "context", ...model }, problems: [] })
+      expect(read(`C4Context\n${call}`)).toEqual({ model, problems: [] })
       const { problems, text } = write(model)
-      expect([lines(text), Array.filter(problems, (p) => p.code !== "lossy")]).toEqual([["C4Context", call], []])
+      expect([lines(text), Array.filter(problems, (p) => p.code !== "lossy")]).toEqual([
+        ["C4Context", asWritten(call)],
+        []
+      ])
     })
   }
 
@@ -116,7 +122,6 @@ describe("a boundary's call in Mermaid's C4", () => {
   for (const [call, boundary] of cases) {
     it(`${call} is read as it says, and written the same round what it holds`, () => {
       const model: C4Diagram = {
-        level: "context",
         elements: [{ id: "a", kind: "person", label: "A", boundary: "b" }],
         boundaries: [{ id: "b", ...boundary }],
         relations: []
@@ -159,13 +164,12 @@ describe("a relation's call in Mermaid's C4", () => {
   for (const [call, relation] of cases) {
     it(`${call} is read as it says, and written the same`, () => {
       const model: C4Diagram = {
-        level: "context",
         elements: [{ id: "a", kind: "person", label: "A" }, { id: "b", kind: "person", label: "B" }],
         relations: [{ from: "a", to: "b", ...relation }]
       }
       expect(read(`C4Context\n${people}\n${call}`)).toEqual({ model, problems: [] })
       const got = write(model)
-      expect([lines(got.text).at(-1), got.problems]).toEqual([call, []])
+      expect([lines(got.text).at(-1), got.problems]).toEqual([asWritten(call), []])
     })
   }
 
@@ -196,8 +200,8 @@ describe("a relation's call in Mermaid's C4", () => {
 })
 
 describe("the levels and the rows of Mermaid's C4", () => {
+  // A context diagram is the one with no level in its model: it says `context` only where a caller gave it.
   const levels: ReadonlyArray<readonly [header: string, level: NonNullable<C4Diagram["level"]>]> = [
-    ["C4Context", "context"],
     ["C4Container", "container"],
     ["C4Component", "component"],
     ["C4Dynamic", "dynamic"],
@@ -209,9 +213,18 @@ describe("the levels and the rows of Mermaid's C4", () => {
       const text = [header, "title T", "Person(a, \"A\")"]
       expect(read(Array.join(text, "\n"))).toEqual({ model, problems: [] })
       expect(lines(write(model).text)).toEqual(text)
-      expect(Diagram.describe(C4Diagram, model)).toBe(`T: a C4 ${level} diagram of 1 element and 0 relations: A.`)
+      expect(Diagram.describe(C4Diagram, model)).toBe(
+        `T: a C4 ${level} diagram of 1 element, 0 boundaries and 0 relations: A.`
+      )
     })
   }
+
+  it("C4Context is the level a model leaves out, and one that says it is written so too", () => {
+    const model: C4Diagram = { elements: [{ id: "a", kind: "person", label: "A" }], relations: [] }
+    expect(read("C4Context\nPerson(a, \"A\")")).toEqual({ model, problems: [] })
+    expect(lines(write({ ...model, level: "context" }).text)[0]).toBe("C4Context")
+    expect(Diagram.describe(C4Diagram, model)).toMatch(/^A C4 context diagram of 1 element/)
+  })
 
   const rows: ReadonlyArray<readonly [call: string, rows: Pick<C4Diagram, "elementsInRow" | "boundariesInRow">]> = [
     ["UpdateLayoutConfig($c4ShapeInRow=\"3\", $c4BoundaryInRow=\"1\")", { elementsInRow: 3, boundariesInRow: 1 }],
@@ -222,13 +235,13 @@ describe("the levels and the rows of Mermaid's C4", () => {
   ]
   for (const [call, held] of rows) {
     it(`${call} is how many a row holds, from 1 to 1000`, () => {
-      expect(read(`C4Context\n${call}`).model).toEqual({ level: "context", ...held, elements: [], relations: [] })
+      expect(read(`C4Context\n${call}`).model).toEqual({ ...held, elements: [], relations: [] })
     })
   }
 
   it("the rows are written by their names, the first empty where only the second is known", () => {
     const row = (rows: Pick<C4Diagram, "elementsInRow" | "boundariesInRow">) => {
-      const model: C4Diagram = { level: "context", ...rows, elements: [], relations: [] }
+      const model: C4Diagram = { ...rows, elements: [], relations: [] }
       const { text } = write(model)
       expect(read(text).model).toEqual(model)
       return lines(text).slice(1)
@@ -340,7 +353,8 @@ layer(Testing.TestTextMetrics.layer())("a C4 diagram's drawing", (it) => {
         relations: []
       })
       expect(words("elements/a")).toEqual(["«software system»", "Shop", "[Java]", "Sells"])
-      expect(words("elements/b")).toEqual(["«external container database»", "b", "[SQL]"])
+      // Its kind is too long for one line.
+      expect(Array.join(words("elements/b"), " ")).toBe("«external container database» b [SQL]")
       expect(words("elements/c")).toEqual(["«external person»", "Bank"])
     }))
 

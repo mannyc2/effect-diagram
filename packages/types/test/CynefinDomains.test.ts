@@ -32,9 +32,10 @@ describe("a domain in Mermaid's cynefin-beta", () => {
     expect(model && read(write(model).text)).toEqual({ model, problems: [] })
   })
 
+  // Items go by their domains, in the domains' order: each comes where its name first stood.
   it("written twice keeps the later items, and says so once, at the domain", () => {
     const { model, problems } = read("cynefin-beta\nclear\n\"a\"\ncomplex\n\"b\"\nclear\n\"c\"")
-    expect(Array.map(model?.items ?? [], (i) => [i.domain, i.text])).toEqual([["complex", "b"], ["clear", "c"]])
+    expect(Array.map(model?.items ?? [], (i) => [i.domain, i.text])).toEqual([["clear", "c"], ["complex", "b"]])
     expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["lossy", "/domains/clear"]])
   })
 

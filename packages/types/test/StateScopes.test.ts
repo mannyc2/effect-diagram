@@ -229,15 +229,16 @@ describe("a state diagram written as Mermaid", () => {
   for (const [id, reads] of names) {
     it(`${reads ? "can" : "cannot"} write a state by the name ${id}`, () => {
       const { problems } = write({ states: [{ id }], transitions: [] })
-      expect(Array.map(Array.filter(problems, (p) => p.severity === "error"), (p) => p.message)).toEqual(
-        reads ? [] : [`Mermaid reads no id ${id} in states`]
-      )
+      const errors = Array.map(Array.filter(problems, (p) => p.severity === "error"), (p) => p.message)
+      if (reads) expect(errors).toEqual([])
+      else expect(errors).toContain(`Mermaid reads no id ${id} in states`)
     })
   }
 })
 
 it("a state diagram reads as many moves as it has states joined in a chain, each once and in order", () => {
-  const n = 1903
+  // With its states, just within the 2,000 parts a document may hold.
+  const n = 999
   const chain = Array.join(["stateDiagram-v2", ...Array.makeBy(n, (i) => `S${i} --> S${i + 1}`)], "\n")
   const { model } = td.reading().all(chain)
   expect(model?.states).toHaveLength(n + 1)

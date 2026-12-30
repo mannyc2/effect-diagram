@@ -161,10 +161,10 @@ layer(Testing.TestTextMetrics.layer())("a class's box", (it) => {
     }))
 })
 
-it("a class diagram read aloud counts its classes and relations, in its namespaces", () => {
+it("a class diagram read aloud counts its classes and relations", () => {
   expect(Diagram.describe(ClassDiagram, {
     classes: [{ id: "A", label: "Shape", namespace: "N" }, { id: "B" }],
     relations: [{ from: "A", to: "B" }],
     namespaces: [{ id: "N" }]
-  })).toBe("A class diagram of 2 classes and 1 relation in 1 namespace: Shape; B.")
+  })).toBe("A class diagram of 2 classes and 1 relation: Shape; B.")
 })

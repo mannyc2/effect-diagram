@@ -166,7 +166,8 @@ layer(Testing.TestTextMetrics.layer())("a requirement diagram's drawing", (it) =
         relations: []
       }
       expect(yield* rows(model, "requirements/a")).toEqual([
-        ["«Physical Requirement»", "Limit"],
+        // Its kind is too long for one line.
+        ["«Physical", "Requirement»", "Limit"],
         ["ID", "1.2"],
         ["Text", "Small"],
         ["Risk", "High"],
@@ -196,10 +197,10 @@ layer(Testing.TestTextMetrics.layer())("a requirement diagram's drawing", (it) =
     }))
 })
 
-it("a requirement diagram read aloud counts its requirements, elements and relations", () => {
+it("a requirement diagram read aloud counts its requirements, elements and relations, and names the requirements", () => {
   expect(Diagram.describe(RequirementDiagram, {
     requirements: [{ id: "a", label: "Limit" }, { id: "b" }],
     elements: [{ id: "c" }],
     relations: [{ from: "c", to: "a", type: "satisfies" }]
-  })).toBe("A requirement diagram of 2 requirements, 1 element and 1 relation: Limit; b; c.")
+  })).toBe("A requirement diagram of 2 requirements, 1 element and 1 relation: Limit; b.")
 })

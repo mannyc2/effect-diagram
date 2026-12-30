@@ -21,6 +21,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { isDragging, isEdited, kanban, move, named, retitle, run, START } from "./changes.ts"
 import { handOn } from "./hand.ts"
 import { Kanban } from "./kanban.ts"
+import { Talk } from "./talk.ts"
 
 /** A drag as a page writes it down, and the card held and its drop as it reads them back. */
 const encodeText = /*#__PURE__*/ Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
@@ -144,6 +145,20 @@ describe("a card let go in another column", () => {
       yield* other.board.edit(preview.choice.value.patch)
       yield* s.up(DONE)
       expect((yield* other.state).model).toEqual((yield* s.state).model)
+    })))
+})
+
+describe("the parts a hand can take", () => {
+  it.effect("are walked by Tab, and back by Shift+Tab, which stops at the first", () =>
+    run(Effect.gen(function*() {
+      const s = yield* handOn(Talk, Talk.guide.example)
+      const walked: Array<string> = []
+      for (const shift of [false, false, false, true, true, true]) {
+        yield* s.key("Tab", shift)
+        walked.push(Array.join((yield* s.state).selection, " "))
+      }
+      // The people stand first in the drawing, from the left.
+      expect(walked).toEqual(Array.map(["a", "b", "c", "b", "a", "a"], (id) => `participants/${id}`))
     })))
 })
 

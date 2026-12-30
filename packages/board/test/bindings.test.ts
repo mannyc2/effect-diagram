@@ -112,6 +112,24 @@ describe("a rule's answer to a change", () => {
       expect(Array.map((yield* state).model.cards, (c) => c.name)).toEqual(["three"])
     })))
 
+  it.effect("lands whole where it adds more cards than the times a rule is asked", () =>
+    run(Effect.gen(function*() {
+      const names = Array.makeBy(12, (i) => `card ${i}`)
+      const fills: Rule = (m) =>
+        docsOf(m)?.column === "done" && m.cards.length === 2
+          ? Option.some(Array.map(names, (name) => ({ op: "add", path: "/cards/-", value: { name, column: "todo" } })))
+          : Option.none()
+      const { board, state } = yield* kanban({ bindings: [fills] })
+      expect(yield* board.edit(move("done"))).toBe(1)
+      expect(Array.map((yield* state).model.cards, (c) => c.name)).toEqual([
+        "Write the docs",
+        "Parse the grammar",
+        ...names
+      ])
+      yield* board.undo
+      expect((yield* state).model).toEqual(Kanban.guide.example)
+    })))
+
   it.effect("of a rule that never settles is asked for eight times", () =>
     run(Effect.gen(function*() {
       const { board, state } = yield* kanban({ bindings: [counts] })

@@ -252,6 +252,18 @@ describe("a bail to a mark", () => {
       expect(edits(yield* events)).toEqual(["1 user", "2 user", "3 user", "4 undo", "5 undo"])
     })))
 
+  it.effect("undoes no more than the steps since it, though older ones were trimmed", () =>
+    run(Effect.gen(function*() {
+      const { board } = yield* kanban({ history: 3 })
+      yield* name(board, ["a", "b", "c"])
+      yield* board.mark("m")
+      // d and e trim a and b: the steps kept are c, d, e.
+      yield* name(board, ["d", "e"])
+      yield* board.bailToMark("m")
+      expect(yield* titleOf(board)).toBe("c")
+      expect(yield* undos(board)).toEqual(["b"])
+    })))
+
   it.effect("forgets the mark", () =>
     run(Effect.gen(function*() {
       const { board } = yield* kanban()

@@ -62,7 +62,7 @@ describe("a change that plays", () => {
       expect(yield* s.frames).toEqual([...Array.map(times(13), plan.sample), to])
     })))
 
-  it.effect("is shown at once where the page plays nothing, or while the card is where it was", () =>
+  it.effect("is shown at once where the page plays nothing", () =>
     run(Effect.gen(function*() {
       const s = yield* kanban()
       yield* s.board.edit(move("done"))
@@ -146,6 +146,11 @@ describe("another's change under a drag that plays", () => {
         const hand = { x: from.x + dx, y: from.y }
         yield* s.carry(from, hand, 2)
         for (let t = 0; t < wait; t += 16) yield* s.after(16)
+        const { interaction } = yield* s.state
+        const shown = isDragging(interaction) ? interaction.preview.scene : undefined
+        // A switch that plays has not come to the place's own scene yet.
+        if (wait === 0) expect(s.board.viewAdapter.onScreen()).not.toEqual(shown)
+        else expect(s.board.viewAdapter.onScreen()).toEqual(shown)
         const was = cardIn(s.board.viewAdapter.onScreen(), "d").y
         let seen = (yield* s.frames).length
         yield* s.board.edit(above)

@@ -44,7 +44,9 @@ import { Kanban } from "./kanban.ts"
 import { Talk } from "./talk.ts"
 import { initial } from "./two-boards.ts"
 
-const isIdle = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Idle")
+const { $is: interactionIs } = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>()
+const isIdle = /*#__PURE__*/ interactionIs("Idle")
+const isHover = /*#__PURE__*/ interactionIs("Hover")
 const isWide = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("WideEvent")
 
 /** `diagram`'s board with a hand on it, and what it said of each change met: its decision, why, and how many places it kept. */
@@ -152,6 +154,20 @@ describe("a change that lands as the card b is held", () => {
       })))
   }
 
+  it.effect("the card held is taken away: the mouse, let go, hovers the next card it comes to", () =>
+    run(Effect.gen(function*() {
+      const s = yield* heard(Kanban, initial, { width: 900 })
+      const from = yield* s.at("cards/b")
+      const to = { x: from.x + DONE.x, y: from.y }
+      yield* s.carry(from, to)
+      yield* s.board.edit([{ op: "remove", path: "/cards/b" }])
+      yield* s.settle
+      yield* s.up(to)
+      yield* s.move(yield* s.at("cards/c"))
+      const { interaction } = yield* s.state
+      expect(isHover(interaction) ? interaction.part : interaction._tag).toBe("cards/c")
+    })))
+
   it.effect("the places listed again are of the new document: the card goes into the column just added", () =>
     run(Effect.gen(function*() {
       const s = yield* heard(Kanban, initial, { width: 900 })
@@ -198,6 +214,7 @@ describe("a drag of a page's own places", () => {
       yield* s.settle
       expect(yield* s.said).toMatchObject([{ decision: "Rebase", choices: 3, kept: 2, shownWrites: 1, shownReads: 1 }])
       yield* s.move(doing)
+      expect((yield* s.state).interaction._tag).toBe("Dragging")
       expect(choiceOf(yield* s.state)?.key).not.toBe("doing")
     })))
 

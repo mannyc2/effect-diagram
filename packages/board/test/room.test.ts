@@ -240,7 +240,8 @@ describe("a board with no width", () => {
     run(Effect.gen(function*() {
       const inner = yield* Text.TextMetrics
       const waiting = Text.TextMetrics.of({
-        prepare: (fonts) => Effect.andThen(Effect.yieldNow, inner.prepare(fonts))
+        // A promise, which no synchronous run of the draw could wait for.
+        prepare: (fonts) => Effect.andThen(Effect.promise(() => Promise.resolve()), inner.prepare(fonts))
       })
       const { board, state } = yield* kanban({ width: undefined }).pipe(
         Effect.provideService(Text.TextMetrics, waiting)

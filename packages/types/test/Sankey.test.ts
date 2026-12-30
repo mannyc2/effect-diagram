@@ -66,6 +66,17 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
     })
   })
 
+  it("reads a name in quotes over two lines, a quoted word in it, and a brace in one without quotes", () => {
+    const names = ["say \"hi\" to\nall", "b", "c{"]
+    const model: Sankey = {
+      nodes: Array.map(names, (name) => ({ name })),
+      links: [{ source: "say \"hi\" to\nall", target: "b", value: 1 }, { source: "c{", target: "b", value: 2 }]
+    }
+    const text = "sankey\n\"say \"\"hi\"\" to\nall\",b,1\nc{,b,2\n"
+    expect(read(text).model.links).toEqual(model.links)
+    expect(write(model)).toMatchObject({ text, problems: [] })
+  })
+
   it("refuses what Mermaid refuses, and says what it cannot hold", () => {
     const fails = (text: string) => Result.isFailure(Mermaid.read([mermaid])(`sankey\n${text}`))
     expect(Array.map(["A,B", "A,B,-1", "A,B,x", "\"A,B,1", "A,B,1,2"], fails)).toEqual([true, true, true, true, true])

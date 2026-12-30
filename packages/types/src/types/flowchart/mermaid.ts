@@ -85,7 +85,8 @@ const SHAPES = [
 ] as const
 type Shape = (typeof SHAPES)[number][0]
 
-const QUOTE = "\"(?:[^\"\\\\]|\\\\.)*\""
+/** A text in quotes: a `\"` is a quote inside it or, where what follows does not read so, a `\` and its end. */
+const QUOTE = "(?:\"(?:[^\"\\\\]|\\\\.)*\"|\"[^\"]*\")"
 /** A node's brackets and the label in them, which runs to the first bracket that can close it. */
 const BRACKETED = /*#__PURE__*/ (() =>
   Array.join(
@@ -261,7 +262,7 @@ const props: F.Statement = /*#__PURE__*/ (() => ({
 /** Lines, the first of them ended by a `;` as by a break: `graph TD; a --> b`. */
 const split = (text: string): ReadonlyArray<F.Line> => {
   let headed = false
-  return Array.flatMap(K.lines(text), (l) => {
+  return Array.flatMap(K.lines(text, true), (l) => {
     const at = headed ? undefined : Option.getOrUndefined(String.indexOf(l.text, ";"))
     headed ||= /^\s*(?!%%)\S/.test(l.text)
     return at === undefined || !headed ? [l] : [

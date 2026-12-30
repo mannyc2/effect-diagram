@@ -1,6 +1,6 @@
 /**
  * A stage says what it does through the page's `A11y.Announcer`, as a board does (spec 04 §3.3,
- * `../board/voice.test.ts`): the part the keys walk to, a part picked up (a line by its start with Shift), the place
+ * `packages/board/test/voice.test.ts`): the part the keys walk to, a part picked up (a line by its start with Shift), the place
  * its drag shows (its own label, else the target's for its action), its drop, and a zoom. Given no announcer, its view
  * hears it (`../ui/stageView.test.ts`).
  * Time is the TestClock's, from 0, and the announcer the test's recorder, a window (`A11y.WINDOW_MS`) a key.

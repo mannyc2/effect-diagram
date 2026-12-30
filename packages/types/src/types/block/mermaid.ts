@@ -30,8 +30,9 @@ const NODE = /*#__PURE__*/ (() =>
 const start = (re: string) => new RegExp.RegExp(`^${re}\\s*`, "u")
 const nodeAt = /*#__PURE__*/ start(NODE)
 const spaceAt = /*#__PURE__*/ start("space(?::(\\S+))?(?![\\p{L}\\p{N}_.-])")
+/** An edge, its words between two dashes or in bars after its head; dashes with a head right after them open no words. */
 const edgeAt = /*#__PURE__*/ start(
-  "([<xo]?)(?:(?:--|==|-\\.)\\s*(\"[^\"]*\"|[^\\s\"-][^\"]*?)\\s*(-{2,}|={2,}|\\.+-)|(-{3,}|-{2}(?=[>xo])|={2,}|-?\\.+-))"
+  "([<xo]?)(?:(?:(?:--|==)(?![=>]|[xo][\\s|])|-\\.)\\s*(\"[^\"]*\"|[^\\s\"-][^\"]*?)\\s*(-{2,}|={2,}|\\.+-)|(-{3,}|-{2}(?=[>xo])|={2,}|-?\\.+-))"
     + "([>xo]?)(?:\\s*\\|([^|]*)\\|)?"
 )
 

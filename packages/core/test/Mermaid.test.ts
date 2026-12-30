@@ -512,8 +512,8 @@ describe("a model written and read", () => {
     cap: upTo(39)
   })
   const field = <K extends string>(key: K, label: ReadonlyArray<string>) => {
-    // One all in backticks loses them, for Mermaid's markdown is written so; one that ends in a `\` keeps its line open.
-    const said = String.replace(String.trim(Array.join(label, "")), /^`(.*)`$|\\$/s, "$1.")
+    // One all in backticks loses them, for Mermaid's markdown is written so.
+    const said = String.replace(String.trim(Array.join(label, "")), /^`(.*)`$/s, "$1.")
     return said === "" ? {} : { [key]: said }
   }
   const modelFrom = (d: typeof Drawn.Type): Model => {

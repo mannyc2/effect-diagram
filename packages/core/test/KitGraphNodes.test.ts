@@ -19,7 +19,8 @@ const shapes: Readonly<Record<string, Look.ShapeDef>> = {
   left: { path: "M0 0L1 0L1 1L0 1Z M0.2 0L0.2 1" },
   low: { path: "M0 0L1 0L1 1L0 1Z M0 0.8L1 0.8" },
   // Two sides of a frame, stroked and not filled.
-  bracket: { path: "!M0.1 0L0.1 1L1 1" }
+  bracket: { path: "!M0.1 0L0.1 1L1 1" },
+  frame: { path: "M0 0L1 0L1 1L0 1Z", filled: false }
 }
 const KEY = "nodes/a"
 
@@ -55,6 +56,8 @@ describe("where a node's words lie", () => {
     ["4 under a figure", { label: "ab", figure: [30, 50] }, {}, [120, 103 + 54]],
     // 70 by 68, from 106 down: the name is in the first 40 of it.
     ["over the first compartment", { sections: [[["int", "x"]]] }, {}, [120, 106 + 10]],
+    // Grown to 120 high, from 80 down: the first compartment is 40 under that, as it was.
+    ["over the compartments of a box made higher", { sections: [[["int", "x"]]] }, sized(100, 120), [120, 80 + 10]],
     // 49 wide from 95.5, and 24 past the left side.
     ["after the dot in the rail form", {}, rail, [95.5 + 24 + 10.5, 130]],
     // Grown to 180 by 90, from 95 down, and to 100 wide, from 70.
@@ -187,6 +190,13 @@ describe("a node drawn from an outline", () => {
       expect([outline?.paint?.fill, outline?.outline.contours[0]?.closed]).toEqual(["none", false])
     }))
 
+  it.effect("is stroked all round and not filled when its shape is not, whatever it is told to be filled with", () =>
+    Effect.gen(function*() {
+      const [outline] = linesOf(yield* draw({ shape: "frame" }, styled({ fill: "accent" })), KEY, "node")
+      expect(outline?.paint).toEqual({ fill: "none", stroke: "border", strokeWidth: 2 })
+      expect(outline?.outline.contours[0]?.closed).toBe(true)
+    }))
+
   it.effect("is 18 by 18 at the top of its box when it is a dot", () =>
     Effect.gen(function*() {
       const scene = yield* draw({ shape: "cross-circ" })
@@ -257,6 +267,16 @@ describe("a node's compartments", () => {
         ["name", "start", 78 + 42 + 14, 142],
         ["f()", "start", 78, 178]
       ])
+    }))
+
+  it.effect("are 6 in from both sides where the graph is narrow", () =>
+    Effect.gen(function*() {
+      const rows = { label: "ab", sections: [[["string", "name"]]] }
+      const scene = yield* drawn({ narrow: 60, nodes: [node("a", rows)] }, { nodes: { a: [100, 80] } })
+      // Columns of 42 and 28 with an em between, and 6 at each side: 96 wide, from 72 to 168.
+      expect(Array.map(linesOf(scene, KEY, "decoration"), (r) => [roundOf(r)[0], roundOf(r)[2]])).toEqual([[72, 96]])
+      const [, first, last] = Array.filter(drawnBy(scene, KEY, "label"), isText)
+      expect([first?.x, (last?.x ?? 0) + 28]).toEqual([72 + 6, 168 - 6])
     }))
 
   it.effect("take the rule's border and colour with the node", () =>

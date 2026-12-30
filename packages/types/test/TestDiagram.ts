@@ -16,6 +16,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { isText } from "./tags.ts"
 
 export interface ReadOutcome<M> {
   readonly model: M | undefined
@@ -48,6 +49,24 @@ export class Asserts<M, E = M> {
   }
 
   static readonly box = (scene: Scene.Scene, id: string): Scene.Box => Scene.bounds([Asserts.mark(scene, id)])
+
+  /**
+   * The room a mark's words are set in, each line as high as its font has it, which is what a drawing centres and
+   * stacks; `box` is round the letters. `TestTextMetrics` puts the first baseline 0.9 of the size under the top.
+   */
+  static readonly leaded = (scene: Scene.Scene, id: string): Scene.Box => {
+    const mark = Asserts.mark(scene, id)
+    if (!isText(mark)) {
+      fail(`expected mark ${id} to be words`)
+      throw new Error("unreachable")
+    }
+    const { font, lines, y } = mark
+    return {
+      ...Scene.bounds([mark]),
+      y: y - 0.9 * font.size,
+      height: lines.length * font.size * (font.lineHeight ?? 1.2)
+    }
+  }
 
   reading() {
     const codecs = [this.codec] as const

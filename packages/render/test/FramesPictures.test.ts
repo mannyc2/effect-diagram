@@ -221,6 +221,23 @@ it.effect("the session is given each face the film's text names, once, and no fr
     expect(Array.some(by.drawings, (d) => String.includes(d.svg, "@font-face"))).toBe(false)
   }))
 
+it.effect("a rasterizer that opens no sessions is given the film's faces with every frame", () =>
+  Effect.gen(function*() {
+    const by = studio({ sessions: false })
+    const fonts = Layer.succeed(
+      Text.Fonts,
+      Text.Fonts.of({
+        table: () => Effect.succeed(Text.builtin),
+        inline: (font) => Effect.succeed({ ...font, src: "data:font/ttf;base64,AAEAAA==" })
+      })
+    )
+    const said = (x: number) => sceneOf([text({ x, font: { family: "Inter", size: 10, weight: 400 } })])
+    const frames = Frames.stream(film([said(1), said(2)]), { fps: 10, format: "png" })
+    yield* Stream.runDrain(frames).pipe(Effect.provide([by.layer, fonts]))
+    const face = new Uint8Array([0, 1, 0, 0])
+    expect(Array.map(by.rasterized, (r) => r.options.fonts)).toEqual([[face], [face]])
+  }))
+
 it.effect("each grain's tile is drawn once, at the frames' scale, and every frame repeats it", () =>
   Effect.gen(function*() {
     const by = studio()

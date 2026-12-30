@@ -526,10 +526,29 @@ export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
   return applyXY(similarity(-rotate, 1), (point.x - x) / scale, (point.y - y) / scale)
 }
 
-/** A mark moved by dx, dy: through its transform when it has one, else its geometry. */
+/** A clip moved with what it cuts. */
+const movedClip = (clip: Scene.ClipShape, dx: number, dy: number): Scene.ClipShape =>
+  matchClip(clip, {
+    Outline: (c): Scene.ClipShape => ({ ...c, outline: mapped(c.outline, translation(dx, dy)) }),
+    Rect: (c): Scene.ClipShape => ({ ...c, x: c.x + dx, y: c.y + dy }),
+    Ellipse: (c): Scene.ClipShape => ({ ...c, cx: c.cx + dx, cy: c.cy + dy })
+  })
+
+/** A pose moved with what it holds: an origin given as a point goes along, one named in the box does so by itself. */
+export const movedPose = (pose: Scene.Pose, dx: number, dy: number): Scene.Pose =>
+  typeof pose.origin === "object" && "x" in pose.origin
+    ? { ...pose, origin: { x: pose.origin.x + dx, y: pose.origin.y + dy } }
+    : pose
+
+/** A mark moved by dx, dy, its clip and its pose with it: through its transform when it has one, else its geometry. */
 export const move = (m: Mark, dx: number, dy: number): Mark => {
   const by = translation(dx, dy)
-  return m.transform === undefined
-    ? drawnBy(m, { places: Array.map(numbersOf(m).places, (p) => mapFlat(by, p)) })
-    : { ...m, transform: times(by, m.transform) }
+  const { clip, pose, transform } = m
+  // A clip is in the space of the geometry, inside the transform; a pose is outside it.
+  const moved = transform === undefined
+    ? drawnBy(clip === undefined ? m : { ...m, clip: movedClip(clip, dx, dy) }, {
+      places: Array.map(numbersOf(m).places, (p) => mapFlat(by, p))
+    })
+    : { ...m, transform: times(by, transform) }
+  return pose === undefined ? moved : { ...moved, pose: movedPose(pose, dx, dy) }
 }

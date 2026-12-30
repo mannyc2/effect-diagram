@@ -82,6 +82,8 @@ const near = (found: ReadonlyArray<Row>, expected: ReadonlyArray<Row>, digits = 
     for (const [j, v] of at.entries()) expect(found[i]?.[j], `${i}, ${j}`).toBeCloseTo(v ?? NaN, digits)
   }
 }
+/** Whether a box is this one: `[x, y, width, height]`. */
+const near4 = (b: Scene.Box, expected: ReadonlyArray<number>) => near([[b.x, b.y, b.width, b.height]], [expected])
 
 describe("Scene.outline", () => {
   it("of a box is its four sides, clockwise from the top left", () => {
@@ -379,7 +381,6 @@ describe("Scene.distance", () => {
 })
 
 describe("Scene.bounds", () => {
-  const near4 = (b: Scene.Box, expected: ReadonlyArray<number>) => near([[b.x, b.y, b.width, b.height]], [expected])
   const turned = (mark: Scene.Mark): Scene.Mark => ({
     ...mark,
     transform: [Math.SQRT1_2, Math.SQRT1_2, -Math.SQRT1_2, Math.SQRT1_2, 0, 0]
@@ -474,4 +475,21 @@ describe("Scene.move", () => {
     const mark: Scene.Mark = { ...box("a", [0, 0, 10, 10]), transform: [2, 0, 0, 2, 1, 1] }
     expect(Scene.move(mark, { x: 3, y: -4 })).toEqual({ ...mark, transform: [2, 0, 0, 2, 4, -3] })
   })
+
+  // Each shows 10 by 4 of a box of 30 by 20, from (5, 6) on.
+  const cuts: ReadonlyArray<readonly [string, Scene.ClipShape]> = [
+    ["a box", { _tag: "Rect", x: 5, y: 6, width: 10, height: 4, radius: 1 }],
+    ["an oval", { _tag: "Ellipse", cx: 10, cy: 8, rx: 5, ry: 2 }],
+    ["an outline", { _tag: "Outline", outline: through([[5, 6], [15, 6], [5, 10]]) }]
+  ]
+  for (const [name, clip] of cuts) {
+    it(`takes along ${name} that a mark is cut to`, () => {
+      const mark = { ...box("a", [0, 0, 30, 20]), clip }
+      near4(Scene.bounds([mark]), [5, 6, 10, 4])
+      near4(Scene.bounds([Scene.move(mark, { x: 100, y: -3 })]), [105, 3, 10, 4])
+      // Inside a map the cut stays where it is in the mark, and the map moves both.
+      const mapped: Scene.Mark = { ...mark, transform: [2, 0, 0, 2, 0, 0] }
+      near4(Scene.bounds([Scene.move(mapped, { x: 100, y: -3 })]), [110, 9, 20, 8])
+    })
+  }
 })

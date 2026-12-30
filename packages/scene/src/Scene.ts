@@ -501,7 +501,10 @@ export const safeImageHref = (href: string): Option.Option<string> => Option.fro
  */
 export const placeImage: (image: Image) => Images.Placed = Images.placeImage
 
-/** A mark moved by `by`: through its transform when it has one, else its geometry. */
+/**
+ * A mark moved by `by`: through its transform when it has one, else its geometry. What it is cut to and a point it
+ * turns about go along.
+ */
 export const move: {
   (by: Point): (mark: Mark) => Mark
   (mark: Mark, by: Point): Mark

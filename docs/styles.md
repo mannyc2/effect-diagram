@@ -109,7 +109,8 @@ it. A gradient from top to bottom is
 
 **What a surface is made of.** A shape says it in your own words (`"metal"`). A diagram uses the look's colour names, so
 a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `success`, `warning` and `danger`: a node that is said to be
-`accent` in the diagram takes the `accent` row. A name with no row is painted as `surface`, and `Scene.lint` says which. A
+`accent` in the diagram takes the `accent` row. A name with no row is painted as `surface`, and `Scene.lint` says which, but
+for the look's own colour names, which a style may leave out. A
 bare colour with no row takes the tone that is as far from the look's canvas as it is.
 
 **Words.** Each text takes the first of `words.fill` that has 4.5:1 against what is behind it, the sheet or a surface, in

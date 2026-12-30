@@ -211,6 +211,67 @@ describe("Scene.finished", () => {
     expect(paintOf(Scene.finished(Scene.repaint(scene, bare)), "on-sheet")?.fill).toBe("#ffffff")
   })
 
+  it("reads words by what is drawn there: a bar in the line's colour, a space cleared, the sheet's top coat, its dots", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "bar", [0, 0, 60, 30], { fill: "strong" })
+      pen.rect(undefined, "back", [0, 40, 60, 30], { fill: "canvas" }, { role: "label" })
+      pen.text(undefined, "on-bar", words("abc"), [10, 5])
+      pen.text(undefined, "on-back", words("abc"), [10, 45])
+      pen.text(undefined, "on-sheet", words("abc"), [120, 5])
+    })
+    const worn = (finish: Partial<Scene.Finish>) =>
+      Scene.finished(Scene.repaint(scene, Look.merge(Look.standard, { finish: { ...ink, ...finish } })))
+    // Words are drawn as lines are, and so is the bar: with no plate, the sheet's own colour is the one that reads.
+    expect(paintOf(worn({ words: { fill: "line" } }), "on-bar")?.fill).toBe("paper")
+    // What clears a space is in the plate's colour, which is not this sheet's.
+    const night = worn({
+      words: { fill: ["paper", "line"], plate: "paper" },
+      sheet: [{ fill: "paper" }, { fill: "line" }]
+    })
+    expect(Array.map(["back", "on-back", "on-sheet"], (id) => paintOf(night, id)?.fill)).toEqual([
+      "paper",
+      "line",
+      "paper"
+    ])
+    const dotted = worn({ sheet: "hatch" })
+    expect(paintOf(dotted, "on-sheet#plate")).toEqual({ fill: "paper" })
+    expect(Option.isNone(Scene.find(dotted, "on-back#plate"))).toBe(true)
+  })
+
+  it("keeps what a drawing says by a line round a thing: its dashes, a colour picked out, the gap between slices", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "dashed", [0, 0, 40, 20], { fill: "surface", stroke: "border", dash: [3, 3] })
+      pen.rect(undefined, "picked", [50, 0, 40, 20], { fill: "surface", stroke: "accent" }, { made: { of: "kraft" } })
+      pen.rect(undefined, "usual", [100, 0, 40, 20], { fill: "surface", stroke: "border" }, { made: { of: "kraft" } })
+      pen.rect(undefined, "slice", [0, 50, 40, 20], { fill: "categorical.0", stroke: "canvas", strokeWidth: 3 })
+      pen.rect(undefined, "space", [50, 50, 40, 20], { fill: "canvas" })
+    })
+    const out = Scene.finished(scene, { sheet: false })
+    expect(Array.map(out.marks, (m) => [m.id, m.paint?.fill, m.paint?.stroke, m.paint?.strokeWidth])).toEqual([
+      ["dashed", "paper", undefined, undefined],
+      ["dashed#edge", "none", "line", 2],
+      ["picked", "hatch", undefined, undefined],
+      ["picked#border", "none", "#7a1f0c", 2],
+      ["usual", "hatch", undefined, undefined],
+      ["slice", "#aa0000", undefined, undefined],
+      ["slice#border", "none", "paper", 3],
+      ["space", "paper", undefined, undefined]
+    ])
+    expect(paintOf(out, "dashed#edge")?.dash).toEqual([3, 3])
+  })
+
+  it("draws a number in the look's own scale where the finish has no tones", () => {
+    const { tones: _, ...rest } = ink
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "low", [0, 0, 20, 10], { fill: "surface" }, { made: { tone: 0 } })
+      pen.rect(undefined, "high", [30, 0, 20, 10], { fill: "surface" }, { made: { tone: 1 } })
+    })
+    const plain = Scene.repaint(scene, Look.merge(Look.standard, { finish: rest }))
+    const out = Scene.finished(plain)
+    expect([paintOf(out, "low")?.fill, paintOf(out, "high")?.fill]).toEqual(["sequential.1", "sequential.5"])
+    expect(out.palette["sequential.5"]).toBeDefined()
+  })
+
   it("finds what words stand on again each time a look is put on", () => {
     const label = drawn((pen) => pen.text(undefined, "word", words("abc"), [20, 5]))
     expect(paintOf(Scene.finished(label), "word")?.fill).toBe("line")
@@ -250,12 +311,15 @@ describe("Scene.finished", () => {
   })
 
   it("draws lines, dots and widths at the finish's scale, and leaves the sheet out for a clear ground", () => {
-    const small = Look.merge(look, { finish: { scale: 0.5 } })
+    const small = Look.merge(look, {
+      finish: { scale: 0.5, frame: [{ name: "rule", stroke: "line", strokeWidth: 4 }] }
+    })
     const scene = Scene.repaint(drawn((pen) => pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" })), small)
     const out = Scene.finished(scene, { sheet: false })
     expect(paintOf(out, "card#edge")?.strokeWidth).toBe(1)
     expect(out.defs?.fills?.["hatch"]).toMatchObject({ size: 5, strokeWidth: 0.5 })
-    expect(out.marks).toHaveLength(2)
+    expect(paintOf(out, "~frame#rule")?.strokeWidth).toBe(2)
+    expect(out.marks).toHaveLength(3)
     expect(isRect(mark(out, "card"))).toBe(true)
   })
 

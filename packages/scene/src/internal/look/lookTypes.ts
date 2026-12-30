@@ -339,9 +339,9 @@ const _Motion = /*#__PURE__*/ (() =>
     easing: Motions.CurveSpecSchema,
     /** The preset reveals and hides take when they name none. */
     reveal: opt(Motions.PresetSchema),
-    /** The curve of going from one place to another, where that is not `easing` (arriving at rest). */
+    /** The curve of going from one place to another, where that is not `easing` (arriving at rest): for a film to read. */
     travel: opt(Motions.CurveSpecSchema),
-    /** Pictures a second, for a look that is animated on twos or threes: every frame unless given. */
+    /** Pictures a second, for a look that is animated on twos or threes (every frame unless given): for a film to read. */
     cadence: opt(within(1, 120))
   }))()
 

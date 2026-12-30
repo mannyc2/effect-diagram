@@ -172,6 +172,10 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   // A finish may name the look's own colours too, which no mark need name, and paints what a mark says it is made of.
   if (look.finish !== undefined) {
     Array.forEach(scene.marks, (m) => add(m.made?.of))
+    // With no tones of the finish's own, a number is drawn in the look's scale.
+    if (look.finish.tones === undefined && Array.some(scene.marks, (m) => m.made?.tone !== undefined)) {
+      Array.forEach([1, 2, 3, 4, 5], (n) => add(`sequential.${n}`))
+    }
     Array.forEach(coloursIn(look.finish), ([, colour]) => add(colour))
     Array.forEach(coloursOf(look.finish.defs ?? {}), add)
   }

@@ -199,8 +199,9 @@ export const measureNodes = (spec: Spec, { look, rail, say, style, unit, words, 
       h: Math.ceil(size[1]),
       /** Where in it its words and its picture are placed from, as shares of its width and height. */
       spot,
-      /** Its compartments, `head` px down: each one's rule and rows, and their columns' widths. */
+      /** Its compartments, `head` px down and `pad` in: each one's rule and rows, and their columns' widths. */
       head,
+      pad: px,
       bands,
       columns,
       /** Where its picture sits, and its box from its spot unless it is a badge. */
@@ -354,13 +355,13 @@ export const paintNodes = (
       }
       words.text(key, "label", text, [middle, first], { anchor: "middle" })
     }
-    // Compartments: a rule above each, its rows' cells in columns from the left padding.
+    // Compartments: a rule above each, its rows' cells in columns from the node's padding.
     const y = top + n.head
     Array.forEach(n.bands, (band, k) => {
       const rule = D.poly([left, y + band.top, left + n.w, y + band.top])
       pen.path(key, `rule${k}`, rule, { ...paintOf(n, m), fill: "none" }, PART)
       Array.forEach(band.rows, (row, j) => {
-        let x = left + m.space.nodePadding[1]
+        let x = left + n.pad
         Array.forEach(row.cells, (t, q) => {
           words.text(key, `${k}.${j}.${q}`, t, [x, y + row.y])
           x += (n.columns[q] ?? 0) + m.font.size

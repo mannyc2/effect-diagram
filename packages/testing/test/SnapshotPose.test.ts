@@ -40,6 +40,8 @@ describe("a mark's line", () => {
   })
 
   it("says nothing of how a stroke is zoomed where there is none", () => {
-    expect(lineOf({ paint: { fill: "#00ff00", strokeScaling: "fixed" } })).toEqual(["box Rect 10 10 40 20 fill=#00ff00"])
+    expect(lineOf({ paint: { fill: "#00ff00", strokeScaling: "fixed" } })).toEqual([
+      "box Rect 10 10 40 20 fill=#00ff00"
+    ])
   })
 })

@@ -1,7 +1,9 @@
-/** The test kits on real types (a flowchart, a chart, an order type): `geometry`, random edits, scene snapshots. */
+/**
+ * The test kits on finished types (a flowchart, a chart, an order type): `geometry`, random edits, scene snapshots. What
+ * each kit says by itself is in `packages/testing/test`.
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
@@ -15,16 +17,12 @@ import { Sequence } from "effect-diagram/types/sequence"
 import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { isRect, isText } from "./tags.ts"
-
-/** A property check that found a counterexample. */
-const isFalsified = /*#__PURE__*/ Data.taggedEnum<Arbitrary.CheckResult<unknown, unknown>>().$is("Falsified")
 
 const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   const r = Mermaid.read([codec])(text)
@@ -66,22 +64,6 @@ describe("geometry", () => {
       // A part key picks all its marks; an arrow that only touches a node is apart from it.
       expect(Testing.geometry(scene, "nodes/a", { apart: ["nodes/b", "nodes/c", "edges/b->a"] }).ok).toBe(true)
       expect(Testing.geometry(scene, "nodes/a", { near: { x: 48, y: 36 } }).ok).toBe(true)
-    }))
-
-  it.effect("reports a miss with its distance, and a name nothing draws", () =>
-    Effect.gen(function*() {
-      const scene = yield* flowchart
-      expect(Testing.geometry(scene, "nodes/a", { near: "nodes/c" }).message).toBe("nodes/a is 184 px from nodes/c")
-      expect(Testing.geometry(scene, "nodes/a", { inside: { x: 0, y: 0, width: 50, height: 50 } }).message)
-        .toBe("nodes/a reaches 30.2 px outside 0, 0, 50 x 50")
-      expect(Testing.geometry(scene, "nodes/a#label", { apart: ["nodes/a"] }).message)
-        .toBe("nodes/a#label overlaps nodes/a by 14 px")
-      expect(Testing.geometry(scene, "nodes/a#label", { apart: ["nodes/a"] }, 15).ok).toBe(true)
-      expect(Testing.geometry(scene, "nodes/a", { near: "nodes/x" })).toMatchObject({
-        ok: false,
-        counterexample: { part: "nodes/a", near: "nodes/x" },
-        message: "nodes/x is not drawn"
-      })
     }))
 
   it.effect("checks a chart's wedges and an order type's messages", () =>
@@ -195,50 +177,6 @@ describe("edits", () => {
       }, { seed: 2, runs: 30 })
       expect(result._tag).toBe("Passed")
     }))
-
-  it.effect("a failing property shrinks to one edit", () =>
-    Effect.gen(function*() {
-      const result = yield* Arbitrary.checkEffect(
-        Testing.edits(Flowchart, flow),
-        (run) => Array.every(run, (edit) => Array.some(edit.model.nodes, (n) => n.id === "a")),
-        { seed: 3, runs: 200 }
-      )
-      expect(result._tag).toBe("Falsified")
-      if (isFalsified(result)) expect(result.shrunkInput).toHaveLength(1)
-    }))
-})
-
-describe("snapshot's palette", () => {
-  it("writes the gradient a line is drawn in, and the colours in it, as it does a fill's", () => {
-    const scene: Scene.Scene = {
-      ...Scene.empty(40, 20),
-      palette: { edge: { light: "#565e69" }, text: { light: "#1a2028", dark: "#eceff2" } },
-      defs: {
-        fills: {
-          fade: {
-            _tag: "LinearGradient",
-            angle: 0,
-            stops: [{ offset: 0, color: "text" }, { offset: 1, color: "#fff" }]
-          }
-        }
-      },
-      marks: [{
-        _tag: "Rect",
-        id: "box",
-        role: "node",
-        x: 0,
-        y: 0,
-        width: 40,
-        height: 20,
-        paint: { fill: "none", stroke: "fade" }
-      }]
-    }
-    expect(Array.drop(String.split(Testing.snapshot(scene), "\n"), 1)).toEqual([
-      "text #1a2028 #eceff2",
-      "def fill fade LinearGradient angle=0 stops=(color=text offset=0),(color=#fff offset=1)",
-      "box Rect 0 0 40 20 fill=none stroke=fade strokeWidth=1"
-    ])
-  })
 })
 
 describe("snapshot", () => {
@@ -329,65 +267,6 @@ describe("snapshot", () => {
         expect(Testing.snapshot(Scene.translate(drawn, { x: 1e-6, y: -1e-6 }))).toBe(text)
       }))
   }
-
-  it("writes the defs the marks and groups name, the camera, each group, and each mark's clip, effects and blend", () => {
-    const rect = (id: string, paint: Scene.Paint, over: Partial<Omit<Scene.Rect, "_tag">> = {}): Scene.Rect => ({
-      _tag: "Rect",
-      id,
-      role: "node",
-      x: 20,
-      y: 20,
-      width: 40,
-      height: 40,
-      paint,
-      ...over
-    })
-    const styled = Scene.repaint({
-      ...Scene.empty(100, 80),
-      type: "test",
-      camera: [2, 0, 0, 2, 0, 0],
-      defs: {
-        fills: {
-          sky: {
-            _tag: "LinearGradient",
-            angle: 90,
-            stops: [{ offset: 0, color: "accent" }, { offset: 1, color: "#ffffff", opacity: 0.5 }]
-          },
-          unused: { _tag: "Pattern", kind: "dots", size: 8, color: "text" }
-        },
-        effects: { lift: { _tag: "Shadow", dx: 0, dy: 4, blur: 8, color: "danger", opacity: 0.2 } }
-      },
-      groups: [{
-        id: "card",
-        transform: [1, 0, 0, 1, 5, 0],
-        opacity: 0.5,
-        clip: { _tag: "Ellipse", cx: 40, cy: 40, rx: 20, ry: 10 },
-        effect: "sticker"
-      }],
-      marks: [
-        rect("a", { fill: "sky", effect: ["lift", "shadow-sm"], blend: "multiply" }, {
-          clip: { _tag: "Rect", x: 25, y: 25, width: 30, height: 30, radius: 4 }
-        }),
-        rect("b", { fill: "surface" }, { group: "card" })
-      ]
-    }, Look.standard)
-    // A def no mark names is left out; a def's colours that are tokens are the palette's (accent, danger).
-    expect(Testing.snapshot(styled)).toMatchInlineSnapshot(`
-      "test 100x80
-      accent #3764cd #94b7fe
-      canvas #ffffff #111418
-      danger #c92f33 #f2716a
-      surface #ffffff #191d23
-      def fill sky LinearGradient angle=90 stops=(color=accent offset=0),(color=#ffffff offset=1 opacity=0.5)
-      def effect lift Shadow blur=8 color=danger dx=0 dy=4 opacity=0.2
-      def effect shadow-sm Shadow blur=2 color=#000000 dx=0 dy=1 opacity=0.18
-      def effect sticker Sticker color=#ffffff shadow=(blur=3 color=#000000 dx=0 dy=2 opacity=0.25) width=4
-      camera 2 0 0 2 0 0
-      group card transform=1 0 0 1 5 0 opacity=0.5 clip=ellipse 40 40 20 10 effect=sticker
-      a Rect 20 20 40 40 fill=sky clip=rect 25 25 30 30 r4 effect=lift,shadow-sm blend=multiply
-      b Rect 20 20 40 40 fill=surface group=card"
-    `)
-  })
 
   it.effect("changes where something visible changes, in the lines that show it", () =>
     Effect.gen(function*() {

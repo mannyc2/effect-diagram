@@ -312,6 +312,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A scene placed in another (`Scene.place`), and so each line of a film, keeps its own gradients, patterns and effects.
   Where the host had another by the same name, the guest was painted with the host's. A colour both palettes name is
   still the host's.
+- `Scene.lint` says a colour that is neither the scene's nor CSS (`wrong-value`, a warning), with the name nearest it: a
+  misspelt one was drawn black, and nothing said so. It reads fills and lines, and what gradients, patterns and effects
+  are coloured with.
 
 ## 3.0.1 — 2026-12-26
 

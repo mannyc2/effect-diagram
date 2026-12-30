@@ -382,10 +382,11 @@ export const repaint: {
 
 /**
  * Checks any scene, whatever drew it, as it is drawn (every group, pose and the camera applied): duplicate ids,
- * groups that loop or that marks name but the scene lacks, see-through groups drawn in more than one run, non-finite
- * numbers, marks outside the scene (those the camera moves may leave it), text over text or over lines, text under
- * `minText` (11 px) as drawn, text outside `safeArea` when given one, press targets under 24 px, and text contrast
- * against what it sits on.
+ * groups that loop or that marks name but the scene lacks, see-through groups drawn in more than one run, pictures no
+ * writer loads, effects the scene does not define, colours that are neither the scene's nor CSS (`Color.rgba`; a call
+ * such as `var(--ink)` passes), of its marks and its defs, non-finite numbers, marks outside the scene (those the camera
+ * moves may leave it), text over text or over lines, text under `minText` (11 px) as drawn, text outside `safeArea` when
+ * given one, press targets under 24 px, and text contrast against what it sits on.
  */
 export const lint: {
   (options?: Lints.LintOptions): (scene: Scene) => ReadonlyArray<Problem.Problem>

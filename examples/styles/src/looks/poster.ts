@@ -60,6 +60,7 @@ const SERIES: Record<string, Scene.Swatch> = {
   brick: { light: "#9c3524", dark: "#f08a6a" },
   mint: { light: "#8fbdb4", dark: "#b5dcd3" },
   plum: { light: "#74395a", dark: "#dfa3c2" },
+  mauve: { light: "#e4bfc4", dark: "#56304b" },
   moss: { light: "#4d6433", dark: "#b3cc7a" },
   apricot: { light: "#eb9e6b", dark: "#f4bd97" },
   // Apricot, gold and mint as lines: too pale on the day's sky, so there they are deeper.
@@ -144,13 +145,14 @@ export const poster: Look.Look = /*#__PURE__*/ (() =>
               : `${name}-${light}`
           )),
         // A diagram's own: a card is paper on the shadow it throws, since nothing here has an outline.
-        surface: [{ name: "shadow", fill: "card-shadow", shift: [5, 7] }, { name: "face", fill: "card" }],
+        surface: [{ name: "shadow", fill: "card-shadow", shift: [3, 5] }, { name: "face", fill: "card" }],
         canvas: "canvas",
         subtle: "sand",
         muted: "dune",
         accentTint: "blush",
-        danger: "brick",
-        dangerTint: "blush",
+        // Far from the accent, which is as red as brick is.
+        danger: "plum",
+        dangerTint: "mauve",
         warning: "apricot",
         success: "moss"
       },
@@ -165,7 +167,7 @@ export const poster: Look.Look = /*#__PURE__*/ (() =>
         of: {
           ...Record.map(COLOURS, (_, name) => name),
           accent: "glow",
-          danger: "brick",
+          danger: "plum",
           warning: "rust",
           success: "moss",
           grid: "rule"

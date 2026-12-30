@@ -82,11 +82,11 @@ export const riso: Look.Look = /*#__PURE__*/ (() =>
       scale: 0.5,
       colors: {
         canvas: { light: "#f6f1e6", dark: "#c2bbab" },
-        pink: { light: "#ff5a5f", dark: "#d6434a" },
+        pink: { light: "#ff5a5f", dark: "#dc4a50" },
         blue: { light: "#2b4bb3", dark: "#233d94" },
         words: { light: "#22367f", dark: "#17265c" },
         // One ink over the other.
-        both: { light: "#2b1a43", dark: "#1d102b" },
+        both: { light: "#2b1a43", dark: "#0c0516" },
         bare: { light: "#ece5d4", dark: "#b5ad9b" },
         faint: { light: "#cfd0da", dark: "#a09ea3" }
       },
@@ -99,7 +99,8 @@ export const riso: Look.Look = /*#__PURE__*/ (() =>
         subtle: mixed([0, 0.1]),
         muted: mixed([0, 0.2]),
         accentTint: mixed([0.2, 0]),
-        dangerTint: mixed([0.2, 0]),
+        danger: mixed([1, 0.5]),
+        dangerTint: mixed([0.3, 0.1]),
         warning: mixed([0.5, 0.3]),
         success: mixed([0, 0.4])
       },
@@ -122,8 +123,8 @@ export const riso: Look.Look = /*#__PURE__*/ (() =>
           // A line of what is light is paper left bare.
           ...Record.map(Record.filter(MIX, ([pink, blue]) => pink + blue < 0.3), () => "canvas"),
           accent: "pink",
-          danger: "pink",
-          warning: "both",
+          danger: "both",
+          warning: { stroke: "pink", dash: [14, 9] },
           success: "blue",
           grid: "faint"
         },
@@ -138,8 +139,8 @@ export const riso: Look.Look = /*#__PURE__*/ (() =>
           { stroke: "pink" }
         ]
       },
-      // On the solid blue, words are paper left bare. On pink and on dots neither reads, so they get a label.
-      words: { fill: ["words", "canvas"], plate: "canvas" },
+      // On the solid blue, words are paper left bare, and on pink they are blue over it. On dots they get a label.
+      words: { fill: ["words", "canvas", "both"], plate: "canvas" },
       sheet: "canvas"
     }
   }))()

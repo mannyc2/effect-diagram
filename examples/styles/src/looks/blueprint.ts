@@ -32,10 +32,16 @@ const HATCHED = {
 const WASH: Readonly<Record<Light, string>> = { lit: "wash-lit", plain: "canvas", shade: "wash-shade" }
 
 /** A fill, and an outline that a reveal draws from its start to its end. */
-const outlined = (fill: string, stroke = "line", more: Partial<Scene.Coat> = {}): Scene.Coats => [
+const outlined = (fill: string, stroke = "line", more: Partial<Scene.Coat> = {}): readonly [Scene.Coat, Scene.Coat] => [
   { fill },
   { name: "edge", open: true, stroke, strokeWidth: 1.8, cap: "round", ...more }
 ]
+
+/** The same, coloured in with its pencil. */
+const washed = (fill: string, stroke: string): Scene.Coats => {
+  const [face, ...edge] = outlined(fill, stroke)
+  return [face, { name: "wash", fill: stroke, opacity: 0.24 }, ...edge]
+}
 
 const hatch = (size: number, angle: number, color: string, strokeWidth = 0.7): Scene.FillDef => ({
   _tag: "Pattern",
@@ -103,7 +109,7 @@ export const blueprint: Look.Look = /*#__PURE__*/ (() =>
         pencil: { light: "#6b9ccb", dark: "#5583b0" },
         "grid-small": { light: "#2a5c8d", dark: "#173a61" },
         "grid-large": { light: "#3f74a8", dark: "#24507d" },
-        rule: { light: "#2f6496", dark: "#1d466f" }
+        rule: { light: "#5b8cbc", dark: "#3d6c9a" }
       },
       defs: {
         fills: {
@@ -129,8 +135,9 @@ export const blueprint: Look.Look = /*#__PURE__*/ (() =>
         canvas: "canvas",
         subtle: outlined("wash-lit", "pencil", { strokeWidth: 1.2 }),
         muted: outlined("wash-shade", "soft", { strokeWidth: 1.2 }),
+        accent: lights((light) => washed(WASH[light], "mark")),
         accentTint: outlined("wash-shade", "mark", { strokeWidth: 1.2 }),
-        danger: outlined("wash-shade", "coral"),
+        danger: washed("wash-shade", "coral"),
         dangerTint: outlined("wash-shade", "coral", { strokeWidth: 1.2 }),
         warning: outlined("wash-shade", "mark", { dash: [8, 6] }),
         success: outlined("wash-shade", "mint")
@@ -158,6 +165,10 @@ export const blueprint: Look.Look = /*#__PURE__*/ (() =>
       },
       // Pale first here, for the sheet is dark; the sheet's own colour is for words on something filled with lines' white.
       words: { fill: ["line", "canvas"], soft: ["soft", "line", "canvas"], plate: "canvas" },
-      sheet: [{ name: "blue", fill: "canvas" }, { name: "small", fill: "small" }, { name: "large", fill: "large" }]
+      sheet: [{ name: "blue", fill: "canvas" }, { name: "small", fill: "small", opacity: 0.5 }, {
+        name: "large",
+        fill: "large",
+        opacity: 0.5
+      }]
     }
   }))()

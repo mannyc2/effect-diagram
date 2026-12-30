@@ -67,7 +67,18 @@ const engrave = (tone: number, angle: number, strokeWidth = 1.8): Scene.Surface 
     strokeWidth
   }])
 
-const inked = (fill: string): Scene.Surface => [{ fill, stroke: "ink", strokeWidth: 1.8 }]
+const inked = (fill: string, stroke = "ink", strokeWidth = 1.8): Scene.Surface => [{ fill, stroke, strokeWidth }]
+
+/** Lines all one way, in a colour. */
+const ruled = (size: number, angle: number, color: string, strokeWidth: number): Scene.FillDef => ({
+  _tag: "Pattern",
+  kind: "hatch",
+  size,
+  color,
+  background: "canvas",
+  angle,
+  strokeWidth
+})
 
 /** A sheet with a sky ruled over its upper half, for a scene of this size: `finish: { sheet: sky(size) }`. */
 export const sky = ({ height, width }: Scene.Size): Scene.Coats => [
@@ -112,12 +123,18 @@ export const engraved: Look.Look = /*#__PURE__*/ (() =>
         mat: { light: "#d9cfb4", dark: "#12302a" },
         half: { light: "#66816f", dark: "#a9bba6" },
         faint: { light: "#cdd1bd", dark: "#426a5b" },
+        pale: { light: "#b4c1ae", dark: "#3f6758" },
         // The one other colour a stamp ever gets: its postmark.
         postmark: { light: "#a03328", dark: "#f3b3a4" }
       },
       defs: {
         fills: {
           ...cuts,
+          // Slanted and pale under a diagram's own lines, which run level and upright.
+          apart: ruled(5, -45, "pale", 0.9),
+          "apart-more": ruled(6, 45, "pale", 2),
+          marked: ruled(5, -45, "postmark", 2.6),
+          "marked-light": ruled(6, -45, "postmark", 0.8),
           sky: {
             _tag: "Pattern",
             kind: "hatch",
@@ -138,17 +155,18 @@ export const engraved: Look.Look = /*#__PURE__*/ (() =>
         // A diagram's own: a card is bare paper with an outline, and what is set apart is ruled very lightly.
         surface: engrave(0, 0),
         canvas: "canvas",
-        subtle: engrave(0.09, 0, 0.9),
-        muted: engrave(0.16, 90, 0.9),
+        subtle: inked("apart", "half", 0.9),
+        muted: inked("apart-more", "half", 0.9),
         accentTint: engrave(0.16, 45),
-        dangerTint: engrave(0.16, 45),
+        danger: inked("marked", "postmark"),
+        dangerTint: inked("marked-light", "postmark"),
         warning: inked("banded"),
         success: engrave(0.3, 60)
       },
       // Next to each other they differ in darkness, and those as dark as each other in how they are cut.
       series: Array.map(
         ["dotted", cut(0.34, -45), cut(0.5, 90), "banded", cut(0.66, 45), cut(0.16, 0), "crossed", "ink"],
-        inked
+        (fill) => inked(fill)
       ),
       tones: Array.makeBy(8, (i) => [{
         fill: i === 0 ? "canvas" : cut(0.12 + (i / 7) * 0.88, 45),
@@ -162,7 +180,8 @@ export const engraved: Look.Look = /*#__PURE__*/ (() =>
         of: {
           // On what is dark, a line of what is light is paper left bare.
           ...Record.map(Record.filter(TONES, ([tone]) => tone < 0.3), () => "canvas"),
-          accent: "ink",
+          // With one ink, what stands out is cut deeper.
+          accent: { stroke: "ink", strokeWidth: 3 },
           danger: "postmark",
           warning: "postmark",
           success: "ink",

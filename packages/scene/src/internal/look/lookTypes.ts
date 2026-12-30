@@ -134,7 +134,7 @@ const _Metrics = /*#__PURE__*/ (() =>
     curve: Schema.Literals(["curved", "orthogonal", "straight"]),
     /** How labels wrap. */
     label: Schema.Struct({
-      /** Wrap width in em, 4 to 80; labels wrap before anything shrinks. */
+      /** Wrap width in em, 4 to 80 (past 10, five sevenths of it in a flow down the page); labels wrap before anything shrinks. */
       wrap: within(4, 80),
       /** The most lines a label takes before it is cut short: a whole number, 1 to 20. */
       maxLines: within(1, 20).check(Schema.isInt())

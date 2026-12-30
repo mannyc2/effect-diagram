@@ -122,7 +122,7 @@ export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene
     : Array.filter(hostGroups, (g) => !owned.has(g.id) && Ids.isUnder(root, g.id))
   const ownedPoint = (key: string): boolean =>
     owned.size > 0 && Ids.isUnder(root, key) && !Array.some(siblingRoots, (g) => Ids.isUnder(g.id, key))
-  const left: Required<Drawn> = {
+  const left = {
     groups: Array.filter(hostGroups, (g) => !owned.has(g.id)),
     marks: Array.filter(host.marks, (m) => m.group === undefined || !owned.has(m.group))
   }

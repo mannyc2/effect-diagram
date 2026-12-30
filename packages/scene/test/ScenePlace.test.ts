@@ -122,8 +122,11 @@ describe("what a guest is painted with", () => {
     const once = Scene.place(host, drawing(dusk, glow), { id: "a" })
     expect(Scene.place(once, drawing(dusk, glow), { id: "a" })).toEqual(once)
     // As many placings as frames, each with other paints: the last is as if it were the only one.
-    const often = Array.reduce([dusk, sun, dots, sun], host, (scene, fill) =>
-      Scene.place(scene, drawing(fill, red), { id: "a" }))
+    const often = Array.reduce(
+      [dusk, sun, dots, sun],
+      host,
+      (scene, fill) => Scene.place(scene, drawing(fill, red), { id: "a" })
+    )
     expect(often).toEqual(Scene.place(host, drawing(sun, red), { id: "a" }))
   })
 

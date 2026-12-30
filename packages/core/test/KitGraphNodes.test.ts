@@ -259,6 +259,16 @@ describe("a node's compartments", () => {
       ])
     }))
 
+  it.effect("are 6 in from both sides where the graph is narrow", () =>
+    Effect.gen(function*() {
+      const rows = { label: "ab", sections: [[["string", "name"]]] }
+      const scene = yield* drawn({ narrow: 60, nodes: [node("a", rows)] }, { nodes: { a: [100, 80] } })
+      // Columns of 42 and 28 with an em between, and 6 at each side: 96 wide, from 72 to 168.
+      expect(Array.map(linesOf(scene, KEY, "decoration"), (r) => [roundOf(r)[0], roundOf(r)[2]])).toEqual([[72, 96]])
+      const [, first, last] = Array.filter(drawnBy(scene, KEY, "label"), isText)
+      expect([first?.x, (last?.x ?? 0) + 28]).toEqual([72 + 6, 168 - 6])
+    }))
+
   it.effect("take the rule's border and colour with the node", () =>
     Effect.gen(function*() {
       const scene = yield* draw(

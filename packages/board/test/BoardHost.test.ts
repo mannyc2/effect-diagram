@@ -42,10 +42,11 @@ const isHover = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Hover")
 const kanban = (options?: Board.Options<Kanban>) => handOn(Kanban, Kanban.guide.example, options)
 const columnOf = (m: Kanban) => m.cards[0]?.column
 
+const contactOf = /*#__PURE__*/ Schema.decodeEffect(Script.Contact)
 /** A film's contact, at a point where it names one. */
 const contact = (fact: Script.ContactFact, point?: Scene.Point) =>
   Effect.orDie(
-    Schema.decodeUnknownEffect(Script.Contact)({
+    contactOf({
       fact,
       index: 0,
       time: 0,
@@ -128,7 +129,7 @@ describe("a film's contacts on a board", () => {
       expect(yield* over).toBe(DOCS)
       yield* input.perform({ _tag: "Hovered", part: DOCS }, inDone)
       expect(yield* over).toBe(GRAMMAR)
-      yield* SubscriptionRef.update(s.board.camera, (c) => ({ x: c.x + 90, y: c.y - 40, zoom: 2 }))
+      yield* SubscriptionRef.update(s.board.camera, (c) => ({ ...c, x: c.x + 90, y: c.y - 40, zoom: 2 }))
       yield* input.perform({ _tag: "Hovered", part: DOCS })
       expect(yield* over).toBe(DOCS)
       yield* input.move(inDone)
@@ -287,7 +288,8 @@ describe("a film's picture on a board", () => {
       const screen = Context.get(yield* Layer.build(Board.host(s.board)), Host.Screen)
       const { changes, shown } = s.board.viewAdapter
       expect(shown()).toEqual(Option.none())
-      const [first, second] = [Scene.empty(10, 10), Scene.empty(20, 20)]
+      const first = Scene.empty(10, 10)
+      const second = Scene.empty(20, 20)
       const heard: Array<unknown> = []
       yield* Effect.forkScoped(
         Stream.runForEach(changes, (u) => Effect.sync(() => void heard.push(u))),

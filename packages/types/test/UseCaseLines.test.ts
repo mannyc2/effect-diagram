@@ -240,6 +240,18 @@ layer(Testing.TestTextMetrics.layer())("a use case diagram drawn", (it) => {
       expect(dashed).toEqual(["relationships/include", "relationships/extend"])
     }))
 
+  it.effect("a generalization's head is hollow, and an association's is not", () =>
+    Effect.gen(function*() {
+      const scene = yield* draw({
+        useCases: [{ id: "a" }, { id: "b" }],
+        relationships: [{ id: "plain", from: "a", to: "b" }, { id: "is", from: "a", to: "b", type: "generalization" }]
+      })
+      const paint = (id: string) => Array.filter(scene.marks, (m) => m.id === `relationships/${id}#head0`)[0]?.paint
+      expect(paint("plain")?.fill).toBeDefined()
+      expect(paint("is")?.stroke).toEqual(paint("plain")?.fill)
+      expect(paint("is")?.fill).not.toEqual(paint("plain")?.fill)
+    }))
+
   it.effect("a stereotype stands in guillemets over the name, for an actor and a use case", () =>
     Effect.gen(function*() {
       const scene = yield* draw({

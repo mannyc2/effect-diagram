@@ -161,6 +161,26 @@ layer(Testing.TestTextMetrics.layer())("a class's box", (it) => {
     }))
 })
 
+layer(Testing.TestTextMetrics.layer())("a class's relation", (it) => {
+  it.effect("is dashed when it says so, and has at each end the mark it names: a triangle hollow, a filled diamond not", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* td.drawing().succeedEffect({
+        classes: [{ id: "A" }, { id: "B" }],
+        relations: [
+          { from: "A", to: "B", line: "dashed", head: "triangle", tail: "filled-diamond" },
+          { from: "B", to: "A" }
+        ]
+      }, { width: 1440 })
+      const paint = (id: string) => Array.filter(scene.marks, (m) => m.id === `relations/${id}`)[0]?.paint
+      expect([paint("A->B")?.dash !== undefined, paint("B->A")?.dash !== undefined]).toEqual([true, false])
+      const ink = paint("A->B")?.stroke
+      expect(paint("A->B#tail0")?.fill).toEqual(ink)
+      expect(paint("A->B#head0")?.stroke).toEqual(ink)
+      expect(paint("A->B#head0")?.fill).not.toEqual(ink)
+      expect([paint("B->A#head0"), paint("B->A#tail0")]).toEqual([undefined, undefined])
+    }))
+})
+
 it("a class diagram read aloud counts its classes and relations", () => {
   expect(Diagram.describe(ClassDiagram, {
     classes: [{ id: "A", label: "Shape", namespace: "N" }, { id: "B" }],

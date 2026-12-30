@@ -11,7 +11,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import { isText } from "./tags.ts"
+import { isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(GitGraph, mermaid)
@@ -586,6 +586,20 @@ layer(Testing.TestTextMetrics.layer())("a git graph across the page", (it) => {
       expect(ends("commits/m#from0")).toEqual(between("a", "m"))
       expect(ends("commits/m#from1")).toEqual(between("b", "m"))
       expect([has(scene, "commits/a#from0"), has(scene, "commits/b#from1")]).toEqual([false, false])
+      // A branch leaves its lane at once; what is merged goes on along its own until the merge.
+      const turns = (id: string, from: string) => {
+        const start = middle(scene, `commits/${from}#dot`)
+        const points = Array.flatMap(scene.marks, (m) =>
+          isPath(m) && m.id === id ? Array.chunksOf(m.outline.contours[0]?.points ?? [], 2) : [])
+        return {
+          along: Array.some(points, ([x, y = 0]) =>
+            x > start.x + 1 && Math.abs(y - start.y) < 1e-6),
+          across: Array.some(points, ([x, y = 0]) =>
+            Math.abs(y - start.y) > 1 && Math.abs(x - start.x) < 1e-6)
+        }
+      }
+      expect(turns("commits/b#from0", "a")).toEqual({ along: false, across: true })
+      expect(turns("commits/m#from1", "b")).toEqual({ along: true, across: false })
     }))
 })
 

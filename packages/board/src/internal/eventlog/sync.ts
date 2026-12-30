@@ -21,7 +21,8 @@
  * every replica; it just does not move the clock.
  *
  * A sync that ends lets its replica go only once the board's store has every commit the board made (`written`): an
- * edit made just before the scope closes is in the log, not held for a sync that may never come.
+ * edit made just before the scope closes is in the log, not held for a sync that may never come. One interrupted as it
+ * writes the held entries ends once they are written, as no later sync is given them.
  *
  * What it says, where the sink in effect as it starts (read once) takes `Observe.INTERACTIVE`: an `EventLogSync` for
  * the entries it writes first (`push`), each batch of other replicas' entries it reads (`pull`: how many, how old the
@@ -396,10 +397,6 @@ export const make = (seams: Seams) =>
     const own = (yield* docOf(live)).hlc.replicaId
     const document = options.documentId
     const heard = yield* TxPubSub.subscribe(hub.heard)
-    const held = yield* Effect.acquireRelease(
-      Hubs.bind(hub, own, document, live),
-      () => Effect.andThen(written(outbox), Hubs.unbind(hub, own))
-    )
     const sink = yield* Observe.Current
     const s: Syncing = {
       live,
@@ -416,7 +413,11 @@ export const make = (seams: Seams) =>
       sink: Observe.taking(sink, Observe.INTERACTIVE),
       span: { attributes: { document, replica: own }, captureStackTrace: false }
     }
-    yield* pushed(s, held)
+    // The held entries are the sync's alone once bound, so no interrupt comes between: it waits for their writes.
+    yield* Effect.acquireRelease(
+      Effect.flatMap(Hubs.bind(hub, own, document, live), (held) => pushed(s, held)),
+      () => Effect.andThen(written(outbox), Hubs.unbind(hub, own))
+    )
     yield* Effect.flatMap(TxQueue.clear(heard), (events) => takeIn(s, events))
     yield* settle(s)
     yield* Effect.forkScoped(

@@ -365,6 +365,16 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   clip.
 - A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
   same outline closed.
+- `guide` with a need lists what every type is for, those that share its words first, and leaves the choice to its
+  reader. It named a type, which was often the wrong one. A type's answer gives its example before its schema.
+- The command's answers keep on one line what fits on one line. The data is the same.
+- `Svg.responsive` and the live view never show a form larger than its size, and a font given is in the page once. A
+  phone's form grew with its room, words and all, until the next form starts.
+- A look's `metrics.label.wrap` counts in graphs that run down the page too, where labels wrapped at 10 em whatever it
+  said: one of 10 to 14 is 10 there, a wider one five sevenths of itself, and a narrower one is taken as it is.
+- Text in a monospaced face without a table is measured as monospaced, and a browser with another face changes the space
+  between its letters and not their shape. Drawings with code in them change by a few pixels.
+- A name in `layout.forms` that the type doesn't have is an `unhonored` problem that lists the names there are.
 
 ## 3.0.1 — 2026-12-26
 

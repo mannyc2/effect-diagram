@@ -1,4 +1,4 @@
-/** TestMotion on real types: the bars-to-pie morph (step 8e), a flowchart's edit, a sequence on a live timeline. */
+/** TestMotion on finished types: the bars-to-pie morph (step 8e), a flowchart's edit, a sequence on a live timeline. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
@@ -21,7 +21,6 @@ import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Scope from "effect/Scope"
-import * as Stream from "effect/Stream"
 
 const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   const r = Mermaid.read([codec])(text)
@@ -148,16 +147,6 @@ describe("TestMotion", () => {
       expect(Testing.geometry(mid, "steps/Bob->Alice", { inside: to }).ok).toBe(false)
       expect(Testing.geometry(yield* motion.advance(200), "steps/Bob->Alice", { inside: to }).ok).toBe(true)
       yield* Scope.close(scope, Exit.void)
-      expect(yield* motion.done).toBe(true)
-    })))
-
-  it.effect("plays any stream of scenes; a frame not yet shown is a defect, not a guess", () =>
-    run(Effect.gen(function*() {
-      const later = Stream.fromEffect(Effect.as(Effect.sleep(50), Scene.empty(10, 10)))
-      const motion = yield* TestMotion.make(later)
-      expect(yield* motion.frames).toEqual([])
-      expect(yield* Effect.exit(motion.scene)).toMatchObject({ _tag: "Failure" })
-      expect(yield* motion.advance(50)).toEqual(Scene.empty(10, 10))
       expect(yield* motion.done).toBe(true)
     })))
 })

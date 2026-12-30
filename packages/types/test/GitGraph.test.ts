@@ -171,6 +171,20 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
     ])
   })
 
+  it("refuses a merge of a branch that has no commit yet and starts from the merge or a later commit", () => {
+    const branches = [{ id: "main" }, { id: "dev", from: "main" }]
+    const a = { id: "a", branch: "main" }
+    const merge = { id: "m", branch: "main", merge: "dev" }
+    const found = (m: GitGraph) => [plan(m).parents, Array.map(plan(m).problems, (p) => [p.code, p.at])]
+    const refused = [["gitGraph/refused", "/commits/m/merge"]]
+    // With no `at`, dev starts after all of main's commits: the last is the merge itself, then the one after it.
+    expect(found({ branches, commits: [a, merge] })).toEqual([[[], [0]], refused])
+    expect(found({ branches, commits: [a, merge, { id: "b", branch: "main" }] })).toEqual([[[], [0], [1]], refused])
+    // On a branch from nothing, main's commit that dev starts from is new, and the merge takes it in.
+    const other = [{ id: "x", branch: "other" }, { ...merge, branch: "other" }]
+    expect(found({ branches: [...branches, { id: "other" }], commits: [a, ...other] })).toEqual([[[], [], [1, 0]], []])
+  })
+
   it("says a checkout of a branch never made and a commit id used twice", () => {
     const unmade = "gitGraph\n  commit\n  checkout zz\n  checkout main\n  commit"
     const said = readAll(unmade).problems

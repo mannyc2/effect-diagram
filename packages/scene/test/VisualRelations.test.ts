@@ -314,6 +314,22 @@ describe("a frame's label", () => {
       }))
   }
 
+  // 60 wide over the 35 that a and b take: 5, 60 and 9 across, and 4, 10 for the label's band, 20 and 7 down.
+  const wider: ReadonlyArray<
+    readonly [Visual.SurroundOptions["labelPosition"], way: string, Readonly<Record<string, ReadonlyArray<number>>>]
+  > = [
+    ["topLeft", "to the right", { tag: [5, 2, 60, 6], a: [5, 14, 10, 20], b: [20, 14, 20, 10] }],
+    ["top", "to both sides", { tag: [7, 2, 60, 6], a: [17.5, 14, 10, 20], b: [32.5, 14, 20, 10] }]
+  ]
+  for (const [labelPosition, way, held] of wider) {
+    it.effect(`at ${labelPosition} is in the frame where it is wider than what that holds: it grows ${way}`, () =>
+      Effect.gen(function*() {
+        const padding = { left: 5, right: 9, top: 4, bottom: 7 }
+        const drawn = yield* boxes(framed({ label: box("tag", 60, 6), labelPosition, padding }))
+        expect(drawn).toEqual({ size: [74, 41], f: [0, 0, 74, 41], ...held })
+      }))
+  }
+
   it.effect("given as words is a label in the quieter text, named under the frame", () =>
     Effect.gen(function*() {
       const label = markOf(yield* draw(framed({ label: "abc" })), "f.label")

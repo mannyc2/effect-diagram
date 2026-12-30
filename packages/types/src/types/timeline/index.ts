@@ -12,6 +12,7 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Chart from "@effect-diagram/core/kit/Chart"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { drawable } from "./draw.ts"
@@ -58,11 +59,14 @@ export const resolve = (
   const names = Array.every(numbers, (n) => n !== undefined)
     ? Array.sort(seen, Order.mapInput(Order.Number, (name: string) => numberOf(name) ?? 0))
     : seen
+  const named = (t: Timeline, name: string) => Array.filter(t.periods, (p) => p.name === name)
+  // A name has as many places as the timeline that has it most often has of it.
+  const places = Array.flatMap(names, (name) => {
+    const most = Number.ReducerMax.combineAll(Array.map(timelines, (t) => named(t, name).length))
+    return Array.makeBy(most, (i) => [name, i] as const)
+  })
   return Array.map(timelines, (t) => ({
     ...t,
-    periods: Array.flatMap(names, (name) => {
-      const own = Array.filter(t.periods, (p) => p.name === name)
-      return own.length > 0 ? own : [{ name, events: [] }]
-    })
+    periods: Array.map(places, ([name, i]) => named(t, name)[i] ?? { name, events: [] })
   }))
 }

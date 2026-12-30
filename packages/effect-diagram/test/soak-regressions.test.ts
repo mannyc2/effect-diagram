@@ -252,10 +252,14 @@ describe("the soak's first failures, each at its cause", () => {
         ])
         expect(Record.keys(scene.palette)).toEqual(["canvas", "text", "surface", "border"])
         // The lint threw here ("undefined is not an object (evaluating 'self.trim')"). A colour that does not read
-        // has no contrast to report, and the one 14 px label is over the 11 px floor: only its colour is said.
-        expect(Array.map(Scene.lint(scene), (p) => [p.at, p.code, p.severity])).toEqual([
-          ["/services/a", "wrong-value", "warning"]
-        ])
+        // has no contrast to report, and the one 14 px label is over the 11 px floor: only the colour itself is said,
+        // at the label's part. No token and no CSS colour is a third of its letters away, so none is named as nearest.
+        expect(Scene.lint(scene)).toEqual([{
+          at: "/services/a",
+          code: "wrong-value",
+          message: "services/a#label's fill toString is neither a colour of the scene nor a CSS colour",
+          severity: "warning"
+        }])
         yield* Testing.cameraText(ArchitectureDiagram, { models: [model] })
       }).pipe(Effect.provide(Testing.fixedText())))
   })

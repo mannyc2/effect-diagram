@@ -147,7 +147,7 @@ describe("the homepage", () => {
 describe("the room's numbers", () => {
   it("are its forms' widths: the widest form, and each width from which the drawing takes another", () => {
     expect(widestOf(forms)).toBe(
-      Number.ReducerMax.combineAll(Array.map(forms, (f) => f.scene.width * f.scene.fit.scale))
+      Number.ReducerMax.combineAll(Array.map(forms, (f) => f.scene.width))
     )
     const froms = Array.sort(Array.map(forms, (f) => f.from), Number.Order)
     expect(edgesOf(forms)).toEqual(froms.slice(1))

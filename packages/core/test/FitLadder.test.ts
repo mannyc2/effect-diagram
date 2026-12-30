@@ -123,6 +123,14 @@ describe("the attempts", () => {
     it.effect(name, () => Effect.map(fit(1, 12, authored), (s) => expect(tried(s)).toEqual(expected)))
   }
 
+  it.effect("say each form the author names that the type does not have, and what there is", () =>
+    Effect.gen(function*() {
+      const drawn = yield* fit(1000, 12, { forms: ["round", "tall"] })
+      expect(drawn.fit.form).toBe("tall")
+      expect(said(drawn)).toEqual(["unhonored /layout/forms/0: no form here is named round: there is wide, tall, rail"])
+      expect(said(yield* fit(1000, 12, { forms: ["tall", "rail"] }))).toEqual([])
+    }))
+
   it.effect("are of the drawing as it is where a type has no forms", () =>
     Effect.gen(function*() {
       const { asked, draw } = asking(widths)

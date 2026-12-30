@@ -1,14 +1,14 @@
 /**
- * A scene placed in another (`Scene.place`): whose defs win (`Scene.CombinerDefs`), and what a place under a name used
- * before replaces. Every expected value is worked by hand in the comment above it.
+ * A scene placed in another (`Scene.place`): whose defs win (`Scene.CombinerDefs`), what a guest is painted with, and
+ * what a place under a name used before replaces. Every expected value is worked by hand in the comment above it.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
-import * as Record from "effect/Record"
 import { measure } from "./fixtures.ts"
 
 const sky: Scene.FillDef = { _tag: "LinearGradient", angle: 0, stops: [{ offset: 0, color: "#ff0000" }] }
@@ -17,41 +17,6 @@ const sun: Scene.FillDef = { _tag: "RadialGradient", stops: [{ offset: 0, color:
 const dots: Scene.FillDef = { _tag: "Pattern", kind: "dots", size: 8, color: "text" }
 const lift: Scene.EffectDef = { _tag: "Shadow", dx: 0, dy: 2, blur: 4, color: "#000000" }
 const glow: Scene.EffectDef = { _tag: "Glow", blur: 6, color: "#ffffff" }
-
-describe("Scene.place", () => {
-  const painted = (fill: Scene.FillDef, effect: Scene.EffectDef): Scene.Scene =>
-    Scene.modify(Scene.empty(10, 10), () => ({
-      marks: [{
-        _tag: "Rect",
-        id: "a",
-        role: "node",
-        x: 0,
-        y: 0,
-        width: 10,
-        height: 10,
-        radius: 0,
-        paint: { fill: "sky", stroke: "dots", effect: "lift" }
-      }],
-      defs: { fills: { sky: fill, dots }, effects: { lift: effect } }
-    }))
-  const seen = (scene: Scene.Scene, id: string) => {
-    const { effect = "", fill = "", stroke = "" } = Option.getOrThrow(Scene.find(scene, id)).paint ?? {}
-    return [scene.defs?.fills?.[fill], scene.defs?.fills?.[stroke], scene.defs?.effects?.[String(effect)]]
-  }
-
-  it("leaves both scenes the gradients and effects they were drawn with, where a name is another's in each", () => {
-    const both = Scene.place(painted(sky, lift), painted(dusk, glow), { id: "guest" })
-    expect(seen(both, "a")).toEqual([sky, dots, lift])
-    expect(seen(both, "guest/a")).toEqual([dusk, dots, glow])
-    // `dots` is the same in both, so it stays one; placed again, nothing is named again.
-    expect(Record.keys(both.defs?.fills ?? {})).toHaveLength(3)
-    expect(Scene.place(both, painted(dusk, glow), { id: "guest" }).defs).toEqual(both.defs)
-    // Placed again with other paint, what only it had goes: a film that changes a guest gathers nothing.
-    const again = Scene.place(both, painted(sun, lift), { id: "guest" })
-    expect(again.defs).toEqual({ fills: { sky, dots, "sky#2": sun }, effects: { lift } })
-    expect(seen(again, "guest/a")).toEqual([sun, dots, lift])
-  })
-})
 
 describe("Scene.CombinerDefs", () => {
   const { combine } = Scene.CombinerDefs
@@ -83,11 +48,127 @@ describe("Scene.CombinerDefs", () => {
     expect(Array.reduce([a, b, c], {}, combine)).toEqual(all)
   })
 
-  it("is how place puts a guest's defs beside its host's: each keeps its sky, the guest's sun added", () => {
+  it("is how place puts a host's defs over its guest's: the host's sky kept, the guest's sun added", () => {
     const host = { ...Scene.empty(100, 100), defs: { fills: { sky } } }
     const guest = { ...Scene.empty(10, 10), defs: { fills: { sky: dusk, sun } } }
+    const placed = Scene.place(host, guest, { id: "prop" })
+    expect(placed.defs).toEqual({ fills: { sky, sun } })
     // Neither names an effect, so the scene gets no empty table of them.
-    expect(Scene.place(host, guest, { id: "prop" }).defs).toStrictEqual({ fills: { "sky#2": dusk, sky, sun } })
+    expect(placed.defs).toStrictEqual({ fills: { sky, sun } })
+  })
+})
+
+describe("what a guest is painted with", () => {
+  const red: Scene.EffectDef = { _tag: "Shadow", dx: 0, dy: 1, blur: 1, color: "#ff0000" }
+  /** A scene that names its gradient and its effect as every other does. */
+  const drawing = (fill: Scene.FillDef, effect: Scene.EffectDef): Scene.Scene => ({
+    ...Scene.empty(40, 40),
+    defs: { fills: { "paint-0": fill }, effects: { "effect-0": effect } },
+    groups: [{ id: "all", effect: "effect-0" }],
+    marks: [{
+      _tag: "Rect",
+      id: "box",
+      role: "node",
+      group: "all",
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      paint: { fill: "paint-0", stroke: "paint-0", effect: ["effect-0"] }
+    }]
+  })
+  /** What a drawing's box and group are painted with, wherever it was placed: what the names they give define. */
+  const paintsOf = (scene: Scene.Scene, under = "") => {
+    const { effect = [], fill = "", stroke = "" } = Array.findFirst(scene.marks, (m) => m.id === `${under}box`).pipe(
+      Option.flatMap((m) => Option.fromUndefinedOr(m.paint)),
+      Option.getOrElse((): Scene.Paint => ({}))
+    )
+    const group = Array.findFirst(scene.groups ?? [], (g) => g.id === `${under}all`)
+    const effects = (names: string | ReadonlyArray<string> = []) =>
+      Array.map(Array.ensure(names), (n) => scene.defs?.effects?.[n])
+    return {
+      fill: scene.defs?.fills?.[fill],
+      stroke: scene.defs?.fills?.[stroke],
+      effect: effects(effect),
+      group: effects(Option.getOrUndefined(group)?.effect)
+    }
+  }
+  const all = (fill: Scene.FillDef, effect: Scene.EffectDef) => ({
+    fill,
+    stroke: fill,
+    effect: [effect],
+    group: [effect]
+  })
+
+  it("is its own, though the host and another guest have others by the same names", () => {
+    const placed = pipe(
+      drawing(sky, lift),
+      Scene.place(drawing(dusk, glow), { id: "a" }),
+      Scene.place(drawing(sun, red), { id: "b" })
+    )
+    expect(paintsOf(placed)).toEqual(all(sky, lift))
+    expect(paintsOf(placed, "a/")).toEqual(all(dusk, glow))
+    expect(paintsOf(placed, "b/")).toEqual(all(sun, red))
+  })
+
+  it("is its own in the pieces of its words too", () => {
+    const letter: Scene.Text = {
+      _tag: "Text",
+      id: "letter",
+      role: "label",
+      x: 0,
+      y: 9,
+      lines: ["a"],
+      widths: [5],
+      pieces: [[{ text: "a", width: 5, span: 0, fill: "paint-0" }]],
+      font: { family: "Geist ED", size: 9 },
+      anchor: "start"
+    }
+    const guest: Scene.Scene = { ...Scene.empty(10, 10), defs: { fills: { "paint-0": dusk } }, marks: [letter] }
+    const placed = Scene.place(drawing(sky, lift), guest, { id: "a" })
+    const inks = Array.flatMap(placed.marks, (m) => Scene.isText(m) ? Array.flatten(m.pieces ?? []) : [])
+    expect(Array.map(inks, (p) => placed.defs?.fills?.[p.fill ?? ""])).toEqual([dusk])
+    // Kept while a guest is placed under its name again, as what its letter names is its own.
+    expect(Scene.place(placed, guest, { id: "a" })).toEqual(placed)
+  })
+
+  it("is shared with a drawing that has the same by the same name", () => {
+    const { defs } = drawing(sky, lift)
+    const placed = Scene.place(drawing(sky, lift), drawing({ ...sky }, { ...lift }), { id: "a" })
+    expect(placed.defs).toEqual(defs)
+  })
+
+  it("is what it brings when it is placed again, and nothing is left of what it brought before", () => {
+    const host = drawing(sky, lift)
+    const once = Scene.place(host, drawing(dusk, glow), { id: "a" })
+    expect(Scene.place(once, drawing(dusk, glow), { id: "a" })).toEqual(once)
+    // As many placings as frames, each with other paints: the last is as if it were the only one.
+    const often = Array.reduce(
+      [dusk, sun, dots, sun],
+      host,
+      (scene, fill) => Scene.place(scene, drawing(fill, red), { id: "a" })
+    )
+    expect(often).toEqual(Scene.place(host, drawing(sun, red), { id: "a" }))
+  })
+
+  it("is its own beside a name of the host's that looks like one given to it", () => {
+    // The host's own a/paint-0 is no guest's: nothing was placed under a.
+    const host: Scene.Scene = { ...drawing(sky, lift), defs: { fills: { "paint-0": sky, "a/paint-0": dots } } }
+    const placed = Scene.place(host, drawing(dusk, glow), { id: "a" })
+    expect(paintsOf(placed, "a/").fill).toEqual(dusk)
+    expect(placed.defs?.fills?.["a/paint-0"]).toEqual(dots)
+  })
+
+  it("is its own beside a token of the host's by its name, and the host's marks keep the token", () => {
+    // The host's box is painted with its token paint-0; a gradient by that name would be drawn in its place.
+    const host: Scene.Scene = { ...drawing(sky, lift), defs: {}, palette: { "paint-0": { light: "#3050d0" } } }
+    const placed = Scene.place(host, drawing(dusk, glow), { id: "a" })
+    expect(paintsOf(placed, "a/")).toEqual(all(dusk, glow))
+    expect(placed.defs?.fills).toEqual({ "a/paint-0": dusk })
+    expect(Scene.place(placed, drawing(dusk, glow), { id: "a" })).toEqual(placed)
+    // One the guest does not name is not brought: nothing would be painted with it but the host's box.
+    const unnamed = { ...drawing(dusk, glow), marks: [] }
+    expect(Scene.place(host, unnamed, { id: "a" }).defs?.fills).toEqual({})
   })
 })
 

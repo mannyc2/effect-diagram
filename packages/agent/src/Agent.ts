@@ -3,7 +3,7 @@
  *
  * | verb    | what it does                                                                 |
  * |---------|------------------------------------------------------------------------------|
- * | `guide` | which type fits a need ("no diagram" is an answer); one type's schema, example and codes |
+ * | `guide` | what each type is for, to choose one ("no diagram" is an answer); one type's example, schema and codes |
  * | `check` | problems with fixes, the salvaged model, a one-line summary                   |
  * | `draw`  | a PNG to look at, SVG, the scene, the parts with their boxes, or words; `widths` for a contact sheet |
  * | `edit`  | JSON Patch (id-pointers welcome) or line-form lines in; the new diagram, problems, the undo |

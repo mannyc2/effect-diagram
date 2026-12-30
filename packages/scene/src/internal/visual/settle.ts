@@ -99,7 +99,10 @@ const frame = function*(scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay):
   const position = o.labelPosition ?? "topLeft"
   const band = label === undefined ? 0 : label.height + 4
   const [above, below] = position === "topLeft" || position === "top" ? [band, 0] : [0, band]
-  const w = x1 - x0 + s.left + s.right
+  const middle = position === "top" || position === "bottom"
+  // As wide as its label at least: to the right of what it frames, or to both sides where the label is in the middle.
+  const more = Math.max(0, (label?.width ?? 0) - (x1 - x0))
+  const w = x1 - x0 + more + s.left + s.right
   const h = y1 - y0 + s.top + s.bottom + above + below
   const options = {
     ...o,
@@ -119,12 +122,12 @@ const frame = function*(scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay):
   })
   out.tracedAsFirst = true
   if (label !== undefined) {
-    label.x = position === "top" || position === "bottom" ? (w - label.width) / 2 : s.left
+    label.x = middle ? (w - label.width) / 2 : s.left
     label.y = above > 0 ? s.top / 2 : h - s.bottom / 2 - label.height
     out.children.push(label)
   }
   out.role = "extra"
-  out.x = x0 - s.left
+  out.x = x0 - s.left - (middle ? more / 2 : 0)
   out.y = y0 - s.top - above
   return out
 }

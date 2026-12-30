@@ -16,7 +16,11 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import type * as JsonSchema from "effect/JsonSchema"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import {
@@ -53,8 +57,8 @@ import { verb } from "./verb.ts"
 
 /** The loop an agent is told to follow, in the server instructions and the skill. */
 export const instructions = `Draw diagrams with effect-diagram:
-1. guide with a need picks a type (no diagram is an answer); guide with a type gives its JSON Schema, an example
-in the line form and the problem codes.
+1. guide with a need lists what each type is for: choose one (no diagram is an answer). guide with a type gives an
+example in the line form, its JSON Schema and the problem codes.
 2. Write the diagram as line-form text (like the example), Mermaid, or {type, model} JSON.
 3. check it. Mistakes come back as problems, never errors: each has \`at\` (an id-pointer such as
 /edges/a->b/to), \`related\` where the same is wrong at more places, and often a \`fix\` patch for all of
@@ -89,10 +93,44 @@ const wordsOf = (text: string): ReadonlySet<string> =>
     )
   )
 
+/** The names of the definitions a part of a JSON Schema refers to, in the order it names them. */
+const refsOf = (node: unknown): ReadonlyArray<string> =>
+  Array.isArray(node)
+    ? Array.flatMap(node, refsOf)
+    : Predicate.isObject(node)
+    ? Array.flatMap(Record.toEntries(node), ([key, value]) =>
+      key === "$ref" && Predicate.isString(value) ? [String.replace(value, "#/$defs/", "")] : refsOf(value))
+    : []
+
+/** The definitions every type has, for its colours and its layout: large, and last to be read. */
+const isShared = (name: string): boolean => String.startsWith(name, "Look") || String.startsWith(name, "Layout")
+
+/**
+ * A type's JSON Schema with its definitions in the order one reads them: the model, the parts it names, what those
+ * name, and after all of them the look and the layout every type shares.
+ */
+const inReadingOrder = (
+  document: JsonSchema.Document<"draft-2020-12">
+): JsonSchema.Document<"draft-2020-12"> => {
+  const first = refsOf(document.schema)
+  const own = Array.filter(first, (ref) => !isShared(ref))
+  const shared = Array.filter(first, isShared)
+  const next = () => own.shift() ?? shared.shift()
+  const ordered: Record<string, JsonSchema.JsonSchema> = {}
+  for (let name = next(); name !== undefined; name = next()) {
+    const definition = document.definitions[name]
+    if (definition === undefined || ordered[name] !== undefined) continue
+    ordered[name] = definition
+    for (const ref of refsOf(definition)) (isShared(ref) ? shared : own).push(ref)
+  }
+  return { ...document, definitions: { ...ordered, ...document.definitions } }
+}
+
 export const guide = /*#__PURE__*/ verb({
   verb: "guide",
   description:
-    "Which diagram type fits a need (no diagram is an answer), or one type's JSON Schema, example and codes.",
+    "What each diagram type is for, to choose one for a need (no diagram is an answer), or one type's example, JSON " +
+    "Schema and codes.",
   params: GuideParams,
   result: GuideResult,
   refused: (problems) => ({ _tag: "Refused", advice: Problem.summary(problems) }),
@@ -115,8 +153,8 @@ export const guide = /*#__PURE__*/ verb({
           _tag: "Type",
           type: d.name,
           advice,
-          schema: Diagram.toJsonSchema(d),
           example: linesOf(d, d.guide.example),
+          schema: inReadingOrder(Diagram.toJsonSchema(d)),
           codes: [...Problem.codes, ...d.codes]
         })
       })
@@ -133,19 +171,15 @@ export const guide = /*#__PURE__*/ verb({
       const named = need.has(stem(String.toLowerCase(t.type))) ? 3 * Math.log(types.length + 1) : 0
       return Array.reduce([...need], named, (s, w) => s + (use.has(w) ? idf(w) : avoid.has(w) ? -idf(w) : 0))
     }
-    const ranked = Array.filter(Array.map(types, (t) => ({ t, s: score(t) })), (x) => x.s > 0).sort((a, b) => b.s - a.s)
-    const best = ranked[0]?.t
-    return best === undefined
-      ? {
-        _tag: "Types",
-        types,
-        advice: "No type fits these words: no diagram is an answer, and prose or a table may say it better."
-      }
-      : {
-        _tag: "Types",
-        types: Array.map(ranked.slice(0, 3), (x) => x.t),
-        advice: `${best.type} fits best: ${best.use}`
-      }
+    // Every type, for the reader to choose from: shared words put some first, and are too weak to choose by.
+    return {
+      _tag: "Types",
+      types: Array.sortWith(types, score, Order.flip(Order.Number)),
+      advice:
+        "Those that share words with the need, if any do, come first, which is no choice yet: go by what each is for. " +
+        "Where none fits, no diagram is an answer: prose or a table may say it better, and in code " +
+        "effect-diagram/Visual draws a graphic of your own."
+    }
   })
 })
 

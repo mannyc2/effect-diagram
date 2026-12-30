@@ -46,10 +46,13 @@ export const clean = (raw: string, entity = /#(\w+);/g): string => {
 /** `clean` plus HTML/XML `&nbsp;` / `&#123;` entities (used by `block`). */
 export const cleanXml = (raw: string): string => clean(raw, /(?:&?#|&(?!x?\d))(\w+);/g)
 
-/** Quotes a label for Mermaid: markdown backticks on emphasis, quotes and `#` as entities, and no text as a space, which Mermaid needs. */
+/**
+ * Quotes a label for Mermaid: markdown backticks on emphasis, quotes, `#` and a `\` at the end as entities, and no text
+ * as a space, which Mermaid needs.
+ */
 export const quote = (s: string): string => {
   if (s === "") return "\" \""
-  const t = String.replace(String.replace(s, /#(?=\w+;)/g, "#35;"), /"/g, "#quot;")
+  const t = String.replace(String.replace(String.replace(s, /#(?=\w+;)/g, "#35;"), /"/g, "#quot;"), /\\$/, "#92;")
   return /\*\*|(^|\s)_\S/.test(s) ? `"\`${t}\`"` : `"${String.replace(t, /\n/g, "<br>")}"`
 }
 

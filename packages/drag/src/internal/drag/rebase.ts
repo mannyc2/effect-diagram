@@ -48,7 +48,8 @@ export const regenerated = <M, A>(
     scene,
     root: resolve(nodeOf(spec), keys),
     before: undefined,
-    beforeKeys: []
+    beforeKeys: [],
+    beforeLabel: ""
   }))
 
 /**

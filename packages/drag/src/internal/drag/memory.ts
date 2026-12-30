@@ -301,6 +301,8 @@ export interface Memory<M, A> {
   /** The drop's action so far, when a switch has moved the start; undefined till one has. */
   readonly before: A | undefined
   readonly beforeKeys: ReadonlyArray<string>
+  /** The words of the state a switch last moved the start to; `""` till one has. */
+  readonly beforeLabel: string
   /** Two actions in turn as one (`Target.chain`); absent, the later. */
   readonly chain: ((before: A, after: A) => A) | undefined
   /** The held part's key once an action is drawn (`Target.heldAfter`); absent, the part keeps its key. */

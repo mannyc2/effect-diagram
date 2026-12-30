@@ -85,6 +85,7 @@ const fresh = () =>
     solver: Services.levenbergMarquardt,
     before: undefined,
     beforeKeys: [],
+    beforeLabel: "",
     chain: target.chain,
     heldAfter: target.heldAfter
   })

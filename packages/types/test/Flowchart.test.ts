@@ -41,6 +41,32 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
     () => laws.verifyCorpusEffect([...docs, ...real], "flowchart", 116)
   )
 
+  it.effect("wraps a label down the page by the look's own wrap: at 10 em by the standard 14, and wider when it says so", () =>
+    Effect.gen(function*() {
+      const flow = (wrap?: number): Flowchart => ({
+        nodes: [{ id: "a", label: "Ask again every minute for ten minutes while the customer waits for an answer" }],
+        edges: [],
+        layout: { direction: "TB" },
+        ...(wrap === undefined ? {} : { look: { metrics: { label: { wrap } } } })
+      })
+      const linesAt = (wrap?: number) =>
+        Effect.map(draw(flow(wrap)), ({ scene }) => {
+          const label = Array.filter(marks(scene, "nodes/a"), isText)[0]
+          return { lines: label?.lines.length ?? 0, widest: Array.reduce(label?.widths ?? [], 0, Number.max) }
+        })
+      const standard = yield* linesAt()
+      expect(yield* linesAt(14)).toEqual(standard)
+      // 10 em of 14 px, then twice that.
+      expect(standard.widest).toBeLessThanOrEqual(140)
+      const wide = yield* linesAt(28)
+      expect(wide.widest).toBeGreaterThan(140)
+      expect(wide.widest).toBeLessThanOrEqual(280)
+      expect(wide.lines).toBeLessThan(standard.lines)
+      // A narrow wrap is taken as it is: 10 em is 10 em, and 6 is 6.
+      expect(yield* linesAt(10)).toEqual(standard)
+      expect((yield* linesAt(6)).widest).toBeLessThanOrEqual(84)
+    }))
+
   it("reads shapes by bracket, by name and by alias, and the seven beyond Mermaid's table", () => {
     const m = read(`flowchart LR
   a{{six}} --> b[(db)] --> c@{ shape: folder, label: "Files" } --> d@{ shape: docs } --> e@{ shape: cloud }

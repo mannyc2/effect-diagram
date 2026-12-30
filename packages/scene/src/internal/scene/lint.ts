@@ -2,8 +2,9 @@
  * A scene checked as drawn, every group, pose and the camera applied: text over text, over lines or over another
  * part's shape (`overlapsOf`, which every draw reports); the lint (ids used twice, groups that loop or are missing,
  * see-through groups drawn in pieces, pictures, effects and colours no writer draws, marks not finite or outside, small
- * text and targets, text outside the safe area, text contrast). No Schema and no Effect. Given a sink that takes `Observe.WIDE`, each tells what it checked and found
- * in one wide event (`scene/overlaps`, `scene/lint`), timed by the sink's clock.
+ * text and targets, text outside the safe area, text contrast). No Schema and no Effect. Given a sink that takes
+ * `Observe.WIDE`, each tells what it checked and found in one wide event (`scene/overlaps`, `scene/lint`), timed by the
+ * sink's clock.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -298,6 +299,10 @@ const coloursLint = ({ drawn: { defs, finish, palette }, out }: Checked) => {
     for (const property of ["fill", "stroke"] as const) {
       const colour = m.paint?.[property]
       if (colour !== undefined) say(placeOf(m), `${m.id}'s ${property}`, colour, names)
+    }
+    const pieces = isText(m) ? Array.flatten(m.pieces ?? []) : []
+    for (const colour of Array.dedupe(Array.flatMap(pieces, (piece) => Array.fromNullishOr(piece.fill)))) {
+      if (colour !== m.paint?.fill) say(placeOf(m), `${m.id}'s fill`, colour, names)
     }
   }
 }

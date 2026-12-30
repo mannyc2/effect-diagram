@@ -4,7 +4,8 @@
  * through `update` (`Story.fromLog`) checks that `update` reads nothing but the Model, the props, the message and the
  * board as read. v1's view read the board's facts from a `ChangedBoard` message its own stream made; this one reads
  * them from the board's `UiAtom` (spec 04 §3.3), so each change is a `shared` step. The words are the board's since M2:
- * it says them (`../board/voice.test.ts`), and the view says each announcement it hears (`Heard`, a `shared` step too).
+ * it says them (`packages/board/test/voice.test.ts`), and the view says each announcement it hears (`Heard`, a
+ * `shared` step too).
  */
 import { assert, describe, it } from "@effect/vitest"
 import type * as A11y from "effect-diagram/A11y"
@@ -112,7 +113,7 @@ describe("BoardView's update, in Stories", () => {
 
   // The view read a drop's end off its state till M2: a drag that ended a version on had landed, it read, so a drop
   // the page refused after another edit landed meanwhile was said dropped. The board says it now, from what it landed
-  // (`../board/voice.test.ts`).
+  // (`../board/dropEnd.test.ts`).
   it.effect("says a drop's end as the board says it, whatever version the state it reads stands at", () =>
     run(Effect.gen(function*() {
       const { adapter, seen } = yield* kanbanBoard()

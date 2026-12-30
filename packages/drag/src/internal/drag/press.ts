@@ -25,7 +25,8 @@ import { isDropTarget, isFixed, isPointTarget, isSwitch, isVary } from "./tags.t
 
 /** What a memory is built from: a drag's own goes on into its next start, `pointer` where that is pressed. */
 export type Start<M, A> =
-  & Pick<Memory<M, A>, "model" | "scene" | "part" | "pointer" | "t" | "root" | "before" | "beforeKeys">
+  & Pick<Memory<M, A>, "model" | "scene" | "part" | "pointer" | "t" | "root">
+  & Pick<Memory<M, A>, "before" | "beforeKeys" | "beforeLabel">
   & Pick<Memory<M, A>, "check" | "keep" | "grab" | "feel" | "solver" | "chain" | "heldAfter">
   & { /** The drag's press's; absent, this press's own. */ readonly offset?: Memory<M, A>["offset"] | undefined }
 

@@ -5,7 +5,7 @@
  * said where the version had moved, so this drop, refused, was said dropped. Driven through `TestSession`, the
  * TestClock from 0, the page's announcer the test's recorder, a window (`A11y.WINDOW_MS`) a key.
  *
- * Worked by hand on the board of the sequence A, B and C, 640 px wide (`keyGrabs.test.ts`, `voice.test.ts`):
+ * Worked by hand on the board of the sequence A, B and C, 640 px wide (`keyGrabs.test.ts`):
  *
  * - One (A to B) selected at 0: "one selected. Space picks it up." At 250 Space picks it up by its body: "Holding one.
  *   Arrow keys choose a place, Space drops, Escape cancels." At 500 ArrowDown shows the place before three, "Put one

@@ -15,6 +15,7 @@ import { TestTextMetrics } from "@effect-diagram/testing/testing/text"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 
 const px = (minimum: number, maximum: number) =>
@@ -84,13 +85,16 @@ export const drawing = (model: Model, attempt: Diagram.DrawAttempt): Scene.Scene
     Part.keyed(model, { key: "links", id: "id", ends: ["from", "to"] }),
     ([key], i): Array<Scene.Mark> => {
       const part = `links/${key}`
-      const [a, b] = [placed.get(model.links?.[i]?.from ?? ""), placed.get(model.links?.[i]?.to ?? "")]
+      const a = placed.get(model.links?.[i]?.from ?? "")
+      const b = placed.get(model.links?.[i]?.to ?? "")
       if (a === undefined || b === undefined) {
         lost.push(omitted(part, `${key} has no end`))
         return []
       }
-      const [x, y] = [a.x + a.width / 2, a.y + a.height / 2]
-      const [u, v] = [b.x + b.width / 2, b.y + b.height / 2]
+      const x = a.x + a.width / 2
+      const y = a.y + a.height / 2
+      const u = b.x + b.width / 2
+      const v = b.y + b.height / 2
       const outline = Scene.cubicOutline([{ points: [x, y, x, y, u, v, u, v], closed: false }])
       return [{ _tag: "Path", id: part, role: "edge", part, outline, paint: { fill: "none", stroke: "edge" } }]
     }
@@ -98,20 +102,20 @@ export const drawing = (model: Model, attempt: Diagram.DrawAttempt): Scene.Scene
   const groups = Array.flatMap(model.groups ?? [], ({ id }): Array<Scene.Mark> => {
     const part = `groups/${id}`
     const own = Array.flatMap(model.nodes, (node, i) => (node.in === id ? [boxOf(node, i)] : []))
-    if (own.length === 0) {
+    if (!Array.isReadonlyArrayNonEmpty(own)) {
       lost.push(omitted(part, `${id} holds nothing`))
       return []
     }
-    const x = Math.min(...Array.map(own, (b) => b.x))
-    const y = Math.min(...Array.map(own, (b) => b.y))
-    const width = Math.max(...Array.map(own, (b) => b.x + b.width)) - x
-    const height = Math.max(...Array.map(own, (b) => b.y + b.height)) - y
+    const x = Array.min(Array.map(own, (b) => b.x), Order.Number)
+    const y = Array.min(Array.map(own, (b) => b.y), Order.Number)
+    const width = Array.max(Array.map(own, (b) => b.x + b.width), Order.Number) - x
+    const height = Array.max(Array.map(own, (b) => b.y + b.height), Order.Number) - y
     return [{ _tag: "Rect", id: part, role: "group", part, x, y, width, height, paint: { fill: "subtle" } }]
   })
   const ends = [...placed.values()]
   const base = Scene.empty(
-    Math.max(0, ...Array.map(ends, (b) => b.x + b.width)),
-    Math.max(0, ...Array.map(ends, (b) => b.y + b.height))
+    Array.reduce(ends, 0, (far, b) => Math.max(far, b.x + b.width)),
+    Array.reduce(ends, 0, (far, b) => Math.max(far, b.y + b.height))
   )
   return {
     ...base,

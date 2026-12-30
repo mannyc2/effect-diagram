@@ -160,7 +160,7 @@ describe("corpus", () => {
   it.effect("holds of texts that read, write, read back and draw", () =>
     Testing.corpus(form({}), [AB, { name: "one", text: "boxes a" }]))
 
-  const problem = (code: string, severity: "error" | "warning" | "info"): Problem.Problem => ({
+  const problem = (code: Problem.Problem["code"], severity: "error" | "warning" | "info"): Problem.Problem => ({
     code,
     severity,
     at: "/nodes/a",

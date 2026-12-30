@@ -2,6 +2,8 @@
  * The laws of a drawing, each on a type that keeps it and on one that breaks just it: a drawing is total (`drawTotal`),
  * it fits and loses nothing without a word (`fitSound`), and it is drawn the same from its own scene (`nearStill`).
  */
+import type * as Part from "@effect-diagram/doc/Part"
+import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Testing from "@effect-diagram/testing/testing"
@@ -20,8 +22,10 @@ const LABELLED: Model = { nodes: [{ id: "a", label: "Hi" }] }
 const total = (fault: Fault, options?: Testing.LawOptions) =>
   Effect.flip(Testing.drawTotal(faulty(fault), { models: [ONE], ...options }))
 
+type Code = Problem.Problem["code"]
+
 /** A scene that raises a problem of its own. */
-const raising = (code: string, severity: "error" | "warning" | "info", at: string): Fault => (scene) => ({
+const raising = (code: Code, severity: "error" | "warning" | "info", at: string): Fault => (scene) => ({
   ...scene,
   layout: [...scene.layout, { code, severity, at, message: "said so" }]
 })
@@ -197,13 +201,17 @@ describe("fitSound", () => {
       expect(later.counterexample).toEqual({ model: TWO, width: 700 })
     })))
 
-  const saying = (at: string, code: string): Fault => (scene, model, attempt) =>
+  const saying = (at: string, code: Code): Fault => (scene, model, attempt) =>
     raising(code, "warning", at)(without("b")(scene, model, attempt), model, attempt)
   it.effect("allows a part left out that is reported omitted", () => measured(fit(saying("/nodes/b", "omitted"), TWO)))
-  for (const [name, at, code] of [["another part", "/nodes/a", "omitted"], ["another code", "/nodes/b", "clash"]]) {
+  const others: ReadonlyArray<readonly [string, string, Code]> = [
+    ["another part", "/nodes/a", "omitted"],
+    ["another code", "/nodes/b", "clash"]
+  ]
+  for (const [name, at, code] of others) {
     it.effect(`fails on a part left out where ${name} is reported`, () =>
       measured(Effect.gen(function*() {
-        const broke = yield* Effect.flip(fit(saying(`${at}`, `${code}`), TWO))
+        const broke = yield* Effect.flip(fit(saying(at, code), TWO))
         expect(broke.message).toBe("nodes/b is neither drawn nor reported omitted")
       })))
   }
@@ -224,7 +232,7 @@ describe("fitSound", () => {
     })))
 
   describe("with parts the model's own look hides", () => {
-    const hiding = (when: { readonly ids?: ReadonlyArray<string>; readonly role?: string }): Model => ({
+    const hiding = (when: Part.Select): Model => ({
       ...TWO,
       look: { rules: [{ when, set: { hidden: true } }] }
     })

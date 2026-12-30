@@ -3,17 +3,22 @@
  * and say so; a drawing that says nothing is held to where its boxes are, which the model says, so how far each is out
  * is worked out by hand.
  */
+import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Testing from "@effect-diagram/testing/testing"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as String from "effect/String"
 import { Boxes, boxesOf, type Fault, faulty, measured, type Model, options } from "./boxes.ts"
 
 type Rules = ReadonlyArray<Layout.Rule>
 type Node = Model["nodes"][number]
+type Code = Problem.Problem["code"]
+
+const isNudge = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>().$is("Nudge")
 
 const hasOwn = (model: Model) => (model.layout?.rules ?? []).length > 0
 /** The scene without a word on its rules of a kind (any unless given). */
@@ -177,9 +182,9 @@ describe("a rule", () => {
       expect(yield* said(own(LOW, [spread, align]))).toBe("rule 1, Align on y, is 40.0 px out, not reported")
     })))
 
-  const reporting = (code: string, at: string): Fault => (scene, model) =>
+  const reporting = (code: Code, at: string): Fault => (scene, model) =>
     hasOwn(model) ? { ...scene, layout: [{ code, severity: "warning", at, message: "not so" }] } : scene
-  const reports: ReadonlyArray<readonly [string, string, string]> = [
+  const reports: ReadonlyArray<readonly [string, Code, string]> = [
     ["unhonored", "unhonored", "/layout/rules/1"],
     ["unmet", "unmet", "/layout/rules/1"],
     ["in a clash", "clash", "/layout/rules/1"],
@@ -190,7 +195,7 @@ describe("a rule", () => {
     it.effect(`holds where it is reported ${name}`, () => measured(own(LOW, [spread, align], {}, reporting(code, at))))
   }
 
-  const elsewhere: ReadonlyArray<readonly [string, string, string]> = [
+  const elsewhere: ReadonlyArray<readonly [string, Code, string]> = [
     ["another rule is reported", "unhonored", "/layout/rules/0"],
     ["a rule whose number begins as its does is reported", "unhonored", "/layout/rules/10"],
     ["something else is said of it", "low-contrast", "/layout/rules/1"]
@@ -246,7 +251,7 @@ describe("the rules the law gives a model", () => {
   describe("a Nudge of the first box it says nothing of", () => {
     /** The boxes of a row of three, changed once the rules hold a nudge. */
     const nudged = (change: (scene: Scene.Scene) => Scene.Scene): Fault => (scene, _, attempt) =>
-      Array.some(attempt.settings.rules ?? [], (r) => r._tag === "Nudge") ? hushed(change(scene)) : scene
+      Array.some(attempt.settings.rules ?? [], isNudge) ? hushed(change(scene)) : scene
     const ROW: Model = { nodes: [{ id: "a" }, { id: "b" }, { id: "c" }], links: [{ from: "a", to: "b" }] }
     const LEAVES = "rule 0, Nudge, leaves nodes/a where it was, not reported"
     const by = (dx: number, dy: number, parts: ReadonlyArray<string>, wider = 0) => (scene: Scene.Scene) =>

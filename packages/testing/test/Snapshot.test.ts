@@ -127,8 +127,8 @@ describe("a mark's line", () => {
       "p Path 0 0.5 1 0 2 0 3 4.3 z 0 0.5 1 0 2 0 3 4.3 evenodd fill=none"
     ],
     [
-      "an icon, in the colour of small words where the scene has it",
-      { _tag: "Icon", id: "c", role: "icon", x: 3, y: 4, size: 16, name: "db" },
+      "an icon, with no colour where the scene names none for small words",
+      { _tag: "Icon", id: "c", role: "decoration", x: 3, y: 4, size: 16, name: "db" },
       "c Icon 3 4 16 db"
     ],
     ["a picture", image({}), "i Image 1 2 30 10 cover \"a.png\" fill=none"],

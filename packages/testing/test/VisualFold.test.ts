@@ -1,6 +1,7 @@
 /**
- * A visual as JSON and back (`fold`, `unfold`): what is read back draws the same and writes the same JSON, and what
- * cannot be read is refused by name. And the law that no drawing gives one id to two of its marks (`idsOnce`).
+ * A visual as JSON and back (`fold`, `unfold`): what is read back draws the same and writes the same, which is JSON that
+ * says the same, whatever the order of its keys; and what cannot be read is refused by name. And the law that no drawing
+ * gives one id to two of its marks (`idsOnce`).
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
@@ -10,9 +11,12 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import { measured } from "./boxes.ts"
 
 const { fold, unfold } = Testing.DiagramLaws
+/** What a JSON text says. */
+const readJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
 
 const box = (id: string, width: number, height: number): Scene.Scene => ({
   ...Scene.empty(width, height),
@@ -62,8 +66,9 @@ describe("a visual read back from its JSON", () => {
     it.effect(`draws and writes the same: ${name}`, () =>
       measured(Effect.gen(function*() {
         const back = Result.getOrThrow(unfold(fold(visual), SHELF))
-        expect(fold(back)).toBe(fold(visual))
-        const [was, now] = [yield* Visual.prepare(visual), yield* Visual.prepare(back)]
+        expect(yield* readJson(fold(back))).toEqual(yield* readJson(fold(visual)))
+        const was = yield* Visual.prepare(visual)
+        const now = yield* Visual.prepare(back)
         expect(now.scene).toEqual(was.scene)
         for (const key of ["nodes/a", "nodes/b", "other"]) expect(now.boxOf(key), key).toEqual(was.boxOf(key))
         expect(Visual.audit(back)).toEqual(Visual.audit(visual))

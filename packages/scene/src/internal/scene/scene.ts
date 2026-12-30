@@ -169,8 +169,9 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
     wears(m.paint?.effect)
   })
   Array.forEach(scene.groups ?? [], (g) => wears(g.effect))
-  // A finish may name the look's own colours too, which no mark need name.
+  // A finish may name the look's own colours too, which no mark need name, and paints what a mark says it is made of.
   if (look.finish !== undefined) {
+    Array.forEach(scene.marks, (m) => add(m.made?.of))
     Array.forEach(coloursIn(look.finish), ([, colour]) => add(colour))
     Array.forEach(coloursOf(look.finish.defs ?? {}), add)
   }

@@ -274,7 +274,11 @@ const boxed = ({ attempt, s }: Chart, { box, branch, depth, head, kids, n }: Cel
   const paint = { fill, stroke: own.stroke ?? (head > 0 ? "border" : "none"), strokeWidth: s.m.stroke.border }
   const role = kids.length > 0 ? "group" : "node"
   s.put(part, [x + w / 2, y + h / 2])
-  s.rect(part, "", box, paint, { role, radius: Math.min(4, Math.min(w, h) / 4) })
+  // A leaf is its branch's category, which its wash no longer says: for a look's finish to paint.
+  const made = kids.length === 0 && own.fill === undefined
+    ? { of: `categorical.${branch % Math.max(1, categorical.length)}` }
+    : undefined
+  s.rect(part, "", box, paint, { role, radius: Math.min(4, Math.min(w, h) / 4), ...(made && { made }) })
 }
 
 /** A cell's words in its box, in this colour unless its own: its name, cut short or not, and its value or none. */

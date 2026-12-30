@@ -1,0 +1,18 @@
+{
+  "name": "@effect-diagram/example-styles",
+  "private": true,
+  "type": "module",
+  "description": "Four styles as plain data (a flat poster, an engraving, a blueprint, a two-ink print), a truck and a mule to draw in them, and eight short programs that use them on effect-diagram's public API.",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    "./looks": "./src/looks.ts",
+    "./looks/*": "./src/looks/*.ts",
+    "./cast": "./src/cast.ts",
+    "./forms": "./src/forms.ts"
+  },
+  "dependencies": {
+    "effect": "4.2.2",
+    "effect-diagram": "workspace:*"
+  }
+}

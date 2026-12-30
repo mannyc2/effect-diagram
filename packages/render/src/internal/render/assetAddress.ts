@@ -129,7 +129,10 @@ const BLOCKED_V6: ReadonlyArray<readonly [string, number]> = [
   ["2001:10::", 28], // ORCHID
   ["2001:20::", 28], // ORCHIDv2
   ["2001:db8::", 32], // documentation
+  ["3fff::", 20], // documentation
+  ["5f00::", 16], // segment routing (SRv6), within one network
   ["fc00::", 7], // unique-local
+  ["fe00::", 9], // reserved
   ["fe80::", 10], // link-local
   ["fec0::", 10], // site-local
   ["ff00::", 8] // multicast

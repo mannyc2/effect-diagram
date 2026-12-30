@@ -44,7 +44,22 @@ describe("Assets.isPublicAddress, by range", () => {
       "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
       "2001:db9::"
     ],
+    [
+      "documentation, 3fff",
+      "3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+      "3fff::",
+      "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff",
+      "3fff:1000::"
+    ],
+    [
+      "segment routing",
+      "5eff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+      "5f00::",
+      "5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+      "5f01::"
+    ],
     ["unique-local", undefined, "fc00::", "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined],
+    ["reserved, IPv6", undefined, "fe00::", "fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined],
     ["link-local, IPv6", undefined, "fe80::", "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined],
     ["site-local", undefined, "fec0::", "feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined],
     ["multicast, IPv6", undefined, "ff00::", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", undefined]

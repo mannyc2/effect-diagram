@@ -94,38 +94,6 @@ layer(live)("Agent", (it) => {
       expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
 
-  it.effect("guide ranks a need by meaningful rare words rather than stop words, including 2-char names like er/c4", () =>
-    Effect.gen(function*() {
-      const pkce = yield* Agent.guide({
-        need: "Messages between the client and the token endpoint: where the code verifier travels"
-      })
-      expect(isTypes(pkce) && pkce.types[0]?.type).toBe("sequence")
-      const er = yield* Agent.guide({ need: "er" })
-      expect(isTypes(er) && er.types[0]?.type).toBe("er")
-      const c4 = yield* Agent.guide({ need: "c4" })
-      expect(isTypes(c4) && c4.types[0]?.type).toBe("c4")
-      // Words that say nothing move nothing.
-      const glue = yield* Agent.guide({ need: "the and with that from to be or" })
-      const all = yield* Agent.guide({})
-      expect(isTypes(glue) && glue.types).toEqual(isTypes(all) && all.types)
-      // A need that no type is for: words it shares by chance choose none, and every type is there to read.
-      const plans = yield* Agent.guide({ need: "compare three pricing plans" })
-      expect(plans.advice).toMatch(/^The first share the most words with the need, which is no choice yet/)
-      expect(isTypes(plans) && plans.types.length).toBe(isTypes(all) && all.types.length)
-      // One date or many, and a word that the type's other sentence has too.
-      for (
-        const [need, type] of [
-          ["a plan with a date for each task", "gantt"],
-          ["project plan with dates", "gantt"],
-          ["share of a budget", "pie"],
-          ["the steps of a refund", "flowchart"]
-        ] as const
-      ) {
-        const found = yield* Agent.guide({ need })
-        expect([need, isTypes(found) && found.types[0]?.type]).toEqual([need, type])
-      }
-    }).pipe(Effect.provide(Types.layer)))
-
   it.effect("check reads the line form, Mermaid, JSON and refs; mistakes are problems with fixes", () =>
     Effect.gen(function*() {
       const verbs = yield* client
@@ -281,6 +249,42 @@ layer(live)("Agent", (it) => {
       const salvaged = yield* verbs.diff({ before: BAD, after: example })
       expect(Array.some(salvaged.problems, (p) => p.code === "dangling-ref")).toBe(true)
     }))
+})
+
+describe("Agent.guide", () => {
+  it.effect("guide ranks a need by meaningful rare words rather than stop words, including 2-char names like er/c4", () =>
+    Effect.gen(function*() {
+      const pkce = yield* Agent.guide({
+        need: "Messages between the client and the token endpoint: where the code verifier travels"
+      })
+      expect(isTypes(pkce) && pkce.types[0]?.type).toBe("sequence")
+      const er = yield* Agent.guide({ need: "er" })
+      expect(isTypes(er) && er.types[0]?.type).toBe("er")
+      const c4 = yield* Agent.guide({ need: "c4" })
+      expect(isTypes(c4) && c4.types[0]?.type).toBe("c4")
+      // Words that say nothing move nothing.
+      const glue = yield* Agent.guide({ need: "the and with that from to be or" })
+      const all = yield* Agent.guide({})
+      expect(isTypes(glue) && glue.types).toEqual(isTypes(all) && all.types)
+      // A need that no type is for: words it shares by chance choose none, and every type is there to read.
+      const plans = yield* Agent.guide({ need: "compare three pricing plans" })
+      expect(plans.advice).toMatch(
+        /^Those that share words with the need, if any do, come first, which is no choice yet/
+      )
+      expect(isTypes(plans) && plans.types.length).toBe(isTypes(all) && all.types.length)
+      // One date or many, and a word that the type's other sentence has too.
+      for (
+        const [need, type] of [
+          ["a plan with a date for each task", "gantt"],
+          ["project plan with dates", "gantt"],
+          ["share of a budget", "pie"],
+          ["the steps of a refund", "flowchart"]
+        ] as const
+      ) {
+        const found = yield* Agent.guide({ need })
+        expect([need, isTypes(found) && found.types[0]?.type]).toEqual([need, type])
+      }
+    }).pipe(Effect.provide(Types.layer)))
 })
 
 describe("Agent.skill and Agent.refs hardening (S10, S12)", () => {

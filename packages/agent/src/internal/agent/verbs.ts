@@ -176,9 +176,9 @@ export const guide = /*#__PURE__*/ verb({
       _tag: "Types",
       types: Array.sortWith(types, score, Order.flip(Order.Number)),
       advice:
-        "The first share the most words with the need, which is no choice yet: go by what each is for. Where none " +
-        "fits, no diagram is an answer: prose or a table may say it better, and in code effect-diagram/Visual draws a " +
-        "graphic of your own."
+        "Those that share words with the need, if any do, come first, which is no choice yet: go by what each is for. " +
+        "Where none fits, no diagram is an answer: prose or a table may say it better, and in code " +
+        "effect-diagram/Visual draws a graphic of your own."
     }
   })
 })

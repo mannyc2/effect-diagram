@@ -12,7 +12,7 @@ export default Example.make({
     at: "7501d5c2"
   },
   story:
-    "guide picks a type, the agent writes the diagram, check returns problems with fixes, edit applies one, draw returns a PNG to look at.",
+    "guide says what each type is for, the agent picks one and writes the diagram, check returns problems with fixes, edit applies one, draw returns a PNG to look at.",
   format: "mermaid",
   text: `agentflow-beta
   need["A need"]@{ shape: input }

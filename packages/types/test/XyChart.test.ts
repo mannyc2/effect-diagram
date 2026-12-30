@@ -46,6 +46,33 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       for (const options of [{}, { models }]) yield* laws.verifyEffect(options)
     }))
 
+  it.effect("columns stay in order, each with a width, where a gap or an axis label is as wide as the chart", () =>
+    Effect.gen(function*() {
+      const series: XyChart["series"] = [{ kind: "bar" }, { kind: "line" }]
+      const rows = [{ label: "a", values: [1, 2] }, { label: "b", values: [2, 1] }, { label: "c", values: [3, 3] }]
+      const gap: XyChart = {
+        series,
+        rows,
+        layout: { engine: "columns", rules: [{ _tag: "Gap", from: "b", to: "c", axis: "x", min: 900 }] }
+      }
+      // The label of -10⁹⁰, written out, is 730 px wide: more than the chart had left for its plot.
+      const label: XyChart = {
+        series,
+        rows: [{ label: "a", values: [-1e90, 1] }, { label: "b", values: [1, 1] }, { label: "c", values: [1, 1] }],
+        layout: { engine: "columns" }
+      }
+      for (const [model, apart] of [[gap, 900], [label, 0]] as const) {
+        const { scene } = yield* draw(model)
+        const bars = Array.map(["a", "b", "c"], (row) => box(scene, `rows/${row}#0`))
+        const [a = 0, b = 0, c = 0] = Array.map(bars, (bar) => bar.x + bar.width / 2)
+        // They were of what was left, less than nothing: 47 px wide to the left, each before the one it follows.
+        for (const bar of bars) expect(bar.width).toBeGreaterThan(2)
+        expect(b).toBeGreaterThan(a)
+        expect(c - b - (b - a)).toBeCloseTo(apart)
+        expect(Math.max(...Array.map(bars, (bar) => bar.x + bar.width))).toBeLessThan(scene.width)
+      }
+    }))
+
   it.effect("the corpus law holds on Mermaid's eight examples", () => laws.verifyCorpusEffect(docs, "xychart", 8))
 
   it("reads both headers, the orientation, axes, series with titles and point labels, and gaps", () => {

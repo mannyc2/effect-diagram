@@ -52,13 +52,17 @@ export const guide: Guide = {
             "- **Wrappers** are piped, or take the visual first: `Visual.pad(visual, 24)` and " +
             "`visual.pipe(Visual.pad(24))` are the same.\n" +
             "- **`withBackdrop`** draws a visual behind another. A `rect` with no `width` or `height` takes the size " +
-            "of what it backs; with `width` or `minHeight` it sets the size of both.\n" +
+            "of what it backs; with `width` or `minHeight` it sets the size of both. One with no `fill` and no `stroke` is " +
+            "a box all the same, a `surface` with a `border`: for empty room use `pad`, one side of it with " +
+            "`Visual.pad({ left: 24 })`.\n" +
             "- **Refs.** `Visual.ref(\"build\")` names a visual, and `Visual.bind(ref)` says which. A ref has " +
-            "anchors: `.left`, `.right`, `.top`, `.bottom`, `.center`. `Visual.Anchor.offset(anchor, dx, dy)` moves " +
+            "anchors: `.left`, `.right`, `.top`, `.bottom`, `.center`, and its corners, `.topLeft` to `.bottomRight`. `Visual.Anchor.offset(anchor, dx, dy)` moves " +
             "one, `Anchor.lerp` takes a point between two, and `Anchor.hv(a, b)` is level with `a` and over or under `b`.\n" +
             "- **Overlays** go in `Visual.withOverlay([...])`: `connect(from, to, { label, arrow, stroke })` and " +
             "`callout(target, content, { anchor })`. They take no room in the row. A line is `route: \"curved\"` " +
-            "unless you say `\"straight\"` or `\"orthogonal\"`, and its label sits at `labelPos`, 0 to 1 along it.\n" +
+            "unless you say `\"straight\"` or `\"orthogonal\"`, and its label sits at `labelPos`, 0 to 1 along it. " +
+            "`arrow: \"none\"` leaves the head out, `dash: [4, 3]` breaks it, and `snapTo: \"exact\"` ends it at the " +
+            "anchor itself and not at the outline.\n" +
             "- **Relations** go in `Visual.withRelations([...])`: `surround(refs, { padding, radius, label })`, " +
             "`align(axis, refs)` and `distribute(axis, refs, options)`."
         ),

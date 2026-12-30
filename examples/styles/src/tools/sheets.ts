@@ -9,6 +9,7 @@ import * as Shape from "effect-diagram/Shape"
 import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 
 /** A type's guide example, as drawn in the look around it. */
@@ -48,7 +49,7 @@ interface Row {
 const stand = (rows: ReadonlyArray<Row>, { scene, type }: Example): ReadonlyArray<Row> => {
   const scale = Math.min(1, (WIDTH - 2 * GAP) / scene.width)
   const width = scene.width * scale
-  const at = rows.findIndex((row) => row.end + width + GAP <= WIDTH)
+  const at = Option.getOrElse(Array.findFirstIndex(rows, (row) => row.end + width + GAP <= WIDTH), () => -1)
   const row = rows[at] ?? { height: scene.height * scale, end: GAP, stood: [] }
   const longer = { ...row, end: row.end + width + GAP, stood: [...row.stood, { type, scene, x: row.end, scale }] }
   return at < 0 ? [...rows, longer] : Array.map(rows, (r, i) => (i === at ? longer : r))

@@ -9,6 +9,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as String from "effect/String"
 import { apply } from "../geometry/affine.ts"
 import { isText } from "./guards.ts"
 import * as Ids from "./ids.ts"
@@ -104,8 +105,9 @@ const keptDefs = ({ defs = {}, groups = [], marks }: Scene, gone: ReadonlySet<st
       Array.flatMap(paints, (p: Paint | undefined) => [p?.fill, p?.stroke, ...Array.ensure(p?.effect ?? [])])
     )
   }
-  const [went, stay] = [named(true), named(false)]
-  const kept = (_: unknown, name: string) => !name.includes("#") || !went.has(name) || stay.has(name)
+  const went = named(true)
+  const stay = named(false)
+  const kept = (_: unknown, name: string) => !String.includes("#")(name) || !went.has(name) || stay.has(name)
   return {
     ...(defs.fills && { fills: Record.filter(defs.fills, kept) }),
     ...(defs.effects && { effects: Record.filter(defs.effects, kept) })

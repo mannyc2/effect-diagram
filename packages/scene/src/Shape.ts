@@ -28,6 +28,7 @@
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Geometry from "./Geometry.ts"
 import * as Look from "./Look.ts"
 import * as Pen from "./Pen.ts"
@@ -178,7 +179,12 @@ const brushOf = <Material extends string>(
           "border"
         ),
       tone: (name, form, share) =>
-        surface(name, form, { tone: share }, `sequential.${1 + Math.round(Math.min(1, Math.max(0, share)) * 4)}`),
+        surface(
+          name,
+          form,
+          { tone: share },
+          `sequential.${1 + Math.round(Number.clamp(share, { minimum: 0, maximum: 1 }) * 4)}`
+        ),
       print: (name, form) => surface(name, form, undefined, "text"),
       line: (name, form, { dash, of, weight = "plain" } = {}) =>
         sheet.path(
@@ -262,7 +268,8 @@ export const drawn = <Material extends string = string>(
     brushOf(sheets[0], "", look, measure),
     brushOf(sheets[1].group({ id: "over", space: "viewport" }), "over", look, measure)
   )
-  const [under, over] = [sheets[0].drawn(), sheets[1].drawn()]
+  const under = sheets[0].drawn()
+  const over = sheets[1].drawn()
   const all = { marks: [...under.marks, ...over.marks], groups: [...under.groups, ...over.groups] }
   return Scene.repaint(Scene.modify({ ...Scene.empty(width, height), type: "shapes", title }, () => all), look)
 }

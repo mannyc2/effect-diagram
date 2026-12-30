@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import { measure } from "./fixtures.ts"
 
 const sky: Scene.FillDef = { _tag: "LinearGradient", angle: 0, stops: [{ offset: 0, color: "#ff0000" }] }
@@ -43,7 +44,7 @@ describe("Scene.place", () => {
     expect(seen(both, "a")).toEqual([sky, dots, lift])
     expect(seen(both, "guest/a")).toEqual([dusk, dots, glow])
     // `dots` is the same in both, so it stays one; placed again, nothing is named again.
-    expect(Object.keys(both.defs?.fills ?? {})).toHaveLength(3)
+    expect(Record.keys(both.defs?.fills ?? {})).toHaveLength(3)
     expect(Scene.place(both, painted(dusk, glow), { id: "guest" }).defs).toEqual(both.defs)
     // Placed again with other paint, what only it had goes: a film that changes a guest gathers nothing.
     const again = Scene.place(both, painted(sun, lift), { id: "guest" })

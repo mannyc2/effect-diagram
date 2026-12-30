@@ -3,6 +3,7 @@ import * as Look from "effect-diagram/Look"
 import type * as Scene from "effect-diagram/Scene"
 import * as Shape from "effect-diagram/Shape"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import { box, disc } from "../forms.ts"
 import { type Light, lights } from "./lights.ts"
@@ -49,7 +50,7 @@ const cuts: Record<string, Scene.FillDef> = Record.fromEntries(
       }] as const))
 )
 const cut = (tone: number, angle: number): string => {
-  const step = Math.round(Math.min(1, Math.max(0, tone)) * STEPS)
+  const step = Math.round(Number.clamp(tone, { minimum: 0, maximum: 1 }) * STEPS)
   return step === 0 ? "canvas" : step >= STEPS ? "ink" : `cut${angle}/${step}`
 }
 
@@ -75,7 +76,8 @@ export const sky = ({ height, width }: Scene.Size): Scene.Coats => [
 
 /** A stamp's own edge for a scene of this size, a mat with a row of half holes bitten out: `finish: { frame: stamp(size) }`. */
 export const stamp = ({ height, width }: Scene.Size): Scene.Coats => {
-  const [inset, pitch] = [22, 38.5]
+  const inset = 22
+  const pitch = 38.5
   const along = (length: number) => {
     const count = Math.max(1, Math.round((length - 2 * inset) / pitch))
     return Array.makeBy(count, (i) => inset + ((length - 2 * inset) * (i + 0.5)) / count)

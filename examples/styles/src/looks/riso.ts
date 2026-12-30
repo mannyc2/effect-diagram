@@ -2,6 +2,7 @@
 import * as Look from "effect-diagram/Look"
 import type * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import { disc } from "../forms.ts"
 import { type Light, lights } from "./lights.ts"
@@ -44,7 +45,7 @@ const dots = (ink: Ink, angle: number): Record<string, Scene.FillDef> =>
 
 /** One ink's coat, covering a share of the surface: none for none of it, solid once the dots would close up. */
 const print = (ink: Ink, share: number, more: Partial<Scene.Coat> = {}): ReadonlyArray<Scene.Coat> => {
-  const step = Math.round(Math.min(1, Math.max(0, share)) * STEPS)
+  const step = Math.round(Number.clamp(share, { minimum: 0, maximum: 1 }) * STEPS)
   return step === 0 ? [] : [{ name: ink, fill: step >= STEPS - 1 ? ink : `${ink}${step}`, ...more }]
 }
 

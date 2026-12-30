@@ -1,9 +1,10 @@
 /** Path data for the plain forms, so a shape reads as what it is made of. */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 
 type At = readonly [x: number, y: number]
 
-const n = (v: number) => Math.round(v * 100) / 100
+const n = (v: number) => Number.round(v, 2)
 const through = (points: ReadonlyArray<At>) => Array.join(Array.map(points, ([x, y]) => `${n(x)} ${n(y)}`), "L")
 
 /** A box, its corners rounded by `r`. */

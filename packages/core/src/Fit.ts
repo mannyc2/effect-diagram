@@ -207,7 +207,7 @@ const ladderOf = <M>(
   const rank = (f: Form<M>) => named.indexOf(f.name) >>> 0
   // As written, a drawing is tried tighter only where one of the type's forms is.
   const order: ReadonlyArray<Form<M>> = asWritten
-    ? [{ name: "as-written", tight: Array.some(listed, (f) => f.tight !== false) }]
+    ? [{ name: "as-written", tight: Array.every(listed, (f) => f.tight === false) ? false : undefined }]
     : Array.sortWith(listed, rank, Order.Number)
   const wanted = new Map(Array.map(order, (f) => [f, f.settings?.(model, width ?? 0) ?? {}] as const))
   const wants = (f: Form<M>): Layout.Settings => wanted.get(f) ?? {}

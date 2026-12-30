@@ -168,6 +168,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **Every board of a page shows.** One mounted while the page was busy stayed empty, the second of two nearly always, and
   the console said that no `AtomRegistry` was provided. `Layers.browser` holds one now; a page on layers of its own adds
   `AtomRegistry.layer`.
+- A law run on a type whose own Schema code throws says what was thrown. It said "Result adapter can only return schema
+  issues".
+- `Testing.geometry` at a tolerance of 0 takes a part that only touches its box or another part as inside or apart. The
+  rounding of a sum could make it "reaches 0 px outside".
 - **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
   colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
   law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails

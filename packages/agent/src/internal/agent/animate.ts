@@ -181,6 +181,7 @@ const animated = /*#__PURE__*/ Effect.fnUntraced(function*(params: AnimateParams
   const ref = yield* putRef(r.diagram, r.model)
   const kept = Diagram.salvage(r.diagram, r.model, { budget: r.budget })
   const model = encoded(r.diagram, kept.model)
+  // What is animated is what could be kept of the diagram, so what was left out is said here: no drawing finds it.
   const found = [...r.problems, ...kept.problems]
   const made = yield* Effect.result(
     params.story !== undefined

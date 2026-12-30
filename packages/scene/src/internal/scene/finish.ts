@@ -278,8 +278,8 @@ const reader = (given: Finish, palette: Palette) => {
       if (open !== true) return { ...placed, id, paint: own }
       const line = asLine(outlineOf(placed))
       const { height: _h, radius: _r, rx: _rx, ry: _ry, width: _w, x: _x, y: _y, cx: _cx, cy: _cy, ...bare } = placed as
-        & Omit<Scene.Rect, "_tag">
-        & Omit<Scene.Ellipse, "_tag">
+        & Mark
+        & Partial<Omit<Scene.Rect, "_tag"> & Omit<Scene.Ellipse, "_tag">>
       return {
         ...bare,
         _tag: "Path",

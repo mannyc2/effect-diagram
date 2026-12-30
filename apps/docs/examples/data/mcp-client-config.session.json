@@ -9,7 +9,7 @@
     "tools": [
       {
         "name": "guide",
-        "description": "Which diagram type fits a need (no diagram is an answer), or one type's JSON Schema, example and codes."
+        "description": "What each diagram type is for, to choose one for a need (no diagram is an answer), or one type's example, JSON Schema and codes."
       },
       {
         "name": "check",

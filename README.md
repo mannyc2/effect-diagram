@@ -187,7 +187,7 @@ The `effect-diagram` command is the package `effect-diagram-cli`, on Bun. A diag
 
 ```sh
 bun add -d effect-diagram-cli effect                       # or, not installed: bunx -p effect-diagram-cli effect-diagram
-bunx effect-diagram guide --need "the steps of a refund"   # which type fits
+bunx effect-diagram guide --need "the steps of a refund"   # what each type is for
 bunx effect-diagram guide --type flowchart                 # its JSON Schema, an example and its codes
 bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error
 bunx effect-diagram draw flow.mmd --png flow.png           # also --svg, --as scene, parts or words, --width, --widths

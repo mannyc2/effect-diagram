@@ -22,7 +22,7 @@ const words = String.split(question, " ")
 export interface Ghost {
   /** How many words of the question were typed. */
   readonly words: number
-  /** The type ranked first, with its example in the line form; none while no type's words are in the question. */
+  /** The type ranked first, with its example in the line form. */
   readonly type?: string
   readonly example?: string
   /** The problems reading and checking the example found. */
@@ -42,9 +42,9 @@ const types = Diagram.register(Array.map(keys, (k) => codecs[k].diagram))
 export const ghosts = Effect.forEach(Array.map(words, (_, i) => i + 1), (n) =>
   Effect.gen(function*() {
     const need = Array.join(words.slice(0, n), " ")
-    // A ranking names at most three types; when none fits, guide lists them all and says no diagram is an answer.
+    // Every type, those that share the most words first: a guess good enough for a ghost, and no answer.
     const ranked = yield* Agent.guide({ need })
-    const best = isRanking(ranked) && ranked.types.length <= 3 ? ranked.types[0]?.type : undefined
+    const best = isRanking(ranked) ? ranked.types[0]?.type : undefined
     if (best === undefined) return { words: n }
     const guided = yield* Agent.guide({ type: best })
     const example = isTypeGuide(guided) ? guided.example : ""

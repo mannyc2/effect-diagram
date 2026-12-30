@@ -14,6 +14,7 @@ import { activeLeaf, decide, gapOf, matchIdOf, sameActive } from "./match.ts"
 import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown, type VaryMemory } from "./memory.ts"
 import { admission } from "./pace.ts"
 import { paceTo, sameNumbers, showNumbers } from "./solve.ts"
+import { isPointTarget } from "./tags.ts"
 
 type Point = Scene.Point
 
@@ -124,13 +125,19 @@ export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
   glideHeld(m, paid)
 }
 
+/** Where a state draws the grabbed point, as the match has it now; none while that is not known. */
+export const leafCenter = <M, A>(l: Leaf<M, A>): Point | undefined => {
+  const g = l.geom
+  return isPointTarget(g) ? g.eff : g.reach
+}
+
 /** Whether a floating part snaps to its place in the state shown: its grabbed point, where held, within the radius. */
 export const snappedOf = <M, A>(m: Memory<M, A>, s: Shown<M, A>): boolean => {
   const { snap } = s.mods
   if (snap === undefined) return false
   const leaf = activeLeaf(s.active)
-  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined &&
-    hyp(leaf.geom.eff, heldAt(m)) <= snap * m.feel.scale
+  const at = leaf && leafCenter(leaf)
+  return at !== undefined && hyp(at, heldAt(m)) <= snap * m.feel.scale
 }
 
 const sameFar = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>

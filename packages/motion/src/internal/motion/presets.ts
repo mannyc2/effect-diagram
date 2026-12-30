@@ -253,12 +253,13 @@ const envelope = (x: number) => smooth(clamp01(x / 0.2)) * smooth(clamp01((1 - x
 
 /**
  * An emphasis at `x` of a step `duration` ms long, `amount` times its usual size: the pose of its targets and how far
- * every other mark dims (a highlight's).
+ * every other mark dims (a highlight's), by `most` at most.
  */
 export const emphasis = (
   name: Motion.EmphasisName,
   duration: number,
-  amount: number
+  amount: number,
+  most = 0.9
 ): (x: number) => { readonly pose: Scene.Pose; readonly dim: number } => {
   const times = (each: number) => Math.max(1, Math.round(duration / each))
   switch (name) {
@@ -279,7 +280,7 @@ export const emphasis = (
     case "highlight":
       return (x) => {
         const e = envelope(x)
-        return { pose: { scale: 1 + 0.06 * amount * e }, dim: Math.min(0.9, HIGHLIGHT_DIM * amount) * e }
+        return { pose: { scale: 1 + 0.06 * amount * e }, dim: Math.min(most, HIGHLIGHT_DIM * amount) * e }
       }
   }
 }

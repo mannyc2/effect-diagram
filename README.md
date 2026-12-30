@@ -93,6 +93,7 @@ Each has a guide with code the tests run, under `apps/docs/guides` (the docs sit
 leaves its services open, and its entry point, which provides them, is `apps/docs/examples/code/guide-<guide>.ts`.
 The release notes, with every breaking change in one place, open [docs/MIGRATING.md](docs/MIGRATING.md);
 [CHANGELOG.md](CHANGELOG.md) is their short form.
+Styles that go over any drawing, and shapes of your own: [docs/styles.md](docs/styles.md).
 
 ## Entries
 

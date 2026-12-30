@@ -9,6 +9,9 @@ board, a film.
 
 A look still holds the fonts and the sizes a drawing is laid out with. A finish never moves anything.
 
+Four whole styles, a truck and a mule to draw in them, and seven short programs that use them are in
+[`examples/styles`](../examples/styles).
+
 ## A diagram in a style
 
 ```ts

@@ -28,7 +28,8 @@ const WORD: F.As = {
   read: (raw) => K.clean(raw),
   write: (w) => (/^[\p{L}_*][\p{L}\p{N}_.,()[\]*-]*$/u.test(w) ? w : `\`${w}\``)
 }
-const KEY: F.As = { re: "\\b(?:PK|FK|UK)\\b", read: String.toUpperCase, write: globalThis.String }
+/** A key in either case: a list reads its items with no regard to the form's `ignoreCase`. */
+const KEY: F.As = { re: "\\b[PpFfUu][Kk]\\b", read: String.toUpperCase, write: globalThis.String }
 const COMMENT: F.As = /*#__PURE__*/ (() => ({ ...K.LABEL, re: "\"[^\"]*\"" }))()
 /** A relationship's label: a word as it is, any other quoted. */
 const SAID: F.As =

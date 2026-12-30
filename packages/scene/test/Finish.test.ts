@@ -127,6 +127,20 @@ describe("Scene.finished", () => {
     )
   })
 
+  it("draws the line of a ring in the canvas's colour, which would be lost on the sheet", () => {
+    const scene = drawn((pen) => {
+      pen.circle(undefined, "none-or-more", [20, 20, 6], { fill: "canvas", stroke: "edge", strokeWidth: 1.5 })
+      pen.circle(undefined, "merge", [60, 20, 6], { fill: "canvas", stroke: "categorical.0", strokeWidth: 3 })
+    })
+    const out = Scene.finished(scene, { sheet: false })
+    expect(Array.map(out.marks, (m) => [m.id, m.paint?.fill, m.paint?.stroke, m.paint?.strokeWidth])).toEqual([
+      ["none-or-more", "paper", undefined, undefined],
+      ["none-or-more#border", "none", "line", 2],
+      ["merge", "paper", undefined, undefined],
+      ["merge#border", "none", "#aa0000", 4]
+    ])
+  })
+
   it("draws nothing for a mark that only catches a press, and keeps the dash a drawing gives", () => {
     const edged = Look.merge(look, { finish: { surfaces: { surface: [{ fill: "paper", stroke: "line" }] } } })
     const scene = drawn((pen) => {

@@ -8,6 +8,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as Struct from "effect/Struct"
 import * as Color from "../../Color.ts"
 import type * as Look from "../look/lookTypes.ts"
 import { filled, topsAt } from "./ground.ts"
@@ -19,6 +20,8 @@ type Mark = Scene.Mark
 type Finish = Scene.Finish
 type Palette = Scene.Scene["palette"]
 type Coats = ReadonlyArray<Scene.Coat>
+/** A colour in light and in dark. */
+type Hues = readonly [light: string, dark: string]
 
 // ── What a surface is ────────────────────────────────────────────────────────
 
@@ -241,12 +244,14 @@ const reader = (given: Finish, palette: Palette) => {
     const plain = f.surfaces["surface"] ?? []
     // With no list for them, a number and a category keep the look's own colour: alike, they would say nothing.
     const kept = (name: string) => (Record.has(palette, name) ? name : undefined)
-    if (tone !== undefined) return inLight(stepOf(tones, tone) ?? kept(`sequential.${1 + Math.round(tone * 4)}`) ?? plain, lit)
+    if (tone !== undefined) {
+      return inLight(stepOf(tones, tone) ?? kept(`sequential.${1 + Math.round(tone * 4)}`) ?? plain, lit)
+    }
     const own = rowOf(f.surfaces, of) ?? (of === "danger" ? rowOf(f.surfaces, "accent") : undefined)
     if (own !== undefined) return inLight(own, lit)
     if (SERIES.test(of)) return inLight(nthOf(f.series ?? [], of) ?? kept(of) ?? plain, lit)
     if (LINES.has(of)) return [{ fill: lineOf(of).stroke }]
-    // `surface` is what most things are; any other colour of the look's says how much it stands out by how far it is from the canvas.
+    // `surface` is what most things are; any other colour stands out as much as it is far from the canvas.
     const deep = of === "surface" ? undefined : depth(of)
     return inLight((deep === undefined ? undefined : stepOf(tones, deep)) ?? plain, lit)
   }
@@ -260,11 +265,10 @@ const reader = (given: Finish, palette: Palette) => {
     return busy ? undefined : Option.getOrUndefined(Option.map(top, ({ fill = "" }) => both(fill)))
   }
 
-  const reads = (word: string, ground: readonly [string, string]): boolean =>
+  const reads = (word: string, ground: Hues): boolean =>
     Array.every(
-      [false, true],
-      (dark) =>
-        Option.getOrElse(Option.map(Color.ratio(hue(word, dark), ground[dark ? 1 : 0]), (r) => r >= READS), () => true)
+      Array.zip(both(word), ground),
+      ([ink, on]) => Option.getOrElse(Option.map(Color.ratio(ink, on), (r) => r >= READS), () => true)
     )
 
   /**
@@ -277,14 +281,15 @@ const reader = (given: Finish, palette: Palette) => {
     const own = LINES.has(name) ? undefined : telling(name)
     const plain = Array.ensure(soft ? quiet ?? fill : fill) as ReadonlyArray<string>
     const tries = own === undefined ? plain : [own, ...plain]
-    const best = (ground: readonly [string, string]) => Array.findFirst(tries, (c) => reads(c, ground))
-    /** On this ground: the first of its colours that reads, a plate where none does, black or white where it has no plate. */
-    const over = (ground: readonly [string, string] | undefined): { readonly fill: string; readonly plate?: string } => {
-      const read = ground === undefined ? Option.none() : best(ground)
-      if (Option.isSome(read)) return { fill: read.value }
-      if (plate !== undefined) return { fill: Option.getOrElse(best(both(plate)), () => plain[0] ?? f.line.stroke), plate }
-      if (ground === undefined) return { fill: plain[0] ?? f.line.stroke }
-      return { fill: Array.findFirst(["#000000", "#ffffff"], (c) => reads(c, ground)).pipe(Option.getOrElse(() => "#000000")) }
+    const first = plain[0] ?? f.line.stroke
+    const best = (all: ReadonlyArray<string>, ground: Hues) =>
+      Option.getOrUndefined(Array.findFirst(all, (c) => reads(c, ground)))
+    /** The first of its colours that reads on a ground, else a plate, else black or white; as it is on none known. */
+    const over = (ground: Hues | undefined): { readonly fill: string; readonly plate?: string } => {
+      const read = ground && best(tries, ground)
+      if (read !== undefined) return { fill: read }
+      if (plate !== undefined) return { fill: best(tries, both(plate)) ?? first, plate }
+      return { fill: (ground && best(["#000000", "#ffffff"], ground)) ?? first }
     }
     const onSheet = () => over(both(bare ?? clear))
     if (on === undefined || on.of === SHEET) return onSheet()
@@ -297,7 +302,6 @@ const reader = (given: Finish, palette: Palette) => {
     // Nothing laid on it: the words stand on the sheet.
     return Array.some(coats, (c) => filled(c.fill)) ? over(behind(coats)) : onSheet()
   }
-  const both = (name: string) => [hue(name, false), hue(name, true)] as const
 
   /** The width a finish draws a line in: its fine, plain or bold one, by how wide the drawing has it. */
   const widthOf = (width = 1): number => {
@@ -407,10 +411,15 @@ const reader = (given: Finish, palette: Palette) => {
     if (m.made === undefined && !filled(m.paint?.fill) && !filled(m.paint?.stroke)) return laid(m, [{}])
     if (isDrawn(m)) return line(m)
     if (isBack(m)) return laid(m, m.paint?.fill === SHEET ? [{ fill: clear }] : unlined(coatsOf(ownMade(m))))
-    const coats = coatsOf(ownMade(m))
-    const all = laid(m, coats)
+    const { stroke, strokeWidth } = m.paint ?? {}
+    // A ring in the sheet's colour is its line: an ER diagram's "zero or more", a map's dot, a merge in a git graph.
+    if (m.made === undefined && m.paint?.fill === SHEET && filled(stroke)) {
+      const ring = { name: "border", open: true, stroke: lineOf(stroke).stroke, strokeWidth: widthOf(strokeWidth) }
+      return laid(m, [{ fill: clear }, ring])
+    }
+    const all = laid(m, coatsOf(ownMade(m)))
     // A border an author or a type picked out says something: the finish's own line of that colour goes round it.
-    const border = m.made === undefined ? m.paint?.stroke ?? "none" : "none"
+    const border = m.made === undefined ? stroke ?? "none" : "none"
     const picked = border === "grid" ? undefined : telling(border)
     return picked === undefined
       ? all
@@ -547,6 +556,9 @@ export const finished = (scene: Scene.Scene, { sheet = true }: FinishOptions = {
 
 // ── What words stand on ──────────────────────────────────────────────────────
 
+/** Whether what a mark stands on was found here, and not said. */
+const isFound = ({ on }: Mark): boolean => on !== undefined && !Predicate.isString(on) && on.found === true
+
 const sameMade = (a: Scene.Made, b: Scene.Made): boolean => a.of === b.of && a.light === b.light && a.tone === b.tone
 
 /**
@@ -555,8 +567,7 @@ const sameMade = (a: Scene.Made, b: Scene.Made): boolean => a.of === b.of && a.l
  * the scene holds.
  */
 const grounded = (scene: Scene.Scene, finish: Finish): Scene.Scene => {
-  const asks = (m: Mark) =>
-    (isText(m) || isIcon(m)) && (m.on === undefined || (!Predicate.isString(m.on) && m.on.found === true))
+  const asks = (m: Mark) => (isText(m) || isIcon(m)) && (m.on === undefined || isFound(m))
   if (!Array.some(scene.marks, asks)) return scene
   const { fills } = readerOf(finish, scene.palette)
   const onto = (o: Mark | undefined): Scene.Made =>
@@ -577,7 +588,7 @@ export const wearing = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   if (look.finish === undefined) {
     if (scene.finish === undefined) return scene
     const { finish: _, ...bare } = scene
-    return bare
+    return { ...bare, marks: Array.map(scene.marks, (m) => (isFound(m) ? Struct.omit(m, ["on"]) as Mark : m)) }
   }
   return { ...grounded(scene, look.finish), finish: look.finish }
 }

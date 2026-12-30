@@ -235,8 +235,14 @@ const brushOf = <Material extends string>(
  */
 export type Draw<Material extends string = string> = (brush: Brush<Material>, over: Brush<Material>) => void
 
+/** A scene of shapes: its size, and what it is called. */
+export interface SceneOptions extends Scene.Size {
+  /** Its title, for screen readers and the page. */
+  readonly title?: string | undefined
+}
+
 /** What `drawn` draws with, in place of what `scene` reads from Effect. */
-export interface DrawnOptions extends Scene.Size {
+export interface DrawnOptions extends SceneOptions {
   /** The look the scene is in: `Look.standard` unless given. */
   readonly look?: Look.Look | undefined
   /** How words are measured: by the built-in face's tables unless given. */
@@ -247,7 +253,7 @@ const TABLES: ReadonlyMap<string, Text.Table> = new Map()
 
 /** A scene of shapes with no Effect to run, for a test or a script: `scene` with its look and its measure given. */
 export const drawn = <Material extends string = string>(
-  { height, look = Look.standard, measure = Text.fromTables(TABLES), width }: DrawnOptions,
+  { height, look = Look.standard, measure = Text.fromTables(TABLES), title = "", width }: DrawnOptions,
   draw: Draw<Material>
 ): Scene.Scene => {
   // A sheet each, so what stays put lies over the rest in whatever order the two are drawn on.
@@ -258,7 +264,7 @@ export const drawn = <Material extends string = string>(
   )
   const [under, over] = [sheets[0].drawn(), sheets[1].drawn()]
   const all = { marks: [...under.marks, ...over.marks], groups: [...under.groups, ...over.groups] }
-  return Scene.repaint(Scene.modify(Scene.empty(width, height), () => all), look)
+  return Scene.repaint(Scene.modify({ ...Scene.empty(width, height), type: "shapes", title }, () => all), look)
 }
 
 /**
@@ -266,7 +272,7 @@ export const drawn = <Material extends string = string>(
  * another look of the same fonts is `Scene.repaint(scene, look)`.
  */
 export const scene = <Material extends string = string>(
-  size: Scene.Size,
+  options: SceneOptions,
   draw: Draw<Material>
 ): Effect.Effect<Scene.Scene, Text.FontError, Text.TextMetrics> =>
   Effect.gen(function*() {
@@ -274,5 +280,5 @@ export const scene = <Material extends string = string>(
     const { prepare } = yield* Text.TextMetrics
     const { plain, strong } = facesOf(look)
     const measure = yield* prepare([plain(16), strong(16)])
-    return drawn({ ...size, look, measure }, draw)
+    return drawn({ ...options, look, measure }, draw)
   })

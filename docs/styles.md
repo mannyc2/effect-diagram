@@ -40,6 +40,10 @@ const svg = Diagram.draw(Flowchart, {
 )
 ```
 
+`svg` is an Effect: `Effect.runPromise(svg)` gives the text. It is written in the light colours;
+`Svg.write(scene, { scheme: "dark" })` writes the dark ones, and `"auto"` both, by the reader's own setting. For a picture
+file, `Png.write(scene, { scheme })` from `effect-diagram/Png`: its `Png.Rasterizer` comes from `Png.layerAuto`.
+
 `Look.Current` says which style is current, for everything drawn inside it. A scene that is already drawn is put in
 another style, with nothing laid out again, by `Scene.repaint(scene, look)`. If only the finish differs,
 `Look.affects(before, after)` is `"paint"`.
@@ -60,13 +64,17 @@ plain one (surfaces and lines much as the look has them).
 | `words`          | their colours, the first to try first (the lines' unless given), and the `plate` laid under words that would be lost |
 | `colors`         | your colours by name, `{ light, dark }`                                                                              |
 | `defs`           | gradients, patterns and effects by name (`fills`, `effects`)                                                         |
-| `series`         | what a chart's categories become, going round                                                                        |
+| `series`         | what a chart's categories become, going round: a list of surfaces. `line.series` is the same for a line chart        |
 | `tones`          | from 0 to 1 in even steps: a number a surface tells, and any colour with no row (0 the canvas, 1 text)               |
-| `sheet`, `frame` | under and over the whole drawing. Both stay still while the camera moves                                             |
-| `scale`          | how big lines, dots and hatching are drawn. A small diagram wants about half of what a film wants                    |
+| `sheet`, `frame` | under and over the whole drawing. Both stay still while the camera moves. Half of a frame's line falls outside       |
+| `scale`          | how big every width, dash, shift and pattern in the finish is drawn. A small diagram wants half of what a film wants |
+
+With no `series` a chart keeps the look's own category colours, and with no `tones` a number keeps the look's own scale.
 
 A surface is one colour (`"#c9a36b"`), or a list of **coats**, the first at the bottom. A coat is a paint: `fill`,
-`stroke`, `strokeWidth`, `dash`, `opacity`, `blend`, `effect`. Two more words make a drawn look:
+`stroke`, `strokeWidth`, `dash`, `opacity`, `blend`, `effect`. A coat's `name` ends the id of the mark it becomes
+(`kiosk/wall#edge`), for a motion or a page to find; without one it is the coat's number. Two more words make a drawn
+look:
 
 - `open: true` lays the coat along the edge as a line of its own. A motion that draws a thing then draws that line, and
   the rest fades in under it.
@@ -86,6 +94,7 @@ const print: Look.Override = {
       accent: [{ fill: "#c8452d", shift: [3, 2] }, { stroke: "ink", strokeWidth: 3 }],
       metal: { plain: "#8d9499", shade: "dots" }
     },
+    series: ["#c8452d", "dots", [{ fill: "paper" }, { stroke: "ink", strokeWidth: 3 }]],
     tones: ["paper", "dots", "ink"],
     line: { stroke: "ink", widths: [2, 3, 6], of: { accent: "#c8452d" } },
     words: { fill: ["ink", "paper"], plate: "paper" },
@@ -94,13 +103,18 @@ const print: Look.Override = {
 }
 ```
 
-**What a surface is made of.** A shape says it in your own words (`"metal"`). A diagram uses the look's colour names, so
-a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `success`, `warning` and `danger`. A name with no row is
-painted as `surface`. A bare colour with no row takes the tone that is as far from the look's canvas as it is.
+A pattern's `kind` is `dots`, `grid`, `hatch`, `cross`, `stripes` or `custom` (with a `path` of its own), and `angle` turns
+it. A gradient from top to bottom is
+`{ _tag: "LinearGradient", angle: 90, stops: [{ offset: 0, color: "paper" }, { offset: 1, color: "ink" }] }`.
 
-**Words.** Each text takes the first of `words.fill` that has 4.5:1 against what is behind it, in light and in dark. On a
-pattern, or where none of them reads, `words.plate` is laid under it. To say it outright, for words on one material, use
-`words.on: { metal: { fill: "paper" } }`.
+**What a surface is made of.** A shape says it in your own words (`"metal"`). A diagram uses the look's colour names, so
+a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `success`, `warning` and `danger`: a node that is said to be
+`accent` in the diagram takes the `accent` row. A name with no row is painted as `surface`, and `Scene.lint` says which. A
+bare colour with no row takes the tone that is as far from the look's canvas as it is.
+
+**Words.** Each text takes the first of `words.fill` that has 4.5:1 against what is behind it, the sheet or a surface, in
+light and in dark. On a pattern or a picture, or where none of them reads, `words.plate` is laid under it. To say it
+outright, for words on one material, use `words.on: { metal: { fill: "paper" } }`.
 
 What is behind words is found when a look is put on, from all the scene holds. After you put one scene in another
 (`Scene.place`, `Scene.overlay`), put the look on again: `Scene.repaint(scene, look)`. In a film that shows words after
@@ -149,10 +163,13 @@ Forms are SVG path data, in the shape's own px, from its top left corner. The br
 
 Each thing's id is its name under the parts it is in: `kiosk/awning/cloth`. A motion or a test points at it by that.
 
+A part's `pose` is `{ x, y, scale, rotate, origin }`: moved in px, turned in degrees clockwise, about the middle of its box
+unless `origin` says another point. The `on` of `words` names the material behind them, where the drawing cannot tell.
+
 ## A scene of shapes
 
 ```ts
-const market = Shape.scene({ width: 640, height: 360 }, (brush, over) => {
+const market = Shape.scene({ width: 640, height: 360, title: "A tea stall" }, (brush, over) => {
   brush.body("ground", "M0 300H640V360H0Z", "ground")
   const stall = brush.place("stall", kiosk, { at: [320, 300], scale: 1.5 })
   const [x, y] = stall.at("counter")
@@ -161,7 +178,8 @@ const market = Shape.scene({ width: 640, height: 360 }, (brush, over) => {
 })
 ```
 
-It is an Effect, drawn in the look around it, with its words measured in that look's fonts. `over` stays put while the
+It is an Effect that gives the scene itself, drawn in the look around it, with its words measured in that look's fonts
+(`Layers.headless` provides them). `title` is what a screen reader says. `over` stays put while the
 camera moves, for captions; name no part of your own `over`. For a test or a script with no runtime,
 `Shape.drawn({ width, height, look, measure }, draw)` gives the scene at once: in `Look.standard`, and measured by the
 built-in tables, unless you give it those two.

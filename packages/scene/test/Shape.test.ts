@@ -56,6 +56,13 @@ describe("Shape", () => {
     ])
   })
 
+  it("carries the title a screen reader says", () => {
+    expect(Shape.drawn({ ...size, title: "A van at the kerb" }, () => {})).toMatchObject({
+      type: "shapes",
+      title: "A van at the kerb"
+    })
+  })
+
   it.effect("puts one shape in another's place by a service, the scene untouched", () =>
     Effect.gen(function*() {
       const street = Effect.gen(function*() {

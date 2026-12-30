@@ -514,7 +514,10 @@ const evalBetween = <M, A>(at: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _ta
   }
 }
 
-/** A custom operator picks among its children by what it sees of them: their distances, in screen px. */
+/**
+ * A custom operator picks among its children by what it sees of them: their distances, in screen px. Where it shows none
+ * it lets go of its pick, so tremor holds no child that was already left, and the operator is told none was shown.
+ */
 const evalCustom = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag: "Custom" }>): Result<M, A> => {
   const results = Array.map(s.nodes, (n) => evaluate(c, n))
   const near = nearOf(results)
@@ -529,6 +532,7 @@ const evalCustom = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag:
   const won = results[i]
   const leaf = won === undefined ? undefined : activeLeaf(won.active)
   if (won === undefined || (c.commit && leaf !== undefined && !checked(c.m, leaf))) {
+    if (c.commit) c.m.winners.delete(s.id)
     return nothing(near, amongNone(results))
   }
   if (c.commit) c.m.winners.set(s.id, i)

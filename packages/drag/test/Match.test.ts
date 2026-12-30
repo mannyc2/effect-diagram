@@ -356,6 +356,26 @@ describe("an operator of one's own", () => {
       expect(yield* shownAlong(picks(Option.some(3)), [90])).toEqual([""])
       expect(yield* shownAlong(picks(Option.some(0)), [90])).toEqual(["desk"])
     }))
+
+  it.effect("stays at the start it went back to while the hand rests there, and is told no child is shown", () =>
+    Effect.gen(function*() {
+      const told: Array<number> = []
+      const spec = Drag.custom<Place, Place>({
+        name: "away",
+        specs: [placed(DESK)],
+        choose: ({ pointer, shown }) => {
+          told.push(Option.getOrElse(shown, () => -1))
+          return pointer.x > 130 ? Option.some(0) : Option.none()
+        }
+      })
+      const s = yield* held(spec)
+      // To x 154, back to x 114 and a rest there: 16 px short of 130, and 50 px from where the desk was shown.
+      const all = yield* walked(s, [down(60), down(10), down(10)])
+      expect(Array.map(all, (p) => p.matchId)).toEqual(["desk", "", ""])
+      yield* moved(s, down(15), 4)
+      expect(told[told.length - 1]).toBe(-1)
+      expect(yield* s.drop).toEqual(Option.none())
+    }))
 })
 
 describe("many places, none guessed", () => {

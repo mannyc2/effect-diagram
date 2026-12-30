@@ -10,8 +10,9 @@
  * pull that leaves its part alone leaves the drag in hand.
  *
  * Every pull waits till the sync has heard every commit of the board's own (its version less its pulls), so a pull
- * never takes back an edit whose entry is still on its way to the log. An entry the log refused to write counts as
- * heard: the board is told (`Refused`), and the next pull takes the edit back, as no replica has it. The log runs an
+ * never takes back an edit whose entry is still on its way to the log. The hub counts each write as it ends, over all
+ * the replica's syncs, so none waits for a commit made before it. An entry the log refused to write counts too: the
+ * board is told (`Refused`), and the next pull takes the edit back, as no replica has it. The log runs an
  * event's handler before its journal commits, so a local write is heard only once it commits (`Hubs.write`): a write
  * that fails at the commit is in no sync's knowledge, on any board of the log, as it is in no log.
  *
@@ -60,7 +61,7 @@ import * as Hlc from "../board/hlc.ts"
 import { docOf, issue, type Live, liveOf, tell } from "../board/live.ts"
 import { Origin, type Outgoing } from "../board/persistence.ts"
 import { lookBack } from "../board/rebase.ts"
-import { byTime, decodeEntry, type DiagramEvent, isEvent, keyOf } from "./events.ts"
+import { byTime, decodeEntry, type DiagramEvent, keyOf } from "./events.ts"
 import * as Hubs from "./hub.ts"
 import { replay, synced } from "./replay.ts"
 
@@ -72,9 +73,6 @@ export interface Seams {
   readonly order: (own: string) => Order.Order<DiagramEvent>
   readonly accepts: boolean
 }
-
-/** Whether an event is a snapshot: no commit of a board's. */
-const isSnapshot = /*#__PURE__*/ isEvent("SnapshotCompacted")
 
 /** The library's sync: time order, `accept` asked. */
 export const SEAMS: Seams = { order: () => byTime, accepts: true }
@@ -104,8 +102,8 @@ interface Syncing {
   readonly known: Map<string, DiagramEvent>
   /** The log's entries the sync has read, by id. */
   readonly read: Set<string>
-  /** How many of the board's own entries the log refused to write (`WriteRefused`). */
-  refused: number
+  /** How many of the board's own entries had ended (`Hubs.Replica`) as the sync last took in what it was told of. */
+  ended: number
   readonly seams: Seams
   /** The sink in effect as the sync started, where it takes `Observe.INTERACTIVE`; none else. */
   readonly sink: Observe.Sink | undefined
@@ -123,10 +121,9 @@ interface Syncing {
 /** Spans without a captured stack: each would cost an Error a round, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
 
-/** An entry of the board's own the log refused to write: counted as heard, and told on the board's bus. */
+/** An entry of the board's own the log refused to write, told on the board's bus. */
 const refusedOf = (s: Syncing, entry: Hubs.Heard): Effect.Effect<void> => {
   if (!Hubs.isRefused(entry) || entry.entry.hlc.replicaId !== s.own) return Effect.void
-  s.refused += 1
   const { by = "user", patch } = entry.entry
   return tell(s.live, { _tag: "Refused", patch, problems: [issue("the event log refused the edit")], by })
 }
@@ -181,6 +178,19 @@ const takeIn = (s: Syncing, told: ReadonlyArray<Hubs.Telling>): Effect.Effect<vo
     if (s.sink !== undefined && s.before === undefined) s.before = (yield* docOf(s.live)).hlc
     yield* learn(s, Array.map(told, (t) => t.heard))
   })
+
+/**
+ * What `take` takes of what the sync was told, taken in (`takeIn`), with the count of the board's ended writes as it
+ * stood in the same transaction: every one counted is told by then, so known, refused, or another document's.
+ */
+const hear = (s: Syncing, take: Effect.Effect<ReadonlyArray<Hubs.Telling>>): Effect.Effect<void> =>
+  Effect.flatMap(
+    Effect.tx(Effect.all([take, TxRef.get(s.hub.replicas)], { concurrency: 1 })),
+    ([told, replicas]) => {
+      s.ended = Hubs.replicaOf(replicas, s.own).ended
+      return takeIn(s, told)
+    }
+  )
 
 /**
  * What other replicas' entries among the document's `events` (each read from `from`'s entry at its index) say, as
@@ -268,14 +278,6 @@ const reread = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<void>
     yield* learn(s, read[0])
   })
 
-/** The board's own events the sync knows: each a commit of the board's (no pull writes one). */
-const mine = (s: Syncing): number =>
-  Array.reduce(
-    s.known.values(),
-    0,
-    (n, event) => (!isSnapshot(event) && event.payload.hlc.replicaId === s.own ? n + 1 : n)
-  )
-
 /** A pull landed and counted, at once: a pull landed and not counted would stop every later one. */
 const pull = (s: Syncing, request: Commits.Request<unknown>) =>
   Effect.uninterruptible(Effect.tap(Commits.change(s.live, request), () => Hubs.pulled(s.hub, s.own)))
@@ -294,13 +296,15 @@ type Stepped = "Done" | "Wait" | "Again"
  * One step: the document's events replayed, and the board moved to where they leave it, its model, then its look
  * (the log's once it says anything of it). Waits while the board has a commit whose event the sync has not heard;
  * again where the board moved under a pull; done where a pull fails on a board that did not move (said in the log).
+ * A commit counts once its write has ended, in this sync or before it: one the log refused then, or that went to
+ * another document, is no event this sync could wait for.
  */
 const step = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<Stepped> =>
   Effect.gen(function*() {
     const [doc, replicas] = yield* Effect.tx(
       Effect.all([docOf(s.live), TxRef.get(s.hub.replicas)], { concurrency: 1 })
     )
-    if (mine(s) + s.refused < doc.version - Hubs.replicaOf(replicas, s.own).pulls) return "Wait"
+    if (s.ended < doc.version - Hubs.replicaOf(replicas, s.own).pulls) return "Wait"
     const to = yield* Effect.withSpan(
       sink === undefined ?
         replayed(s, undefined) :
@@ -406,7 +410,7 @@ export const make = (seams: Seams) =>
       document,
       known: new Map(),
       read: new Set(),
-      refused: 0,
+      ended: 0,
       seams,
       before: undefined,
       origins: [],
@@ -418,11 +422,9 @@ export const make = (seams: Seams) =>
       Effect.flatMap(Hubs.bind(hub, own, document, live), (held) => pushed(s, held)),
       () => Effect.andThen(written(outbox), Hubs.unbind(hub, own))
     )
-    yield* Effect.flatMap(TxQueue.clear(heard), (events) => takeIn(s, events))
+    yield* hear(s, TxQueue.clear(heard))
     yield* settle(s)
-    yield* Effect.forkScoped(
-      Effect.forever(Effect.andThen(Effect.flatMap(TxQueue.takeAll(heard), (events) => takeIn(s, events)), settle(s)))
-    )
+    yield* Effect.forkScoped(Effect.forever(Effect.andThen(hear(s, TxQueue.takeAll(heard)), settle(s))))
   })
 
 /** The library's sync (`EventLog.sync`): `make` at the library's seams; only the law's mutants plant others. */

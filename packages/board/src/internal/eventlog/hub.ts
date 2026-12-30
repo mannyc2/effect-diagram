@@ -32,11 +32,13 @@ export interface Replica {
   readonly held: ReadonlyArray<Outgoing>
   /** The pulls the replica's board landed (`sync`): its commits that offered the store no entry. */
   readonly pulls: number
+  /** The replica's entries whose write has ended, the log having taken or refused them, whichever document's they were. */
+  readonly ended: number
   /** The board a sync first bound the replica for: no other board's sync may take its id. */
   readonly board?: Syncer | undefined
 }
 
-const UNBOUND: Replica = { document: undefined, held: [], pulls: 0 }
+const UNBOUND: Replica = { document: undefined, held: [], pulls: 0, ended: 0 }
 
 /** A board as a sync binds it: what it was made with, where its replay starts. */
 export interface Syncer {
@@ -260,8 +262,12 @@ const written = (
     : { _tag: "LookPatched", payload }
   const key = keyAt(heard._tag, entry.hlc)
   const mark = (on: boolean) => Effect.tx(TxRef.update(hub.writing, (all) => toggled(all, key, on)))
+  // Counted and told at once: a sync that has taken in all it was told of has every write counted by then.
+  const ended = TxRef.update(hub.replicas, (all) =>
+    withReplica(all, entry.hlc.replicaId, (r) => ({ ...r, ended: r.ended + 1 })))
   const tell = (heard: Heard) =>
-    Effect.flatMap(Origin, (origin) => Effect.tx(TxPubSub.publish(hub.heard, { heard, origin })))
+    Effect.flatMap(Origin, (origin) =>
+      Effect.tx(Effect.andThen(ended, TxPubSub.publish(hub.heard, { heard, origin }))))
   return Effect.acquireUseRelease(
     mark(true),
     () =>

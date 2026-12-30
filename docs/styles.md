@@ -50,13 +50,14 @@ sees, ask for `Scene.finished(scene)`.
 
 ## Writing a finish
 
-Three parts are needed; the rest have defaults.
+Say what you want to change and leave the rest out: `Look.merge` puts your parts over the finish the look has, or over a
+plain one (surfaces and lines much as the look has them).
 
 | Part              | What it says                                                                                        |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `surfaces`        | what each surface becomes, by what it is made of. `surface` is every surface with no row of its own |
 | `line`            | lines and arrowheads: `stroke`, `widths` for fine, plain and bold, `of` for lines made of something |
-| `words`           | their colours, the first to try first, and the `plate` laid under words that would be lost          |
+| `words`           | their colours, the first to try first (the lines' unless given), and the `plate` laid under words that would be lost |
 | `colors`          | your colours by name, `{ light, dark }`                                                             |
 | `defs`            | gradients, patterns and effects by name (`fills`, `effects`)                                        |
 | `series`          | what a chart's categories become, going round                                                       |

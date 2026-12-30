@@ -50,13 +50,21 @@ const over = <A extends Look.Override>(a: A, b: Look.Override): A => ({
 /** Two overrides as one: objects one level deep (skipping explicit `undefined`), rules concatenated. Associative. */
 export const combine = (a: Look.Override, b: Look.Override): Look.Override => over(over({}, a), b)
 
+/** What part of a finish is put over in a look that has none: every surface and line much as the look has it. */
+const BARE: NonNullable<Look.Look["finish"]> = {
+  surfaces: { surface: [{ fill: "surface" }, { name: "edge", open: true, stroke: "border" }] },
+  line: { stroke: "text" }
+}
+
 /** Overrides merged left to right: objects one level deep, skipping explicit `undefined`, rules concatenated. */
 export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Look.Override | undefined>): Look.Look =>
   Array.reduce(overrides, look, (out, o) => {
     if (o === undefined) return out
     // A look with no dark palette takes a dark override over its light one.
     const dark = out.dark ?? (o.dark && put(out.light, o.light ?? {}))
-    return over(dark === out.dark ? out : { ...out, dark }, o)
+    const finish = out.finish ?? (o.finish && BARE)
+    const same = dark === out.dark && finish === out.finish
+    return over(same ? out : { ...out, ...(dark && { dark }), ...(finish && { finish }) }, o)
   })
 
 /**

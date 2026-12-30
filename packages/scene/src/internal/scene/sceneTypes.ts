@@ -797,8 +797,8 @@ const _finish = /*#__PURE__*/ (() =>
       /** The look's categories as lines (`categorical.1` the first), going round: a line chart's. */
       series: opt(list(Schema.Struct({ stroke: str, dash: opt(list(num)) })))
     }),
-    /** Words: the first colour that reads on what is behind them, else a plate under them. */
-    words: Schema.Struct({
+    /** Words: the first colour that reads on what is behind them, else a plate under them. As lines are unless given. */
+    words: opt(Schema.Struct({
       /** Their colours, the first to try first. */
       fill: colours,
       /** The same for quiet words (the look's `text2`); as `fill` unless given. */
@@ -807,7 +807,7 @@ const _finish = /*#__PURE__*/ (() =>
       plate: opt(str),
       /** Said outright, by what they stand on. */
       on: opt(Schema.Record(str, Schema.Struct({ fill: str, soft: opt(str), plate: opt(str) })))
-    }),
+    })),
     /** Under the whole drawing, still while the camera moves. */
     sheet: opt(coats),
     /** Over the whole drawing, still while the camera moves. */

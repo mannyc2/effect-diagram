@@ -81,6 +81,19 @@ describe("Scene.finished", () => {
     expect(Scene.finished(bare)).toBe(bare)
   })
 
+  it("may say only a part of it: the rest is much as the look has it, and words are as lines are", () => {
+    const part = Look.merge(Look.standard, { finish: { sheet: "canvas" } })
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "card", [10, 10, 40, 20], { fill: "surface" })
+      pen.text(undefined, "word", words("abc"), [12, 12])
+    })
+    const out = Scene.finished(Scene.repaint(scene, part))
+    expect(paintOf(out, "card")).toEqual({ fill: "surface" })
+    expect(paintOf(out, "card#edge")).toEqual({ fill: "none", stroke: "border" })
+    expect(paintOf(out, "word")).toEqual({ fill: "text" })
+    expect(Scene.lint(Scene.repaint(scene, part))).toEqual([])
+  })
+
   it("reads a number, a category and any other colour by the finish's lists", () => {
     const scene = drawn((pen) => {
       const at = (i: number) => [i * 20, 10, 16, 16] as const

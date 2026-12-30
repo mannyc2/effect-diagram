@@ -59,8 +59,13 @@ const isLit = (surface: Scene.Surface): surface is Lit => Predicate.hasProperty(
 const inLight = (surface: Scene.Surface, light: Scene.Made["light"]): Coats =>
   listOf(isLit(surface) ? (light === undefined ? undefined : surface[light]) ?? surface.plain : surface)
 
+/** How a finish paints words: as it draws lines, where it does not say. */
+const wordsIn = ({ line, words }: Finish): NonNullable<Finish["words"]> => words ?? { fill: line.stroke }
+
 /** Every colour a finish names and where it says it, for the lint: a name nothing has is painted black. */
-export const coloursIn = ({ frame, line, series = [], sheet, surfaces, tones = [], words }: Finish) => {
+export const coloursIn = (f: Finish) => {
+  const { frame, line, series = [], sheet, surfaces, tones = [] } = f
+  const words = wordsIn(f)
   const at = (where: string, ...colours: ReadonlyArray<string | undefined>) =>
     Array.map(Array.filter(colours, Predicate.isNotUndefined), (colour) => [where, colour] as const)
   const coats = (where: string, all: Scene.Coats) => Array.flatMap(listOf(all), (c) => at(where, c.fill, c.stroke))
@@ -198,7 +203,8 @@ const reader = (given: Finish, palette: Palette) => {
     ))
 
   /** The colour of what clears a space, a gap between two slices or a halo round words: the sheet's. */
-  const clear = f.words.plate ?? SHEET
+  const said = wordsIn(f)
+  const clear = said.plate ?? SHEET
 
   /** What a line of a colour's name, or of something an app names, is drawn in. */
   const lineOf = (name: string | undefined): { readonly stroke: string; readonly dash?: ReadonlyArray<number> | undefined } => {
@@ -252,7 +258,7 @@ const reader = (given: Finish, palette: Palette) => {
    * something (`accentText`, `danger`) keep the finish's colour for it where that reads.
    */
   const wordsOn = (on: Scene.Made | undefined, name: string): { readonly fill: string; readonly plate?: string } => {
-    const { fill, on: said = {}, plate, soft: quiet } = f.words
+    const { fill, on: rows = {}, plate, soft: quiet } = said
     const soft = name === "text2"
     const telling = LINES.has(name) ? undefined : f.line.of?.[SAME[name] ?? name]
     const plain = Array.ensure(soft ? quiet ?? fill : fill) as ReadonlyArray<string>
@@ -260,7 +266,7 @@ const reader = (given: Finish, palette: Palette) => {
     const first = telling !== undefined && sheet !== undefined && reads(telling, sheet) ? telling : plain[0] ?? f.line.stroke
     const tries = telling === undefined ? plain : [telling, ...plain]
     if (on === undefined || on.of === SHEET) return { fill: first }
-    const own = on.of === undefined || on.tone !== undefined ? undefined : said[on.of]
+    const own = on.of === undefined || on.tone !== undefined ? undefined : rows[on.of]
     if (own !== undefined) {
       return { fill: (soft ? own.soft : undefined) ?? own.fill, ...(own.plate !== undefined && { plate: own.plate }) }
     }

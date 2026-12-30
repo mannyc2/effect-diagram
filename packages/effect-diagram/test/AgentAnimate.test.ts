@@ -111,8 +111,9 @@ layer(live)("Agent's animate verb", (it) => {
   it.effect("refuses a spec with a key no step has, and names it as the error; one of the request's own is said beside", () =>
     Effect.gen(function*() {
       const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      const lines = "flowchart\ncheck \"Check\"\nship \"Ship\"\ncheck -> ship"
       const animated = (request: object) =>
-        tools.handle("animate", { diagram: "flowchart\ncheck \"Check\"", ...request }).pipe(
+        tools.handle("animate", { diagram: lines, ...request }).pipe(
           Effect.flatMap(Stream.runCollect),
           Effect.map((answers) => answers[0]?.result)
         )

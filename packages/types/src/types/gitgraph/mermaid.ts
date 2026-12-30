@@ -73,7 +73,9 @@ const readBranch = ([first, ...rest]: ReadonlyArray<Word>, cx: F.Reading): void 
   }
   const branch = idOf(cx, "branches", "name", name)
   for (const [key, value] of rest) {
-    if (key !== "order" || !/^\d+$/.test(value)) return cx.fail(`branch takes order: and a whole number, not ${key}`)
+    if (key !== "order" || !/^\d+$/.test(value)) {
+      return cx.fail(`branch takes order: and a whole number, not ${key === "" ? value : key}`)
+    }
     branch["order"] = globalThis.Number(value)
   }
   const from = cx.model["current"]

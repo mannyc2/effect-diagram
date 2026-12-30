@@ -41,9 +41,9 @@ export interface VarySolverShape {
   readonly solve: (problem: VaryProblem) => ReadonlyArray<number>
 }
 
-/** Whether every constraint holds at `q`, to the one tolerance. */
+/** Whether every constraint holds at `q`, to the one tolerance: one that is no number there does not. */
 const feasible = (p: VaryProblem, q: ReadonlyArray<number>): boolean =>
-  Array.every(p.constraints, (c) => Number.isLessThanOrEqualTo(c(q), tolerance))
+  Array.every(p.constraints, (c) => c(q) <= tolerance)
 
 /** `q` within the constraints: as far towards it from `from` as they allow, then along each number in turn. */
 export const within = (

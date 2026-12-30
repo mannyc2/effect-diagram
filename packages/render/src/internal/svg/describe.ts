@@ -306,7 +306,7 @@ export const markOf = (d: Drawing, m: Scene.Mark): Element => {
   }
 }
 
-/** Path data for one contour; a cubic whose handles lie on its chord is written as a line. */
+/** Path data for one contour; a cubic whose handles lie on its chord, between its ends, is written as a line. */
 const contourData = ({ closed, points: p }: Scene.Contour): string => {
   const v = (i: number) => p[i] ?? 0
   let d = p.length < 2 ? "" : `M${num(v(0))} ${num(v(1))}`
@@ -315,8 +315,16 @@ const contourData = ({ closed, points: p }: Scene.Contour): string => {
     const y0 = v(i - 1)
     const x1 = v(i + 4)
     const y1 = v(i + 5)
-    const off = (j: number) =>
-      Math.abs((x1 - x0) * (v(j + 1) - y0) - (y1 - y0) * (v(j) - x0)) > 0.01 * Math.max(1, Math.hypot(x1 - x0, y1 - y0))
+    const dx = x1 - x0
+    const dy = y1 - y0
+    /** Whether a handle is more than 0.01 px from the nearest point of the chord. */
+    const off = (j: number) => {
+      const hx = v(j) - x0
+      const hy = v(j + 1) - y0
+      const along = hx * dx + hy * dy
+      const t = along > 0 ? Math.min(1, along / (dx * dx + dy * dy)) : 0
+      return (hx - t * dx) ** 2 + (hy - t * dy) ** 2 > 1e-4
+    }
     // Written out, not mapped: through Effect's Array.map and join per segment, a morph's frames wrote a tenth slower.
     d += off(i) || off(i + 2)
       ? `C${num(v(i))} ${num(v(i + 1))} ${num(v(i + 2))} ${num(v(i + 3))} ${num(x1)} ${num(y1)}`

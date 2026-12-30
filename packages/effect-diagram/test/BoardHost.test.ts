@@ -1,14 +1,12 @@
 /**
- * A board as a film's host and as one of a film's cast (DESIGN-3 §15, §9 item 7, §11), on the kanban guide's board
- * driven by `TestSession`, time on the TestClock. As a host, its parts are the page, read again when a drop lands and
- * never on a drag's frames; a contact reaches its pointer as a hand's would, and a drop is checked against its model;
- * its view shows a film's picture over the board. As a cast, a hand that grips the card, carries it and lets it go
- * in Done is drawn with the board under it, each frame of the carry replayed from the grip: the film gives the same
- * frame for the same time in any order, the card ends where the board's own drop puts it, and `Film.record` sends the
- * grip, the moves and the drop in order. At the board's own 16 ms a frame, the film draws what recording it on the
- * live board captures, frame by frame: the kanban's changes two drawings mixed, and the dial's hand of the drag tests
- * (`dial.ts`), as a character with a spring for its join, turning by its manner's move when its pose switches and
- * when it is let go.
+ * A board as one of a film's cast, and a film recorded on a live board as its host, on the kanban guide's board driven by
+ * `TestSession`, time on the TestClock. (`packages/board/test/BoardHost.test.ts` holds the host by itself.) A hand that
+ * grips the card, carries it and lets it go in Done is drawn with the board under it, each frame of the carry replayed
+ * from the grip: the film gives the same frame for the same time in any order, the card ends where the board's own drop
+ * puts it, and `Film.record` sends the grip, the moves and the drop in order. At the board's own 16 ms a frame, the film
+ * draws what recording it on the live board captures, frame by frame: the kanban's changes two drawings mixed, and the
+ * dial's hand of the drag tests (`dial.ts`), as a character with a spring for its join, turning by its manner's move when
+ * its pose switches and when it is let go.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -20,19 +18,15 @@ import * as Host from "effect-diagram/Host"
 import * as HostTesting from "effect-diagram/HostTesting"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
-import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Testing from "effect-diagram/testing"
-import * as Text from "effect-diagram/Text"
+import type * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
-import type * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -44,12 +38,9 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
-import { TestAnimationFrames } from "effect/ui/html/testing"
-import { TestHost } from "effect/ui/testing"
 import { Hand, PlainHand, tipAt, turned } from "./dial.ts"
 import { isEllipse } from "./tags.ts"
 
-const isHover = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Hover")
 const { $is: callIs } = /*#__PURE__*/ Data.taggedEnum<HostTesting.Call>()
 const isPerform = /*#__PURE__*/ callIs("Perform")
 const isMove = /*#__PURE__*/ callIs("Move")
@@ -61,7 +52,6 @@ const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
 
 const CARD = "cards/docs"
 const DONE = "columns/done"
-const TODO = "columns/todo"
 const SIXTY = Rational.makeUnsafe(60n, 1n)
 /** The board's own frames, one every 16 ms. */
 const BOARDS = Rational.makeUnsafe(125n, 2n)
@@ -141,111 +131,6 @@ const hand = (
     })
   )
 }
-
-/** The service a layer provides. */
-const serviceOf = <I, S, E, RL>(key: Context.Key<I, S>, layer: Layer.Layer<I, E, RL>) =>
-  Effect.provide(Effect.service(key), layer)
-
-describe("Board.page", () => {
-  it.effect("reads a board's parts under its name, and again when a drop lands, never on a drag's frames", () =>
-    scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(Kanban)(kanban, { animate: false })
-      const before = (yield* s.state).scene
-      const page = yield* serviceOf(Page.Page, Board.page(s.board, { name: "kanban" }))
-      const now = yield* page.now
-      // Each part's box and label, under the board's name; each box's top a surface; the whole scene in view.
-      const card = Option.getOrThrow(Array.findFirst(Scene.parts(before), (p) => p.part === CARD))
-      expect(HashMap.get(now.parts, `kanban#${CARD}`)).toEqual(Option.some({ box: card.box, label: card.label }))
-      expect(HashMap.size(now.parts)).toBe(Scene.parts(before).length)
-      expect(now.surfaces).toEqual(Page.tops(now.parts))
-      expect(now.view).toEqual({ x: 0, y: 0, width: before.width, height: before.height })
-      expect(yield* page.now).toBe(now)
-      const read = yield* Ref.make<ReadonlyArray<Page.Snapshot>>([])
-      yield* Effect.forkScoped(Stream.runForEach(page.changes, (r) => Ref.update(read, Array.append(r))))
-      yield* s.settle
-      expect(yield* Ref.get(read)).toEqual([now])
-      // A drag draws frames of its own: the board's parts are where they were until the drop lands.
-      const from = yield* s.at(CARD)
-      const to = yield* laneAt(s, DONE)
-      yield* s.drag(from, to, { release: false })
-      expect((yield* s.state).interaction._tag).toBe("Dragging")
-      expect((yield* Ref.get(read)).length).toBe(1)
-      yield* s.release(to)
-      const [first, landed] = yield* Ref.get(read)
-      expect([first, columnOf((yield* s.state).model)]).toEqual([now, "done"])
-      const moved = Option.map(Option.fromNullishOr(landed), (r) => HashMap.get(r.parts, `kanban#${CARD}`))
-      expect(Option.flatten(moved).pipe(Option.map((p) => p.box))).toEqual(
-        Option.some(boxOf((yield* s.state).scene, CARD))
-      )
-    })))
-})
-
-describe("Board.host", () => {
-  it.effect("takes a film's contacts as a hand's pointer: a grip, a carry and a drop checked against its model", () =>
-    scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(Kanban)(kanban, { animate: false })
-      const input = yield* serviceOf(Host.Input, Board.host(s.board))
-      // A hover and a press with no point touch the middle of their part: the card hovered, then selected.
-      yield* input.perform(yield* contact({ _tag: "Hovered", part: CARD }, 0, 0))
-      yield* s.settle
-      const hovered = (yield* s.state).interaction
-      expect(isHover(hovered) && hovered.part).toBe(CARD)
-      yield* input.perform(yield* contact({ _tag: "Pressed", part: CARD }, 1, 1))
-      yield* s.settle
-      expect((yield* s.state).selection).toEqual([CARD])
-      // A grip presses the card, the held point carries it, and the drop lets it go in Done, as the model says.
-      const from = yield* s.at(CARD)
-      const to = yield* laneAt(s, DONE)
-      yield* input.perform(yield* contact({ _tag: "Held", part: CARD }, 2, 2, from))
-      for (let i = 1; i <= 8; i++) {
-        yield* input.move(along(from, to, i / 8))
-        yield* s.settle
-      }
-      yield* input.perform(yield* contact({ _tag: "Dropped", part: CARD, into: DONE }, 3, 3, to))
-      expect(columnOf((yield* s.state).model)).toBe("done")
-      expect(yield* Board.landed(s.board, { part: CARD, into: DONE })).toEqual(
-        Option.some({ inside: true, where: DONE })
-      )
-      // A drop said to be into Todo where the card is let go in its own place: the model puts it in Done, so it fails.
-      const still = yield* s.at(CARD)
-      yield* input.perform(yield* contact({ _tag: "Held", part: CARD }, 4, 4, still))
-      const stale = yield* Effect.flip(
-        input.perform(yield* contact({ _tag: "Dropped", part: CARD, into: TODO }, 5, 5, still))
-      )
-      expect(stale.reason).toBe(`${CARD} is in ${DONE}, not ${TODO}`)
-      // A board takes no typing, doesn't scroll, and has no part it doesn't draw.
-      const refused = yield* Effect.forEach(
-        [
-          yield* contact({ _tag: "Typed", part: CARD, text: "hi" }, 6, 6),
-          yield* contact({ _tag: "Scrolled", to: CARD }, 7, 7),
-          yield* contact({ _tag: "Pressed", part: "cards/nope" }, 8, 8)
-        ],
-        (c) => Effect.flip(input.perform(c)),
-        { concurrency: 1 }
-      )
-      expect(Array.map(refused, (e) => e.reason)).toEqual([
-        "a board takes no typing",
-        "a board doesn't scroll",
-        "cards/nope is not on the board"
-      ])
-    })))
-
-  it.effect("shows a film's picture over the board's view, in the board's space, taking no pointer", () =>
-    Effect.gen(function*() {
-      const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
-      expect(t.marks().has("film-dot")).toBe(false)
-      const screen = yield* serviceOf(Host.Screen, Board.host(t.board))
-      const dot: Scene.Mark = { _tag: "Rect", id: "film-dot", role: "decoration", x: 10, y: 20, width: 30, height: 40 }
-      const scene: Scene.Scene = { ...Scene.empty(640, 480), marks: [dot] }
-      yield* screen.show({ index: 0, time: Duration.zero, scene, scroll: 0, cues: [] })
-      yield* t.frame()
-      const drawn = t.marks().get("film-dot")
-      expect([drawn?.["x"], drawn?.["y"], drawn?.["width"], drawn?.["height"]]).toEqual(["10", "20", "30", "40"])
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin))
-    ))
-})
 
 /**
  * A live board as a film's recording host (`Board.host`): each input settled as a hand's would be, every render

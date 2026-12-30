@@ -416,3 +416,23 @@ describe("how many drawings are kept", () => {
       expect(yield* again(undefined)).toEqual({ first: ["30", "70", "120", "180"], log: [] })
     }))
 })
+
+describe("an operator of one's own that picks none", () => {
+  it.effect("shows the start, holds it under tremor, and is told that none was shown", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const told: Array<Option.Option<number>> = []
+      const away = Drag.custom({
+        name: "away",
+        specs: [placed(DESK)],
+        choose: ({ pointer, shown }) => {
+          told.push(shown)
+          return pointer.x > HELD.x + 40 ? Option.some(0) : Option.none()
+        }
+      })
+      const s = yield* held(away)
+      // Over to the desk, back by home, then a px of tremor there and a move of 10.
+      const shown = Array.map(yield* walked(s, Array.map([100, 20, 21, 30], (far) => down(far))), (p) => p.matchId)
+      expect(shown).toEqual(["desk", "", "", ""])
+      expect(told.at(-1)).toEqual(Option.none())
+    })))
+})

@@ -93,7 +93,10 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
     })
     expect(Array.map(refused.problems, (p) => [p.code, String.slice(p.message, 0, 78)])).toEqual([
       ["unsupported", "Mermaid would not read this back: line 2: does not read: set A[\"say \"hi\"\"]; ex"],
-      ["unsupported", "Mermaid would not read this back: line 3: does not read: set \"B\"\"; expected a "]
+      ["unsupported", "Mermaid would not read this back: line 3: does not read: set \"B\"\"; expected a "],
+      ["unsupported", "Mermaid would not read this back: line 4: a union names two or more sets"],
+      ["unsupported", "Mermaid would not read this back: Expected at least 2 items"],
+      ["unsupported", "Mermaid would not read this back: sets names A, which is no part of sets"]
     ])
   })
 

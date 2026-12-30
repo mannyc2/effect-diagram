@@ -1,8 +1,8 @@
 /**
  * A board's view shows what the board says aloud (spec 04 §3.3, `A11y.ts`): where the page gives the board no
  * announcer, the board speaks through its own (`A11y.layerRef` over a ref of its own), and the view's live region shows
- * its words, the same the page's announcer hears (`../board/voice.test.ts`), with its window: a key says at most one
- * thing every 250 ms, the latest of a burst when its window ends. Driven through `TestBoard`, time the TestClock's.
+ * its words, the same the page's announcer hears (`packages/board/test/voice.test.ts`), with its window: a key says at
+ * most one thing every 250 ms, the latest of a burst when its window ends. Driven through `TestBoard`, time the TestClock's.
  *
  * Worked by hand on the board of the sequence A, B and C, 640 px wide (`../board/keyGrabs.test.ts`), its first message
  * one (A to B) selected: Space picks it up by its body, "Holding one. Arrow keys choose a place, Space drops, Escape

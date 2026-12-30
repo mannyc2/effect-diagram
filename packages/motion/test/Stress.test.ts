@@ -113,6 +113,9 @@ describe("a spotlight", () => {
     expect(at({})).toEqual([1, 0.3, 1, 0.3])
     expect(at({ dimOpacity: 0.65 })).toEqual([1, 0.65, 1, 0.65])
     expect(at({ dimOpacity: 1 })).toEqual([1, 1, 1, 1])
+    // Below the tenth a highlight stops at, down to nothing.
+    expect(at({ dimOpacity: 0.04 })).toEqual([1, 0.04, 1, 0.04])
+    expect(at({ dimOpacity: 0 })).toEqual([1, 0, 1, 0])
   })
 })
 

@@ -198,6 +198,8 @@ describe("a title and a description", () => {
   it.each<readonly [string, ReadonlyArray<string>, object]>([
     ["title", ["title One"], { title: "One" }],
     ["title with a colon", ["title : One"], { title: "One" }],
+    ["title with a colon close to it", ["title:One"], { title: "One" }],
+    ["title with a colon that is its text's", ["title :-) One"], { title: ":-) One" }],
     ["title with nothing after it", ["title"], {}],
     ["accTitle", ["accTitle: One"], { title: "One" }],
     ["title over an accTitle before it", ["accTitle: One", "title Two"], { title: "Two" }],
@@ -239,6 +241,14 @@ describe("a title and a description", () => {
       { titled: true },
       { title: "No #1" },
       "---\ntitle: \"No #1\"\n---\nparts\n"
+    ],
+    ["as a line with a colon of its own", ["line"], { titled: true }, { title: ":-) One" }, "parts\n  title :-) One\n"],
+    [
+      "in front matter where a line would take its colon",
+      ["line"],
+      { titled: true },
+      { title: ": One" },
+      "---\ntitle: \": One\"\n---\nparts\n"
     ]
   ])("are written %s", (_, given, more, model, text) => {
     expect(formOf([K.meta(...given)], more).write(model)).toBe(text)
@@ -378,6 +388,52 @@ describe("a text cut into lines", () => {
     ])
   })
 
+  it("runs on for no quote straight after a letter or a digit, which is a mark of the text", () => {
+    expect(cut(K.lines("a 5\" b\nc[\"d 5\ne\"]\nf\"\"g\n\"h, \"\"i\"\"\"\nj"))).toEqual([
+      [1, 1, "a 5\" b"],
+      [2, 3, "c[\"d 5\ne\"]"],
+      [4, 4, "f\"\"g"],
+      [5, 5, "\"h, \"\"i\"\"\""],
+      [6, 6, "j"]
+    ])
+  })
+
+  it("runs on for nothing in a title or a description on a line, but in a name that is `title`", () => {
+    const text = "title a \"b\n accTitle: {\naccDescr : \"c\ntitle { d\ntitle --> e[\"f\ng\"]\ntitle@{ h\n}\ni"
+    expect(cut(K.lines(text))).toEqual([
+      [1, 1, "title a \"b"],
+      [2, 2, " accTitle: {"],
+      [3, 3, "accDescr : \"c"],
+      [4, 4, "title { d"],
+      [5, 6, "title --> e[\"f\ng\"]"],
+      [7, 8, "title@{ h\n}"],
+      [9, 9, "i"]
+    ])
+  })
+
+  it("runs on for a title all in quotes and a link's words from a node that is `title`, and for none after `pie`", () => {
+    const text = "title \"a\nb\"\ntitle -- \"c\nd\" --> e\npie title f \"g\npie showData title {\nh"
+    expect(cut(K.lines(text))).toEqual([
+      [1, 2, "title \"a\nb\""],
+      [3, 4, "title -- \"c\nd\" --> e"],
+      [5, 5, "pie title f \"g"],
+      [6, 6, "pie showData title {"],
+      [7, 7, "h"]
+    ])
+  })
+
+  it("ends at a quote with a \\ before it only where it is told that one may end a text", () => {
+    const text = "a[\"C:\\\"]\nb[\"c\nd\"]\ne@{ x: \"5\\\" f\" }\ng"
+    expect(cut(K.lines(text, true))).toEqual([
+      [1, 1, "a[\"C:\\\"]"],
+      [2, 3, "b[\"c\nd\"]"],
+      [4, 4, "e@{ x: \"5\\\" f\" }"],
+      [5, 5, "g"]
+    ])
+    // Not told, the first line's quote is open till the next one.
+    expect(cut(K.lines(text))[0]).toEqual([1, 2, "a[\"C:\\\"]\nb[\"c"])
+  })
+
   it("runs on over 50 lines more and then stops, so one quote left open does not take the text", () => {
     const lines = K.lines(`"${String.repeat("\n", 80)}`)
     expect(cut(lines)[0]?.slice(0, 2)).toEqual([1, 51])
@@ -414,7 +470,9 @@ describe("words as Mermaid writes them", () => {
   it.each([
     ["quote", K.quote("a \"b\"\nc #35; #"), "\"a #quot;b#quot;<br>c #35;35; #\""],
     ["quote, of nothing", K.quote(""), "\" \""],
+    ["quote, with a \\ at its end", K.quote("C:\\a\\"), "\"C:\\a#92;\""],
     ["quote, with emphasis", K.quote("a **b**\nc"), "\"`a **b**\nc`\""],
+    ["quote, with emphasis and a \\ at its end", K.quote("**a** C:\\"), "\"`**a** C:#92;`\""],
     ["quote, with a word in _", K.quote("a _b_"), "\"`a _b_`\""],
     ["quote, with a _ inside a word", K.quote("a_b_"), "\"a_b_\""],
     ["chartQuote", K.chartQuote("a\\ \"b\"\nc"), "\"a\\\\ \\\"b\\\"\nc\""],

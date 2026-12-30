@@ -178,7 +178,7 @@ export const measureNodes = (spec: Spec, { look, rail, say, style, unit, words, 
     const laid = (): readonly [size: Pair, spot: Pair, words: Pair] => {
       if (rail) return [[width + 28, Math.max(20, height + 4)], [0, 0.5], [24 + width / 2, -height / 2]]
       if (n.sections !== undefined) {
-        return [[Math.max(wide, inner + 2 * px), head + tall], [0.5, head / 2 / (head + tall)], content.words]
+        return [[Math.max(wide, inner + 2 * px), head + tall], [0.5, 0], [0, py]]
       }
       const over = n.figure ?? (DOTS.includes(shape) ? DOT : undefined)
       if (over === undefined) return [...round(shape, content.room, unit), content.words]

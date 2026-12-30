@@ -38,9 +38,9 @@ export const Gantt = /*#__PURE__*/ Diagram.define(Model, drawable, {
     { code: "gantt/dropped-ref", severity: "warning", summary: "An after or until that names no task, dropped on read.", fix: "retargets it to the nearest other task within reach" }
   ],
   guide: {
-    use: "Work over time: tasks with dates or durations, what each waits on, milestones, grouped in sections.",
+    use: "Work over time: tasks with dates or durations, or that start after others, milestones, grouped in sections.",
     avoid:
-      "Events with no length on one line (timeline), steps without dates (flowchart), quantities over time (xychart).",
+      "Events with no length on one line (timeline), steps without dates or arrows for what waits on what (flowchart), quantities over time (xychart).",
     example: {
       title: "Release",
       sections: [{ id: "build", name: "Build" }, { id: "ship", name: "Ship" }],

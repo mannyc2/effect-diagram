@@ -58,7 +58,7 @@ const PIE = "pie title Pets\n  \"Dogs\" : 386\n  \"Cats\" : 85\n"
 const BAD = { type: "flowchart", model: { nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] } }
 
 layer(live)("Agent", (it) => {
-  it.effect("guide lists the types, picks one for a need, and gives one type's schema, example and codes", () =>
+  it.effect("guide lists the types, the nearest to a need first, and gives one type's schema, example and codes", () =>
     Effect.gen(function*() {
       const verbs = yield* client
       const all = yield* verbs.guide({})
@@ -70,13 +70,20 @@ layer(live)("Agent", (it) => {
         expect(all.advice).toMatch(/PNG drawing available\. Pictures by address unavailable: no Assets service/)
       }
       const need = yield* verbs.guide({ need: "the shares of our budget split by team" })
-      expect(isTypes(need) && need.types[0]?.type).toBe("pie")
-      expect((yield* verbs.guide({ need: "zzz qqq" })).advice).toMatch(/^No type fits/)
+      expect(isTypes(need) && Array.map(need.types, (t) => t.type)).toEqual(["pie", "flowchart"])
+      // Words that no type has: the types in their own order, and what else there is.
+      const none = yield* verbs.guide({ need: "zzz qqq" })
+      expect(isTypes(none) && Array.map(none.types, (t) => t.type)).toEqual(["flowchart", "pie"])
+      expect(none.advice).toMatch(/no diagram is an answer.*effect-diagram\/Visual/)
       const one = yield* verbs.guide({ type: "flowchart" })
       expect(one._tag).toBe("Type")
       if (isType(one)) {
         expect(one.schema.dialect).toBe("draft-2020-12")
-        expect(Record.keys(one.schema.definitions).length).toBeGreaterThan(0)
+        // The parts of a flowchart first, then the look and the layout every type has: an answer cut short keeps them.
+        const names = Record.keys(one.schema.definitions)
+        expect(names.slice(0, 3)).toEqual(["Node", "Edge", "Group"])
+        expect(new Set(names)).toEqual(new Set(Record.keys(Diagram.toJsonSchema(Flowchart).definitions)))
+        expect(Record.keys(one).indexOf("example")).toBeLessThan(Record.keys(one).indexOf("schema"))
         expect(one.example).toMatch(/^flowchart\n/)
         expect(Array.map(one.codes, (c) => c.code)).toEqual(Array.map(Problem.codes, (c) => c.code))
       }
@@ -86,32 +93,6 @@ layer(live)("Agent", (it) => {
       expect(Array.map(Pie.codes, (c) => c.code)).toEqual(["pie/no-slices", "pie/empty"])
       expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
-
-  it.effect("guide ranks a need by meaningful rare words rather than stop words, including 2-char names like er/c4", () =>
-    Effect.gen(function*() {
-      const pkce = yield* Agent.guide({
-        need: "Messages between the client and the token endpoint: where the code verifier travels"
-      })
-      expect(isTypes(pkce) && pkce.types[0]?.type).toBe("sequence")
-      const er = yield* Agent.guide({ need: "er" })
-      expect(isTypes(er) && er.types[0]?.type).toBe("er")
-      const c4 = yield* Agent.guide({ need: "c4" })
-      expect(isTypes(c4) && c4.types[0]?.type).toBe("c4")
-      const glue = yield* Agent.guide({ need: "the and with that from to be or" })
-      expect(glue.advice).toMatch(/^No type fits/)
-      // One date or many, and a word that the type's other sentence has too.
-      for (
-        const [need, type] of [
-          ["a plan with a date for each task", "gantt"],
-          ["project plan with dates", "gantt"],
-          ["share of a budget", "pie"],
-          ["the steps of a refund", "flowchart"]
-        ] as const
-      ) {
-        const found = yield* Agent.guide({ need })
-        expect([need, isTypes(found) && found.types[0]?.type]).toEqual([need, type])
-      }
-    }).pipe(Effect.provide(Types.layer)))
 
   it.effect("check reads the line form, Mermaid, JSON and refs; mistakes are problems with fixes", () =>
     Effect.gen(function*() {
@@ -268,6 +249,42 @@ layer(live)("Agent", (it) => {
       const salvaged = yield* verbs.diff({ before: BAD, after: example })
       expect(Array.some(salvaged.problems, (p) => p.code === "dangling-ref")).toBe(true)
     }))
+})
+
+describe("Agent.guide", () => {
+  it.effect("guide ranks a need by meaningful rare words rather than stop words, including 2-char names like er/c4", () =>
+    Effect.gen(function*() {
+      const pkce = yield* Agent.guide({
+        need: "Messages between the client and the token endpoint: where the code verifier travels"
+      })
+      expect(isTypes(pkce) && pkce.types[0]?.type).toBe("sequence")
+      const er = yield* Agent.guide({ need: "er" })
+      expect(isTypes(er) && er.types[0]?.type).toBe("er")
+      const c4 = yield* Agent.guide({ need: "c4" })
+      expect(isTypes(c4) && c4.types[0]?.type).toBe("c4")
+      // Words that say nothing move nothing.
+      const glue = yield* Agent.guide({ need: "the and with that from to be or" })
+      const all = yield* Agent.guide({})
+      expect(isTypes(glue) && glue.types).toEqual(isTypes(all) && all.types)
+      // A need that no type is for: words it shares by chance choose none, and every type is there to read.
+      const plans = yield* Agent.guide({ need: "compare three pricing plans" })
+      expect(plans.advice).toMatch(
+        /^Those that share words with the need, if any do, come first, which is no choice yet/
+      )
+      expect(isTypes(plans) && plans.types.length).toBe(isTypes(all) && all.types.length)
+      // One date or many, and a word that the type's other sentence has too.
+      for (
+        const [need, type] of [
+          ["a plan with a date for each task", "gantt"],
+          ["project plan with dates", "gantt"],
+          ["share of a budget", "pie"],
+          ["the steps of a refund", "flowchart"]
+        ] as const
+      ) {
+        const found = yield* Agent.guide({ need })
+        expect([need, isTypes(found) && found.types[0]?.type]).toEqual([need, type])
+      }
+    }).pipe(Effect.provide(Types.layer)))
 })
 
 describe("Agent.skill and Agent.refs hardening (S10, S12)", () => {

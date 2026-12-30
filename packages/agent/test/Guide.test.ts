@@ -1,4 +1,7 @@
-/** `Agent.guide`: which types there are, which fits a need told in words, and one type in full; and what the host can do. */
+/**
+ * `Agent.guide`: which types there are, in which order for a need told in words, and one type in full; and what the host
+ * can do.
+ */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -91,35 +94,47 @@ describe("guide with a need", () => {
     named("flow", "Tasks in order, and the choices on the way.", "Dates of tasks."),
     named("boxes", "A category and what it holds, order aside.", "Glass.")
   ])
-  const NONE = "No type fits these words: no diagram is an answer, and prose or a table may say it better."
-  // Four types. A word one type's use has weighs ln 5 (1.61), a word of two ln 2.5 (0.92); one a type's
-  // `avoid` alone has weighs as much against it; a type's own name weighs 3 ln 5 (4.83).
+  /** What the answer says of its order, whatever the need: shared words are too weak to choose a type by. */
+  const NO_CHOICE = "Those that share words with the need, if any do, come first, which is no choice yet: go by what " +
+    "each is for. Where none fits, no diagram is an answer: prose or a table may say it better, and in code " +
+    "effect-diagram/Visual draws a graphic of your own."
+  const orderFor = (need: string) =>
+    Effect.gen(function*() {
+      const found = yield* Agent.guide({ need })
+      expect(found.advice).toBe(NO_CHOICE)
+      return isTypes(found) && Array.map(found.types, (t) => t.type)
+    })
+  // Four types, those alike as they are served. A word one type's use has weighs ln 5 (1.61), a word of two ln 2.5
+  // (0.92); one a type's `avoid` alone has weighs as much against it; a type's own name weighs 3 ln 5 (4.83).
   const needs: ReadonlyArray<readonly [string, need: string, types: ReadonlyArray<string>]> = [
-    ["the type whose use has the word", "a whole", ["pie"]],
-    ["a word in the plural for the one", "one share", ["pie"]],
-    ["a word in the one for the plural", "categories", ["boxes"]],
-    ["a word whose plural has es", "a choice", ["flow"]],
-    ["whatever its case", "SHARES", ["pie"]],
-    ["the types that share a word, in the order they are served", "tasks", ["gantt", "flow"]],
-    ["the type with more of the words first", "tasks and choices", ["flow", "gantt"]],
-    ["the type with the rarer word first", "tasks, by category", ["boxes", "gantt", "flow"]],
-    ["less a type that is not for a word asked for", "shares in order", ["flow", "boxes", "pie"]],
-    ["the type named, whatever else is asked", "a gantt of choices", ["gantt", "flow"]],
-    ["at most three", "a gantt, shares, choices and categories", ["gantt", "pie", "flow"]]
+    ["the type whose use has the word first, and last the one it is not for", "a whole", [
+      "pie",
+      "flow",
+      "boxes",
+      "gantt"
+    ]],
+    ["first by a word in the plural for the one", "one share", ["pie", "flow", "boxes", "gantt"]],
+    ["first by a word in the one for the plural", "categories", ["boxes", "pie", "gantt", "flow"]],
+    ["first by a word whose plural has es", "a choice", ["flow", "pie", "gantt", "boxes"]],
+    ["first by a word whatever its case", "SHARES", ["pie", "flow", "boxes", "gantt"]],
+    ["the types that share a word first, in the order they are served", "tasks", ["gantt", "flow", "boxes", "pie"]],
+    ["the type with more of the words first", "tasks and choices", ["flow", "gantt", "boxes", "pie"]],
+    ["the type with the rarer word first", "tasks, by category", ["boxes", "gantt", "flow", "pie"]],
+    ["later a type that is not for a word asked for", "shares in order", ["flow", "boxes", "pie", "gantt"]],
+    ["the type named first, whatever else is asked", "a gantt of choices", ["gantt", "flow", "pie", "boxes"]],
+    ["all of them, however many share a word", "a gantt, shares, choices and categories", [
+      "gantt",
+      "pie",
+      "flow",
+      "boxes"
+    ]]
   ]
   for (const [name, need, expected] of needs) {
-    it.effect(`picks ${name}`, () =>
+    it.effect(`lists ${name}`, () =>
       Effect.gen(function*() {
-        const found = yield* Agent.guide({ need })
-        expect(isTypes(found) && Array.map(found.types, (t) => t.type)).toEqual(expected)
+        expect(yield* orderFor(need)).toEqual(expected)
       }).pipe(Effect.provide(types)))
   }
-
-  it.effect("says which fits best and what it is for", () =>
-    Effect.gen(function*() {
-      const found = yield* Agent.guide({ need: "a whole" })
-      expect(found.advice).toBe("pie fits best: The shares of a whole.")
-    }).pipe(Effect.provide(types)))
 
   const none: ReadonlyArray<readonly [string, string]> = [
     ["no type's use has a word of it", "a map of the city"],
@@ -129,11 +144,9 @@ describe("guide with a need", () => {
     ["it is empty", ""]
   ]
   for (const [name, need] of none) {
-    it.effect(`says that no diagram is an answer where ${name}`, () =>
+    it.effect(`lists them as they are served where ${name}`, () =>
       Effect.gen(function*() {
-        const found = yield* Agent.guide({ need })
-        expect(found.advice).toBe(NONE)
-        expect(isTypes(found) && found.types.length).toBe(4)
+        expect(yield* orderFor(need)).toEqual(["pie", "gantt", "flow", "boxes"])
       }).pipe(Effect.provide(types)))
   }
 })

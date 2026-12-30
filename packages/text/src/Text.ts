@@ -80,7 +80,10 @@ export class TextMetrics extends /*#__PURE__*/ Context.Service<TextMetrics, {
 /** The default face's tables, bundled: what `layerBuiltin` measures with. */
 export const builtin: Table = Plain.builtin
 
-/** A `Measure` from tables by family; unknown families fall back to the default face's widths. */
+/**
+ * A `Measure` from tables by family; unknown families fall back to the default face's widths, and those monospaced by
+ * their name (`ui-monospace`, `JetBrains Mono`) to 0.6 em a letter.
+ */
 export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain.fromTables
 
 /**
@@ -188,12 +191,13 @@ export const layerCanvas: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.effect(
 )
 
 /**
- * The bundled default face as the `Fonts` service itself: every family measures with its tables; inlining keeps a
+ * The bundled default face as the `Fonts` service itself: every family measures with its tables, one that is
+ * monospaced by its name with a monospaced face's; inlining keeps a
  * data URL, gives the Geist family Geist's file, and drops any other file, which no page could fetch from the SVG.
  * What `FontFiles` answers for a family its files do not name.
  */
 export const fontsBuiltin: typeof Fonts.Service = /*#__PURE__*/ Fonts.of({
-  table: () => Effect.succeed(Plain.builtin),
+  table: (font) => Effect.succeed(Plain.standIn(font.family)),
   inline: (font) =>
     Effect.succeed(
       font.src !== undefined && isFontDataUrl(font.src)

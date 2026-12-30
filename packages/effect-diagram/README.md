@@ -108,7 +108,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Units`             | units told apart when compiling: screen and world px, milliseconds, frames; `millis` reads a duration, and `millisUnsafe` throws `InvalidDuration`                              |
 | `effect-diagram/Viewport`          | the page a scene is shown on: vertical, landscape, square, slide and og sizes, how it fits, its backdrop and the safe box text stays in                                         |
 | `effect-diagram/Camera`            | how one space shows in another: a view's centre, zoom and turn, zoom about the pointer, fit a box, fly between views; where a drawing is placed                                 |
-| `effect-diagram/Svg`               | SVG from a scene, the look's palette as CSS custom properties                                                                                                                   |
+| `effect-diagram/Svg`               | SVG from a scene, the look's palette as CSS custom properties; `responsive` puts a drawing for each width in one page                                                           |
 | `effect-diagram/Png`               | PNG from a scene through a `Rasterizer`: `layerAuto` (the fastest the host has), `layerWasm`, `layerWasmPool` (on workers), `layerNative`                                       |
 | `effect-diagram/Frames`            | a timeline's frames as raw RGBA or PNG: pictures, faces and grain set up once, layers drawn once and pasted                                                                     |
 | `effect-diagram/Video`             | `Video.encode`: a stream of frames handed to the `Video.Encoder` service a host provides                                                                                        |
@@ -187,7 +187,7 @@ The `effect-diagram` command is the package `effect-diagram-cli`, on Bun. A diag
 
 ```sh
 bun add -d effect-diagram-cli effect                       # or, not installed: bunx -p effect-diagram-cli effect-diagram
-bunx effect-diagram guide --need "the steps of a refund"   # which type fits
+bunx effect-diagram guide --need "the steps of a refund"   # what each type is for
 bunx effect-diagram guide --type flowchart                 # its JSON Schema, an example and its codes
 bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error
 bunx effect-diagram draw flow.mmd --png flow.png           # also --svg, --as scene, parts or words, --width, --widths

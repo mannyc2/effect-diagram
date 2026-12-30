@@ -252,14 +252,18 @@ describe("Svg.responsive", () => {
     expect(Svg.containerRules([], () => "d")).toEqual({ css: "", entries: [] })
   })
 
-  it("holds each drawing, the last of its width, in the class its rule names, as wide as there is room", () => {
+  it("holds each drawing, the last of its width, in the class its rule names, as wide as there is room up to its own", () => {
     const html = Svg.responsive(
-      [{ from: 500, scene: scene(50) }, { from: 0, scene: scene(1) }, { from: 0, scene: scene(2) }],
+      [
+        { from: 500, scene: { ...scene(50), width: 640 } },
+        { from: 0, scene: scene(1) },
+        { from: 0, scene: { ...scene(2), width: 320 } }
+      ],
       { idPrefix: "p-", size: "natural" }
     )
     const parts = Array.map(
-      [...String.matchAll(html, /<div class="([^"]+)">(<svg[\s\S]*?<\/svg>)<\/div>/g)],
-      ([, name = "", svg = ""]) => ({ name, root: read(svg) })
+      [...String.matchAll(html, /<div class="([^"]+)" style="max-width:(\d+)px">(<svg[\s\S]*?<\/svg>)<\/div>/g)],
+      ([, name = "", most = "", svg = ""]) => ({ name, most, root: read(svg) })
     )
     // The rule that shows a class says its range before it.
     const shown = (name: string) =>
@@ -268,6 +272,7 @@ describe("Svg.responsive", () => {
       Array.map(parts, (p) => [shown(p.name), drawn(p.root, "box").attributes["width"], p.root.attributes["width"]])
     )
       .toEqual([["(width < 500px)", "2", "100%"], ["(min-width:500px)", "50", "100%"]])
+    expect(Array.map(parts, (p) => p.most)).toEqual(["320", "640"])
     expect(Array.map(parts, (p) => drawn(p.root, "box").attributes["id"])).toEqual(["p-0-box", "p-1-box"])
     expect(html).toContain("style=\"container-type:inline-size\"")
   })

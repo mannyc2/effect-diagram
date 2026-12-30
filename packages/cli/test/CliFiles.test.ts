@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
+import * as String from "effect/String"
 import { answer, environment, folder, modules, run } from "./cliHost.ts"
 import { host, isPng, sizeOf } from "./host.ts"
 
@@ -243,5 +244,23 @@ layer(Layer.merge(host, environment(modules().importer)))("several faults", (it)
       expect(said).toEqual([
         `effect-diagram: ${file}: 2 errors, the first ${first.code} at ${first.at}: ${first.message}`
       ])
+    }))
+})
+
+layer(Layer.merge(host, environment(modules().importer)))("an answer", (it) => {
+  it.effect("is printed with what fits a line of 110 on it, and the rest opened two spaces deep", () =>
+    Effect.gen(function*() {
+      const { put } = yield* folder("files-")
+      const file = yield* put("two.json", misspelt)
+      const { printed } = yield* run("check", file)
+      // The answer is longer than a line, so it opens; a list in it that fits stays on its name's line.
+      expect(String.startsWith("{\n  \"ok\": false,\n")(printed)).toBe(true)
+      expect(printed).toContain("\n      \"expected\": [\"write\",\"check\"],\n")
+      const lines = String.split((yield* run("guide", "--type", "flowchart")).printed, "\n")
+      // A line is longer only where one text is: a name and its words can't be broken in JSON.
+      const long = Array.filter(lines, (line) => line.length > 110)
+      expect(Array.filter(long, (line) => !/^ *("[^"]+": )?"([^"\\]|\\.)*",?$/.test(line))).toEqual([])
+      // Some of its parts share a line, or it would not be shorter than one line for each name.
+      expect(Array.some(lines, (line) => /^ +"[^"]+": \{.+\},?$/.test(line))).toBe(true)
     }))
 })

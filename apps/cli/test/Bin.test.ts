@@ -120,9 +120,13 @@ describe("bin", () => {
 
   it.live("an answer longer than a pipe holds (64 KiB) reaches stdout whole", () =>
     Effect.gen(function*() {
-      const guide = yield* bin("guide", "--type", "gantt")
-      expect(guide.stdout.length).toBeGreaterThan(65_536)
-      expect([guide.status, (yield* answer(guide.stdout)).type, guide.stderr]).toEqual([0, "gantt", ""])
+      // `check` gives the diagram back, so a label of 14,000 words is an answer of 70,000 characters.
+      const { put } = yield* folder
+      const label = Array.join(Array.replicate("word", 14_000), " ")
+      const file = yield* put("long.json", yield* toJson({ nodes: [{ id: "a", label }], edges: [] }))
+      const checked = yield* bin("check", file, "--type", "flowchart")
+      expect(checked.stdout.length).toBeGreaterThan(65_536)
+      expect([checked.status, (yield* answer(checked.stdout)).ok, checked.stderr]).toEqual([0, true, ""])
     }).pipe(Effect.provide(platform)), 30_000)
 
   it.live(

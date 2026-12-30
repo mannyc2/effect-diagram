@@ -17,7 +17,7 @@ const td = new TestDiagram.Asserts(QuadrantChart, mermaid)
 const read = td.reading().all
 const write = td.writing().succeed
 const draw = (model: QuadrantChart, width = 1440) => td.drawing().succeedEffect(model, { width })
-const { box, lines, mark } = TestDiagram.Asserts
+const { box, leaded, lines, mark } = TestDiagram.Asserts
 const near = (n: number) => expect.closeTo(n, 4)
 
 describe("a statement of Mermaid's quadrantChart", () => {
@@ -178,7 +178,11 @@ describe("a quadrant chart written as Mermaid", () => {
 describe("what checking a quadrant chart says", () => {
   const point = { label: "Docs", x: 0.5, y: 0.5 }
   const cases: ReadonlyArray<
-    readonly [name: string, model: QuadrantChart, said: ReadonlyArray<ReadonlyArray<unknown>>]
+    readonly [
+      name: string,
+      model: QuadrantChart,
+      said: ReadonlyArray<readonly [code: string, at: string, fix: unknown]>
+    ]
   > = [
     ["a point and no name", { points: [point] }, []],
     ["a name and no point", { quadrants: { bottomLeft: "Rest" }, points: [] }, []],
@@ -242,20 +246,24 @@ layer(Testing.TestTextMetrics.layer())("a key on a quadrant chart's point", (it)
           DragTarget.moves(QuadrantChart, model, scene, { collection: "points", id }),
           (c) => [c.label, c.patch]
         )
-      const set = (path: string, value: number) => ({ op: "replace", path, value })
+      // A drop sets both of a point's values, so a key's edit says the one it leaves too.
+      const set = (id: string, x: number, y: number) => [
+        { op: "replace", path: `/points/${id}/x`, value: x },
+        { op: "replace", path: `/points/${id}/y`, value: y }
+      ]
       const middle = keys("a/b")
       expect(middle).toHaveLength(4)
       expect(middle).toEqual(expect.arrayContaining([
-        ["Set a/b to 0.15 across and 0.8 up", [set("/points/a~1b/x", 0.15)]],
-        ["Set a/b to 0.25 across and 0.8 up", [set("/points/a~1b/x", 0.25)]],
-        ["Set a/b to 0.2 across and 0.75 up", [set("/points/a~1b/y", 0.75)]],
-        ["Set a/b to 0.2 across and 0.85 up", [set("/points/a~1b/y", 0.85)]]
+        ["Set a/b to 0.15 across and 0.8 up", set("a~1b", 0.15, 0.8)],
+        ["Set a/b to 0.25 across and 0.8 up", set("a~1b", 0.25, 0.8)],
+        ["Set a/b to 0.2 across and 0.75 up", set("a~1b", 0.2, 0.75)],
+        ["Set a/b to 0.2 across and 0.85 up", set("a~1b", 0.2, 0.85)]
       ]))
       const corner = keys("c")
       expect(corner).toHaveLength(2)
       expect(corner).toEqual(expect.arrayContaining([
-        ["Set c to 0.95 across and 0 up", [set("/points/c/x", 0.95)]],
-        ["Set c to 1 across and 0.05 up", [set("/points/c/y", 0.05)]]
+        ["Set c to 0.95 across and 0 up", set("c", 0.95, 0)],
+        ["Set c to 1 across and 0.05 up", set("c", 1, 0.05)]
       ]))
     }))
 })
@@ -307,12 +315,10 @@ layer(Testing.TestTextMetrics.layer())("a quadrant chart's drawing", (it) => {
   it.effect("puts the four tiles at the plot's corners, the same size, as far apart across as down", () =>
     Effect.gen(function*() {
       const { scene } = yield* placed(wide)
-      const [one, two, three, four] = [
-        box(scene, "quadrant.topRight"),
-        box(scene, "quadrant.topLeft"),
-        box(scene, "quadrant.bottomLeft"),
-        box(scene, "quadrant.bottomRight")
-      ]
+      const one = box(scene, "quadrant.topRight")
+      const two = box(scene, "quadrant.topLeft")
+      const three = box(scene, "quadrant.bottomLeft")
+      const four = box(scene, "quadrant.bottomRight")
       expect([one.x, one.y, three.x, three.y]).toEqual([four.x, two.y, two.x, four.y])
       expect(Array.map([one, three, four], (b) => [b.width, b.height])).toEqual(
         Array.map([one, three, four], () => [near(two.width), near(two.height)])
@@ -326,18 +332,23 @@ layer(Testing.TestTextMetrics.layer())("a quadrant chart's drawing", (it) => {
     Effect.gen(function*() {
       const { plot, scene, share } = yield* placed(wide)
       expect([share("xAxis.low")[0], share("xAxis.high")[0]]).toEqual([near(0.25), near(0.75)])
-      expect([share("yAxis.high")[1], share("yAxis.low")[1]]).toEqual([near(0.25), near(0.75)])
+      const down = (id: string) => {
+        const line = leaded(scene, id)
+        return (line.y + line.height / 2 - plot.y) / plot.height
+      }
+      expect([down("yAxis.high"), down("yAxis.low")]).toEqual([near(0.25), near(0.75)])
       expect(box(scene, "xAxis.low").y).toBeGreaterThan(plot.y + plot.height)
-      const up = box(scene, "yAxis.high")
-      const down = box(scene, "yAxis.low")
-      expect(up.x + up.width).toBeLessThan(plot.x)
-      expect(up.x + up.width).toBeCloseTo(down.x + down.width, 4)
+      const high = box(scene, "yAxis.high")
+      const low = box(scene, "yAxis.low")
+      expect(high.x + high.width).toBeLessThan(plot.x)
+      expect(high.x + high.width).toBeCloseTo(low.x + low.width, 4)
     }))
 
   it.effect("keeps the plot's shape where it is drawn narrower", () =>
     Effect.gen(function*() {
-      const bare: QuadrantChart = { width: 600, height: 300, points }
-      const full = (yield* placed(bare)).plot
+      // The chart's margins, which its size counts, are narrower in less than 600 px: both rooms are under that.
+      const bare: QuadrantChart = { width: 500, height: 250, points }
+      const full = (yield* placed(bare, 560)).plot
       const less = (yield* placed(bare, 390)).plot
       expect(less.width).toBeLessThan(full.width)
       expect(less.width / less.height).toBeCloseTo(full.width / full.height, 4)

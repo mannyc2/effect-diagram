@@ -19,7 +19,7 @@ const td = new TestDiagram.Asserts(Sankey, mermaid)
 const read = td.reading().all
 const write = td.writing().succeed
 const draw = (model: Sankey, width = 1440) => td.drawing().succeedEffect(model, { width })
-const { box, lines } = TestDiagram.Asserts
+const { box, leaded, lines } = TestDiagram.Asserts
 
 type Flow = readonly [source: string, target: string, value: number]
 /** A model of its flows, its nodes in the order the flows name them. */
@@ -193,7 +193,6 @@ const placed = (model: Sankey, width?: number) =>
       const n = (i: number) => p[i] ?? NaN
       return { x0: n(0), x1: n(6), top0: n(1), top1: n(7), thick0: n(19) - n(1), thick1: n(13) - n(7) }
     }),
-    label: (name: string) => box(scene, `nodes/${name}#label`),
     scene
   }))
 type Placed = Effect.Success<ReturnType<typeof placed>>
@@ -267,8 +266,8 @@ layer(Testing.TestTextMetrics.layer())("a Sankey diagram's bars", (it) => {
 
   it.effect("keep their label's height where the column can afford it, the tall ones giving it", () =>
     Effect.gen(function*() {
-      const { bar, label } = yield* placed(of([["a", "t", 1000], ["b", "t", 1], ["c", "t", 1]], { nodePadding: 2 }))
-      const line = label("b").height
+      const { bar, scene } = yield* placed(of([["a", "t", 1000], ["b", "t", 1], ["c", "t", 1]], { nodePadding: 2 }))
+      const line = leaded(scene, "nodes/b#label").height
       const middle = (n: string) => bar(n).y + bar(n).height / 2
       expect(middle("c") - middle("b")).toBeGreaterThanOrEqual(line - 0.01)
       // b and c take a line each, less their two gaps' share: a has the rest.
@@ -319,17 +318,15 @@ layer(Testing.TestTextMetrics.layer())("a Sankey diagram's bands", (it) => {
     ["b", "t", 3]
   ]
   /** The bands at one side of a node, from the top, each with the middle of the bar at its other end. */
-  const side = ({ bands, bar }: Placed, name: string, out: boolean) =>
-    Array.sortWith(
-      Array.flatMap(flows, ([source, target], i) => {
-        const b = bands[i]
-        if (b === undefined || (out ? source : target) !== name) return []
-        const other = bar(out ? target : source)
-        return [{ top: out ? b.top0 : b.top1, thick: out ? b.thick0 : b.thick1, other: other.y + other.height / 2 }]
-      }),
-      (b) => b.top,
-      Order.Number
-    )
+  const side = ({ bands, bar }: Placed, name: string, out: boolean) => {
+    const all = Array.flatMap(flows, ([source, target], i) => {
+      const b = bands[i]
+      if (b === undefined || (out ? source : target) !== name) return []
+      const other = bar(out ? target : source)
+      return [{ top: out ? b.top0 : b.top1, thick: out ? b.thick0 : b.thick1, other: other.y + other.height / 2 }]
+    })
+    return Array.sortWith(all, (b) => b.top, Order.Number)
+  }
 
   it.effect("are as thick as their flow at both ends, from one bar's side to the next's", () =>
     Effect.gen(function*() {
@@ -392,7 +389,8 @@ layer(Testing.TestTextMetrics.layer())("a Sankey diagram's bands", (it) => {
   it.effect("and bars stay in a chart whose flows are close to the largest number or the least", () =>
     Effect.gen(function*() {
       for (const by of [1e308, 1e-300]) {
-        const { bar } = yield* placed(of([["a", "c", 0.75 * by], ["b", "c", 0.25 * by]]))
+        // With no values said: 308 digits in a label would have the chart give up its shape for them.
+        const { bar } = yield* placed(of([["a", "c", 0.75 * by], ["b", "c", 0.25 * by]], { showValues: false }))
         // 400 px less a gap of 12, three parts of it to one.
         expect([bar("a").height, bar("b").height], `${by}`).toEqual([near(0.75 * 388), near(0.25 * 388)])
       }

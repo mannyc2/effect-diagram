@@ -10,6 +10,8 @@ import { mermaid } from "@effect-diagram/types/types/pie/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as String from "effect/String"
 import { isPath } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -17,7 +19,7 @@ const td = new TestDiagram.Asserts(Pie, mermaid)
 const read = td.reading().all
 const write = td.writing().succeed
 const draw = (model: Pie, width = 1440) => td.drawing().succeedEffect(model, { width })
-const { box, lines, mark } = TestDiagram.Asserts
+const { box, leaded, lines, mark } = TestDiagram.Asserts
 const near = (n: number) => expect.closeTo(n, 3)
 
 /** Slices named a, b, c and so on, of these values. */
@@ -37,7 +39,7 @@ describe("a statement of Mermaid's pie", () => {
     ["pie\naccDescr: By count", { description: "By count" }]
   ]
   for (const [header, model] of headers) {
-    it(`reads ${header.replace("\n", ", then ")}`, () => {
+    it(`reads ${String.replace(header, "\n", ", then ")}`, () => {
       expect(read(`${header}\n"a" : 2`)).toEqual({ model: of([2], model), problems: [] })
     })
   }
@@ -213,7 +215,8 @@ layer(Testing.TestTextMetrics.layer())("a pie's slices", (it) => {
       Effect.gen(function*() {
         const { scene } = yield* draw(of([1, 1], more))
         const { cx, cy, radius } = rim(scene, "a")
-        const [right, left] = [middle(box(scene, "slices/a#share")), middle(box(scene, "slices/b#share"))]
+        const right = middle(leaded(scene, "slices/a#share"))
+        const left = middle(leaded(scene, "slices/b#share"))
         expect([(right.x - cx) / radius, right.y - cy]).toEqual([near(at), near(0)])
         expect([(left.x - cx) / radius, left.y - cy]).toEqual([near(-at), near(0)])
       }))
@@ -229,7 +232,7 @@ layer(Testing.TestTextMetrics.layer())("a pie's slices", (it) => {
             Array.range(0, p.length / 2 - 1),
             (i) => Math.hypot((p[2 * i] ?? NaN) - cx, (p[2 * i + 1] ?? NaN) - cy) / radius
           )
-          return Math.min(...far)
+          return Number.ReducerMin.combineAll(far)
         })
       expect(yield* least(of([3, 1], { ring: 0.6 }))).toBeCloseTo(0.6, 4)
       expect(yield* least(of([3, 1]))).toBeCloseTo(0, 4)
@@ -238,9 +241,10 @@ layer(Testing.TestTextMetrics.layer())("a pie's slices", (it) => {
   it.effect("that are all 0 leave one empty circle", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw(of([0, 0]))
-      expect(Array.filter(Array.map(scene.marks, (m) => m.id), (id) => id === "empty" || id.endsWith("#rim"))).toEqual([
-        "empty"
-      ])
+      expect(Array.filter(Array.map(scene.marks, (m) => m.id), (id) => id === "empty" || String.endsWith(id, "#rim")))
+        .toEqual([
+          "empty"
+        ])
     }))
 
   it.effect("say their value and share to one who hears them", () =>
@@ -255,7 +259,7 @@ layer(Testing.TestTextMetrics.layer())("a pie's legend", (it) => {
   const both = (model: Pie, width?: number) =>
     Effect.map(draw(model, width), ({ problems, scene }) => {
       const legend = Array.filter(scene.marks, (m) => m.role === "legend")
-      const pie = Scene.bounds(Array.filter(scene.marks, (m) => m.id.endsWith("#rim")))
+      const pie = Scene.bounds(Array.filter(scene.marks, (m) => String.endsWith(m.id, "#rim")))
       return { pie, legend: Scene.bounds(legend), scene, problems }
     })
   const right = (b: Scene.Box) => b.x + b.width
@@ -281,11 +285,13 @@ layer(Testing.TestTextMetrics.layer())("a pie's legend", (it) => {
   it.effect("is in a ring's hole where it fits, and under the pie where it does not, which is said", () =>
     Effect.gen(function*() {
       const held = yield* both(of([1, 2], { legend: "center", ring: 0.9 }))
-      expect([middle(held.legend).x, middle(held.legend).y]).toEqual([
-        expect.closeTo(middle(held.pie).x, 0),
-        expect.closeTo(middle(held.pie).y, 0)
-      ])
-      expect(held.problems).toEqual([])
+      // A row a slice, from the top of the first one's line to the foot of the second's.
+      const first = leaded(held.scene, "slices/a#name")
+      const last = leaded(held.scene, "slices/b#name")
+      const { cx, cy } = rim(held.scene, "a")
+      expect([middle(held.legend).x, (first.y + bottom(last)) / 2]).toEqual([near(cx), near(cy)])
+      // Nothing is said of the legend; a band of a tenth of 120 px is too thin for a share's line of 16.
+      expect(Array.map(held.problems, (p) => p.at)).toEqual(["/slices"])
       const moved = yield* both(of([1, 2], { legend: "center" }))
       expect(moved.legend.y).toBeGreaterThan(bottom(moved.pie))
       expect(Array.map(moved.problems, (p) => [p.code, p.at, p.message])).toEqual([
@@ -319,7 +325,7 @@ layer(Testing.TestTextMetrics.layer())("a pie's legend", (it) => {
       ])
         .toEqual([true, true, true])
       const plain = (yield* draw(of([1, 0, 3]))).scene
-      expect(Array.some(plain.marks, (m) => m.id.endsWith("#value"))).toBe(false)
+      expect(Array.some(plain.marks, (m) => String.endsWith(m.id, "#value"))).toBe(false)
     }))
 
   it.effect("gives way to a name at each slice past eight, on the side the slice is on, a legend asked for being said", () =>
@@ -338,6 +344,6 @@ layer(Testing.TestTextMetrics.layer())("a pie's legend", (it) => {
       expect([Array.every(down, (b) => b.x > cx), Array.every(up, (b) => right(b) < cx)]).toEqual([true, true])
       const gaps = (all: ReadonlyArray<Scene.Box>) => Array.zipWith(all, all.slice(1), (a, b) => b.y > a.y)
       expect([gaps(down), gaps(up)]).toEqual([Array.replicate(true, 4), Array.replicate(false, 4)])
-      expect(box(scene, "slices/a#figure").y).toBeCloseTo(bottom(name("a")), 0)
+      expect(leaded(scene, "slices/a#figure").y).toBeCloseTo(bottom(leaded(scene, "slices/a#name")), 4)
     }))
 })

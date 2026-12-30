@@ -11,6 +11,7 @@ import { mermaid } from "@effect-diagram/types/types/radar/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { isEllipse, isPath } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -18,7 +19,7 @@ const td = new TestDiagram.Asserts(Radar, mermaid)
 const read = td.reading().all
 const write = td.writing().succeed
 const draw = (model: Radar, width = 1440) => td.drawing().succeedEffect(model, { width })
-const { box, lines, mark } = TestDiagram.Asserts
+const { box, leaded, lines, mark } = TestDiagram.Asserts
 const near = (n: number) => expect.closeTo(n, 3)
 
 const abc = [{ id: "a" }, { id: "b" }, { id: "c" }]
@@ -81,10 +82,8 @@ describe("a statement of Mermaid's radar", () => {
   it("says which axes a curve by axis has no value for, or that there is no axis", () => {
     const says = (text: string) => Array.map(read(`radar-beta\n${text}`).problems, (p) => [p.code, p.message])
     expect(says("axis a, b, c\ncurve x{b: 1}")).toEqual([["syntax", "the curve x gives values by axis, none for a, c"]])
-    expect(says("curve x{b: 1}")).toEqual([
-      ["syntax", "the curve x gives values by axis, the chart has no axes"],
-      ["lossy", "the curve x gives values for axes the chart has not: b"]
-    ])
+    // A text with an error gives no model, and says its errors alone: not that b is left out.
+    expect(says("curve x{b: 1}")).toEqual([["syntax", "the curve x gives values by axis, the chart has no axes"]])
   })
 
   it("leaves out a value for an axis the chart has not, and says so", () => {
@@ -144,7 +143,7 @@ describe("a radar written as Mermaid", () => {
     const { problems } = write({ ...three, min: -5, max: -1, curves: [{ id: "x", values: [0, -2, 3] }] })
     expect(
       Array.map(
-        Array.filter(problems, (p) => p.message.startsWith("Mermaid reads no -")),
+        Array.filter(problems, (p) => String.startsWith(p.message, "Mermaid reads no -")),
         (p) => [p.severity, p.message]
       )
     )
@@ -265,7 +264,8 @@ const corners = (scene: Scene.Scene, first: string, curve: string, n: number) =>
   const p = pointsOf(scene, `curves/${curve}`)
   // The outline starts at the first corner, then has three points a side, the last of them the next corner.
   return Array.makeBy(n, (i) => {
-    const [dx, dy] = [(p[i * 6] ?? NaN) - cx, (p[i * 6 + 1] ?? NaN) - cy]
+    const dx = (p[i * 6] ?? NaN) - cx
+    const dy = (p[i * 6 + 1] ?? NaN) - cy
     return { x: dx / rim, y: dy / rim }
   })
 }
@@ -362,7 +362,7 @@ layer(Testing.TestTextMetrics.layer())("a radar's curve", (it) => {
 })
 
 layer(Testing.TestTextMetrics.layer())("a radar's rings", (it) => {
-  const rings = (scene: Scene.Scene) => Array.filter(scene.marks, (m) => m.id.startsWith("ring."))
+  const rings = (scene: Scene.Scene) => Array.filter(scene.marks, (m) => String.startsWith(m.id, "ring."))
   const cases: ReadonlyArray<readonly [name: string, ticks: number | undefined, n: number]> = [
     ["five where it gives no number", undefined, 5],
     ["as many as it gives", 3, 3],
@@ -400,14 +400,22 @@ layer(Testing.TestTextMetrics.layer())("a radar's rings", (it) => {
       const { scene } = yield* draw({ axes, curves: [] })
       const rim = box(scene, "ring.5")
       const at = (id: string) => box(scene, `axes/${id}#name`)
-      const [north, east, south, west] = [at("north"), at("east"), at("south"), at("west")]
+      const north = at("north")
+      const east = at("east")
+      const south = at("south")
+      const west = at("west")
       expect(north.y + north.height).toBeLessThan(rim.y)
       expect(east.x).toBeGreaterThan(rim.x + rim.width)
       expect(south.y).toBeGreaterThan(rim.y + rim.height)
       expect(west.x + west.width).toBeLessThan(rim.x)
-      const [middleX, middleY] = [rim.x + rim.width / 2, rim.y + rim.height / 2]
+      const middleX = rim.x + rim.width / 2
+      const middleY = rim.y + rim.height / 2
+      const level = (id: string) => {
+        const line = leaded(scene, `axes/${id}#name`)
+        return line.y + line.height / 2
+      }
       expect([north.x + north.width / 2, south.x + south.width / 2]).toEqual([near(middleX), near(middleX)])
-      expect([east.y + east.height / 2, west.y + west.height / 2]).toEqual([near(middleY), near(middleY)])
+      expect([level("east"), level("west")]).toEqual([near(middleY), near(middleY)])
     }))
 
   it.effect("have a legend of the curves beside them unless it is off or there is no curve", () =>

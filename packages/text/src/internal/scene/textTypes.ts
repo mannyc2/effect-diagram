@@ -30,6 +30,8 @@ export interface Run {
   readonly font: Font
   readonly maxWidth?: number | undefined
   readonly maxLines?: number | undefined
+  /** Whether a word stays whole at its hyphens, its slashes and the like. One wider than `maxWidth` is cut all the same. */
+  readonly whole?: boolean | undefined
 }
 
 /** A measured label, already broken into lines. */

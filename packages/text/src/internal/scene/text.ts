@@ -233,7 +233,11 @@ export const wrap = (run: Text.Run, width: (text: string) => number): ReadonlyAr
     }
     const breaks = HAS_HAN.test(paragraph) ? BREAK_BESIDE : BREAK_AFTER
     const segs = paragraph.split(" ").filter((word) => word !== "").flatMap((word, i) =>
-      word.split(breaks).map((part, j): Seg => ({ text: part, w: width(part), space: j === 0 && i > 0 }))
+      (run.whole === true ? [word] : word.split(breaks)).map((part, j): Seg => ({
+        text: part,
+        w: width(part),
+        space: j === 0 && i > 0
+      }))
     )
     out.push(...(Array.isReadonlyArrayNonEmpty(segs) ? balanced(segs, max, spaceW, width) : [""]))
   }

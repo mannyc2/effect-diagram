@@ -72,6 +72,21 @@ describe("how Text.wrap fills lines", () => {
     })
   }
 
+  for (const [name, mark] of after) {
+    it(`keeps a word with ${name} whole when words are to stay whole`, () => {
+      const text = `abcd${mark}efg hi`
+      expect(lines(text, 8)).toEqual([`abcd${mark}`, "efg hi"])
+      expect(Text.wrap({ text, font: one, maxWidth: 8, whole: true }, length)).toEqual([`abcd${mark}efg`, "hi"])
+    })
+  }
+
+  it("cuts a word too wide for its line though words are to stay whole", () => {
+    expect(Text.wrap({ text: "ab-cdefghij", font: one, maxWidth: 8, whole: true }, length)).toEqual([
+      "ab-cdef-",
+      "ghij"
+    ])
+  })
+
   it("puts no space between the parts of one word", () => {
     expect(lines("ab-cd-ef", 6)).toEqual(["ab-", "cd-ef"])
   })

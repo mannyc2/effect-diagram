@@ -102,6 +102,8 @@ interface Syncing {
   readonly known: Map<string, DiagramEvent>
   /** The log's entries the sync has read, by id. */
   readonly read: Set<string>
+  /** Whether the log has been read since the sync began: till then what it held before is not known. */
+  begun: boolean
   /** How many of the board's own entries had ended (`Hubs.Replica`) as the sync last took in what it was told of. */
   ended: number
   readonly seams: Seams
@@ -265,7 +267,7 @@ const decoded = (
 const reread = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<void> =>
   Effect.gen(function*() {
     const entries = yield* Effect.catchCause(
-      s.log.entries,
+      Effect.tap(s.log.entries, () => Effect.sync(() => (s.begun = true))),
       (cause) => Effect.as(Effect.logError("BoardEventLog: the event log could not be read", cause), [])
     )
     const unread = Array.filter(entries, (entry) => !s.read.has(entry.idString))
@@ -297,14 +299,15 @@ type Stepped = "Done" | "Wait" | "Again"
  * (the log's once it says anything of it). Waits while the board has a commit whose event the sync has not heard;
  * again where the board moved under a pull; done where a pull fails on a board that did not move (said in the log).
  * A commit counts once its write has ended, in this sync or before it: one the log refused then, or that went to
- * another document, is no event this sync could wait for.
+ * another document, is no event this sync could wait for. Waits too till the log could be read once: the commits made
+ * before this sync are known from there alone, and a replay without them would take them back.
  */
 const step = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<Stepped> =>
   Effect.gen(function*() {
     const [doc, replicas] = yield* Effect.tx(
       Effect.all([docOf(s.live), TxRef.get(s.hub.replicas)], { concurrency: 1 })
     )
-    if (s.ended < doc.version - Hubs.replicaOf(replicas, s.own).pulls) return "Wait"
+    if (!s.begun || s.ended < doc.version - Hubs.replicaOf(replicas, s.own).pulls) return "Wait"
     const to = yield* Effect.withSpan(
       sink === undefined ?
         replayed(s, undefined) :
@@ -410,6 +413,7 @@ export const make = (seams: Seams) =>
       document,
       known: new Map(),
       read: new Set(),
+      begun: false,
       ended: 0,
       seams,
       before: undefined,

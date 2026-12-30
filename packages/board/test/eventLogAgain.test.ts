@@ -25,11 +25,16 @@ const identity = Layer.succeed(
   EventLog.Identity.of({ publicKey: "test", privateKey: Redacted.make(new Uint8Array(32)) })
 )
 
-/** A log whose journal refuses every write while `disk` is refusing, as a full disk would. */
-const logOn = (disk: { refusing: boolean }) => {
+/** A log whose journal refuses every write while `disk` is refusing, as a full disk does, and reads while `unread`. */
+const logOn = (disk: { refusing: boolean; unread?: boolean }) => {
   const journal = Effect.map(EventJournal.makeMemory, (memory) =>
     EventJournal.EventJournal.of({
       ...memory,
+      entries: Effect.suspend(() =>
+        disk.unread === true
+          ? Effect.fail(new EventJournal.EventJournalError({ method: "entries", cause: "unread" }))
+          : memory.entries
+      ),
       writeMany: (options) =>
         disk.refusing
           ? Effect.fail(new EventJournal.EventJournalError({ method: "writeMany", cause: "refused" }))
@@ -50,8 +55,7 @@ const named = (id: string, name: string) => (model: Kanban.Kanban): Kanban.Kanba
   cards: Array.map(model.cards, (c) => (c.id === id ? { ...c, name } : c))
 })
 
-const modelOf = (on: Board.Recorded<Kanban.Kanban>) =>
-  Effect.map(SubscriptionRef.get(on.board.state), (s) => s.model)
+const modelOf = (on: Board.Recorded<Kanban.Kanban>) => Effect.map(SubscriptionRef.get(on.board.state), (s) => s.model)
 
 /** What a board shows once it shows `model`, or 2,000 turns on. */
 const shown = (on: Board.Recorded<Kanban.Kanban>, model: Kanban.Kanban) =>
@@ -99,4 +103,24 @@ describe("Board/EventLog, a board's second sync", () => {
       expect(yield* shown(a, sea)).toEqual(sea)
       expect((yield* BoardEventLog.events("one")).length).toBe(1)
     }).pipe(Effect.scoped, Effect.provide(logOn({ refusing: false }))))
+
+  it.effect("of a log that can't be read as it starts, it keeps the edits the log has till it can", () => {
+    const disk = { refusing: false, unread: false }
+    return Effect.gen(function*() {
+      const a = yield* made("a")
+      const b = yield* made("b")
+      yield* Effect.scoped(Effect.gen(function*() {
+        yield* BoardEventLog.sync(a.board, { documentId: "one" })
+        yield* a.board.update(named("a", "Kept"))
+      }))
+      yield* BoardEventLog.sync(b.board, { documentId: "one" })
+      disk.unread = true
+      yield* BoardEventLog.sync(a.board, { documentId: "one" })
+      const kept = named("a", "Kept")(initial)
+      expect(yield* modelOf(a)).toEqual(kept)
+      disk.unread = false
+      yield* b.board.update(named("c", "Sea"))
+      expect(yield* shown(a, named("c", "Sea")(kept))).toEqual(named("c", "Sea")(kept))
+    }).pipe(Effect.scoped, Effect.provide(logOn(disk)))
+  })
 })

@@ -263,11 +263,12 @@ const written = (
   const key = keyAt(heard._tag, entry.hlc)
   const mark = (on: boolean) => Effect.tx(TxRef.update(hub.writing, (all) => toggled(all, key, on)))
   // Counted and told at once: a sync that has taken in all it was told of has every write counted by then.
-  const ended = TxRef.update(hub.replicas, (all) =>
-    withReplica(all, entry.hlc.replicaId, (r) => ({ ...r, ended: r.ended + 1 })))
+  const ended = TxRef.update(
+    hub.replicas,
+    (all) => withReplica(all, entry.hlc.replicaId, (r) => ({ ...r, ended: r.ended + 1 }))
+  )
   const tell = (heard: Heard) =>
-    Effect.flatMap(Origin, (origin) =>
-      Effect.tx(Effect.andThen(ended, TxPubSub.publish(hub.heard, { heard, origin }))))
+    Effect.flatMap(Origin, (origin) => Effect.tx(Effect.andThen(ended, TxPubSub.publish(hub.heard, { heard, origin }))))
   return Effect.acquireUseRelease(
     mark(true),
     () =>

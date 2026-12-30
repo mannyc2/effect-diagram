@@ -7,7 +7,7 @@
  * the log and the spans show apart from the sink; with no sink, the boards and the log end as they did.
  *
  * The kanban boards of `board/kit.ts` (the commit core's tests) and `board/eventLog.test.ts`'s scenario
- * (`laws/kanbanSync.ts`) are reused, and the flowchart of `board/conflict.test.ts`.
+ * (`laws/kanbanSync.ts`) are reused, and the flowchart of `board/flow.ts`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -96,7 +96,7 @@ const syncs = (entries: ReadonlyArray<Observe.Entry>, op: string) =>
 const total = (all: ReadonlyArray<{ readonly entries: number }>): number =>
   Array.reduce(all, 0, (n, e) => n + e.entries)
 
-/** The card docs, once in Done, is assigned to "shipped" (`board/bindings.test.ts`'s binding). */
+/** The card docs, once in Done, is assigned to "shipped" (the binding of `packages/board/test/bindings.test.ts`). */
 const shipped: Board.Binding<Model> = (model) => {
   const { assigned, column } = named(model)
   return column === "done" && assigned !== "shipped"
@@ -365,7 +365,7 @@ describe("a board's changes at their edges, observed", () => {
     }))
 })
 
-/** b's drag on the catalog's flowchart (`board/conflict.test.ts`): where it stands, b renamed, b and c swapping names. */
+/** b's drag on the catalog's flowchart (`board/flow.ts`): where it stands, b renamed, b and c swapping names. */
 const choice = (key: string, patch: Patch.Patch): Diagram.Choice => ({
   key,
   gesture: "custom",

@@ -3,6 +3,7 @@ import { Gantt } from "@effect-diagram/types/types/gantt"
 import { mermaid } from "@effect-diagram/types/types/gantt/mermaid"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as Order from "effect/Order"
 import * as String from "effect/String"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -294,7 +295,7 @@ describe("a Gantt chart written as Mermaid", () => {
     it(`writes ${name}, and says what the text does not hold`, () => {
       const { problems, text } = write(model)
       expect(lines(text)).toEqual(["gantt", ...expected])
-      expect(Array.map(problems, (p) => p.at).toSorted()).toEqual([...lost].toSorted())
+      expect(Array.sort(Array.map(problems, (p) => p.at), Order.String)).toEqual(Array.sort(lost, Order.String))
     })
   }
 

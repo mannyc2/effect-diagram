@@ -264,7 +264,8 @@ layer(Testing.TestTextMetrics.layer())("an XY chart's bars and points", (it) => 
         near(box(scene, "rows/b#0").x)
       ])
       for (const id of ["a", "b", "c"]) {
-        const [bar, label] = [box(scene, `rows/${id}#0`), box(scene, `rows/${id}#label`)]
+        const bar = box(scene, `rows/${id}#0`)
+        const label = box(scene, `rows/${id}#label`)
         expect([label.y < bar.y + bar.height / 2, label.y + label.height > bar.y + bar.height / 2]).toEqual([
           true,
           true

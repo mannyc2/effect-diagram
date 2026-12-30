@@ -10,6 +10,7 @@ import { mermaid } from "@effect-diagram/types/types/timeline/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { isPath } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -190,7 +191,7 @@ layer(Testing.TestTextMetrics.layer())("a timeline's drawing", (it) => {
       expect([from, to]).toEqual([to, expect.closeTo((bottom(one) + event(0, 0).y) / 2, 4)])
       expect(x).toBeGreaterThan(right(three))
       // A spine ties the periods that have events to the last of them.
-      const spines = Array.filter(Array.map(scene.marks, (k) => k.id), (id) => id.endsWith("#spine"))
+      const spines = Array.filter(Array.map(scene.marks, (k) => k.id), (id) => String.endsWith(id, "#spine"))
       expect(spines).toEqual(["periods/#0#spine", "periods/#2#spine"])
       const spine = box(scene, "periods/#0#spine")
       expect([spine.y, bottom(spine)]).toEqual([expect.closeTo(bottom(one), 4), expect.closeTo(bottom(event(0, 2)), 4)])

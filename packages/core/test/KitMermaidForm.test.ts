@@ -198,6 +198,8 @@ describe("a title and a description", () => {
   it.each<readonly [string, ReadonlyArray<string>, object]>([
     ["title", ["title One"], { title: "One" }],
     ["title with a colon", ["title : One"], { title: "One" }],
+    ["title with a colon close to it", ["title:One"], { title: "One" }],
+    ["title with a colon that is its text's", ["title :-) One"], { title: ":-) One" }],
     ["title with nothing after it", ["title"], {}],
     ["accTitle", ["accTitle: One"], { title: "One" }],
     ["title over an accTitle before it", ["accTitle: One", "title Two"], { title: "Two" }],
@@ -239,6 +241,14 @@ describe("a title and a description", () => {
       { titled: true },
       { title: "No #1" },
       "---\ntitle: \"No #1\"\n---\nparts\n"
+    ],
+    ["as a line with a colon of its own", ["line"], { titled: true }, { title: ":-) One" }, "parts\n  title :-) One\n"],
+    [
+      "in front matter where a line would take its colon",
+      ["line"],
+      { titled: true },
+      { title: ": One" },
+      "---\ntitle: \": One\"\n---\nparts\n"
     ]
   ])("are written %s", (_, given, more, model, text) => {
     expect(formOf([K.meta(...given)], more).write(model)).toBe(text)

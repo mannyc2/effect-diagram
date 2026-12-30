@@ -126,7 +126,7 @@ const landsOn = <M, A>(a: Active<M, A>): Choice<A> | undefined => {
 export const fromStart = <M, A>(m: Memory<M, A>, own: Choice<A> | undefined): Choice<A> | undefined => {
   const before = m.before
   if (before === undefined) return own
-  if (own === undefined) return { key: Array.join(m.beforeKeys, ">"), label: "", action: before }
+  if (own === undefined) return { key: Array.join(m.beforeKeys, ">"), label: m.beforeLabel, action: before }
   const action = m.chain === undefined ? own.action : m.chain(before, own.action)
   return { ...own, key: Array.join([...m.beforeKeys, own.key], ">"), action }
 }

@@ -202,7 +202,8 @@ export interface Preview<A> {
   readonly choice: Option.Option<A>
   /**
    * What a drop now lands on, in words: its place's own (`Words.label`), else the target's for its action (`labelOf`).
-   * `""` where neither gives any, and where a drop puts the part back.
+   * A drag that went on from a state keeps that state's words till it shows the next. `""` where neither gives any, and
+   * where a drop puts the part back.
    */
   readonly label: string
   /** The state the scene stands for, before `onDrop`'s maps (a branch transition plays its changes). */

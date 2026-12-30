@@ -27,6 +27,9 @@ const along = (mark: Scene.Mark): Array<Scene.Point> => {
   })
 }
 
+/** What walking an outline leaves of a distance that is none, px: a point on a rim may lie this far off it. */
+const NOISE = 1e-6
+
 const nearest = (marks: ReadonlyArray<Scene.Mark>, p: Scene.Point): number =>
   Array.reduce(marks, Infinity, (d, m) => Math.min(d, Scene.distance(m, p)))
 
@@ -84,7 +87,7 @@ export const geometry = (
   const name = (t: Scene.Point | Scene.Box | string) =>
     typeof t === "string" ? t : "width" in t ? `${t.x}, ${t.y}, ${t.width} x ${t.height}` : `${t.x}, ${t.y}`
   const check = (d: number, miss: (d: number) => string): LawResult =>
-    d <= tolerance ? ok : failed(`${part} ${miss(Number.round(d, 1))}`)
+    d <= tolerance + NOISE ? ok : failed(`${part} ${miss(Number.round(d, 1))}`)
   if ("near" in expect) {
     const to = expect.near
     const theirs = typeof to === "string" ? marksOf(scene, to) : []
@@ -101,7 +104,7 @@ export const geometry = (
   for (const other of expect.apart) {
     const theirs = marksOf(scene, other)
     const d = Math.max(most(own, depth(theirs)), most(theirs, depth(own)))
-    if (d > tolerance) return check(d, (d) => `overlaps ${other} by ${d} px`)
+    if (d > tolerance + NOISE) return check(d, (d) => `overlaps ${other} by ${d} px`)
   }
   return ok
 }

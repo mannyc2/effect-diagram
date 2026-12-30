@@ -1,4 +1,4 @@
-/** A quote or a brace in a text that has no quotes round it: it is a mark of that text, and the lines after it are read. */
+/** A quote or a brace in a text that has no quotes round it is a mark of that text, and the lines after it are read; and a `\` before the quote that ends a label. */
 import { expect, it } from "@effect/vitest"
 import * as Mermaid from "effect-diagram/Mermaid"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
@@ -17,6 +17,10 @@ it.each([
   }],
   ["a title's one quote", "pie\ntitle he said \"no\n\"A\" : 3\n", { title: "he said \"no", slices: [{ label: "A" }] }],
   ["a title's one brace", "pie\ntitle a { b\n\"A\" : 3\n", { title: "a { b", slices: [{ label: "A" }] }],
+  ["a title's one quote, on the first line", "pie title he said \"no\n\"A\" : 3\n", {
+    title: "he said \"no",
+    slices: [{ label: "A" }]
+  }],
   ["a description's", "flowchart\naccDescr: a 5\" disc\nA --> B\n", {
     description: "a 5\" disc",
     nodes: [{ id: "A" }, { id: "B" }]
@@ -30,4 +34,15 @@ it.each([
   }]
 ])("%s: %j", (_, text, model) => {
   expect(modelOf(text)).toMatchObject(model)
+})
+
+it("a flowchart's label that ends in a `\\` is read, alone and with another after it, and written so that it reads back", () => {
+  const nodes = [{ id: "a", label: "C:\\" }, { id: "b", label: "two\nlines \\ here" }]
+  const text = "flowchart\na[\"C:\\\"]\nb[\"two\nlines \\ here\"]\n"
+  expect(modelOf(text)).toMatchObject({ nodes })
+  expect(modelOf("flowchart\na[\"C:\\\"] --> b[\"x\"]\n"))
+    .toMatchObject({ nodes: [{ id: "a", label: "C:\\" }, { id: "b", label: "x" }] })
+  const back = Mermaid.write(flowchart)({ nodes, edges: [] })
+  expect(back.problems).toEqual([])
+  expect(modelOf(back.text)).toMatchObject({ nodes })
 })

@@ -52,10 +52,8 @@ export const cleanXml = (raw: string): string => clean(raw, /(?:&?#|&(?!x?\d))(\
  */
 export const quote = (s: string): string => {
   if (s === "") return "\" \""
-  const t = String.replace(String.replace(s, /#(?=\w+;)/g, "#35;"), /"/g, "#quot;")
-  return /\*\*|(^|\s)_\S/.test(s)
-    ? `"\`${t}\`"`
-    : `"${String.replace(String.replace(t, /\n/g, "<br>"), /\\$/, "#92;")}"`
+  const t = String.replace(String.replace(String.replace(s, /#(?=\w+;)/g, "#35;"), /"/g, "#quot;"), /\\$/, "#92;")
+  return /\*\*|(^|\s)_\S/.test(s) ? `"\`${t}\`"` : `"${String.replace(t, /\n/g, "<br>")}"`
 }
 
 /** A label quoted as the chart grammars write it: backslashes and quotes escaped with `\`. */

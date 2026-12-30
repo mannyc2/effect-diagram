@@ -76,8 +76,12 @@ export const className = (written = /^\w+$/): F.Piece<unknown> => ({
   write: ({ class: name }) => (written.test(F.str(name)) ? `:::${F.str(name)}` : undefined)
 })
 
-/** A line that is one text to its end: a title or a description, whose quotes and braces are characters of it. */
-const TEXT = /^\s*(?:acc(?:Title|Descr)\s*:|pie\s+(?:showData\s+)?title\s|title\s(?!.*(?:[[({>|:@]|--|==|-\.)\s*["{]))/
+/**
+ * A line that is one text to its end: a title or a description, whose quotes and braces are characters of it. No title is
+ * one all in quotes, which may have several lines, nor a line of a graph from a node called `title`.
+ */
+const TEXT =
+  /^\s*(?:acc(?:Title|Descr)\s*:|pie\s+(?:showData\s+)?title\s|title\s(?!\s*"|.*(?:[[({>|:@]|--|==|-\.)\s*["{]))/
 
 /**
  * Whether a quote or a brace is open in `t`, less what `closed` finds: the texts in quotes, the comments, and the quotes

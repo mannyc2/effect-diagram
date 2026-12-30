@@ -348,15 +348,6 @@ describe("Mermaid", () => {
     }
   })
 
-  it("reads a flowchart's label that ends in a `\\`, and writes it so that it reads back", () => {
-    const nodes = [{ id: "a", label: "C:\\" }, { id: "b", label: "two\nlines \\ here" }]
-    const { model, problems } = ok("flowchart LR\n  a[\"C:\\\"]\n  b[\"two\nlines \\ here\"]\n", [flowchart])
-    expect([model.nodes, problems]).toEqual([nodes, []])
-    const back = Mermaid.write(flowchart)(model)
-    expect(back.problems).toEqual([])
-    expect(ok(back.text, [flowchart]).model.nodes).toEqual(nodes)
-  })
-
   it("reads a flowchart written on one line, and past a `;` with nothing before it", () => {
     const plain = ok("graph TD\n  a --> b\n  b --> c", Types.all).model
     for (

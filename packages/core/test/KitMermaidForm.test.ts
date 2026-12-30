@@ -401,6 +401,17 @@ describe("a text cut into lines", () => {
     ])
   })
 
+  it("runs on for a title all in quotes and a link's words from a node that is `title`, and for none after `pie`", () => {
+    const text = "title \"a\nb\"\ntitle -- \"c\nd\" --> e\npie title f \"g\npie showData title {\nh"
+    expect(cut(K.lines(text))).toEqual([
+      [1, 2, "title \"a\nb\""],
+      [3, 4, "title -- \"c\nd\" --> e"],
+      [5, 5, "pie title f \"g"],
+      [6, 6, "pie showData title {"],
+      [7, 7, "h"]
+    ])
+  })
+
   it("ends at a quote with a \\ before it only where it is told that one may end a text", () => {
     const text = "a[\"C:\\\"]\nb[\"c\nd\"]\ne@{ x: \"5\\\" f\" }\ng"
     expect(cut(K.lines(text, true))).toEqual([
@@ -451,6 +462,7 @@ describe("words as Mermaid writes them", () => {
     ["quote, of nothing", K.quote(""), "\" \""],
     ["quote, with a \\ at its end", K.quote("C:\\a\\"), "\"C:\\a#92;\""],
     ["quote, with emphasis", K.quote("a **b**\nc"), "\"`a **b**\nc`\""],
+    ["quote, with emphasis and a \\ at its end", K.quote("**a** C:\\"), "\"`**a** C:#92;`\""],
     ["quote, with a word in _", K.quote("a _b_"), "\"`a _b_`\""],
     ["quote, with a _ inside a word", K.quote("a_b_"), "\"a_b_\""],
     ["chartQuote", K.chartQuote("a\\ \"b\"\nc"), "\"a\\\\ \\\"b\\\"\nc\""],

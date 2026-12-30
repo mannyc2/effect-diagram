@@ -21,6 +21,13 @@ const cell = (u: unknown): string => {
   return /[",\r\n]/.test(s) ? `"${String.replace(s, /"/g, "\"\"")}"` : s
 }
 
+/** Rows, each run on while a cell's quotes are open, as they are after an odd number of quotes; at most 50 lines more. */
+const rows = (text: string): ReadonlyArray<F.Line> =>
+  K.joinLines(text, (t) => {
+    if (/^\s*%%/.test(t) || String.split(t, "\"").length % 2 === 1) return false
+    return String.split(t, "\n").length <= 50
+  })
+
 const flow: F.Statement = {
   line: { re: `${CELL},${CELL},${CELL}` },
   coll: "links",
@@ -56,7 +63,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "sankey",
   aliases: ["sankey-beta"],
   expects: "a flow, source,target,value",
-  lines: K.lines,
+  lines: rows,
   plain: true,
   takes: { "nodes.name": /^[\s\x20-\x7e]*$/ },
   statements: [flow],

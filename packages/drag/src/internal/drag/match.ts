@@ -529,6 +529,8 @@ const evalCustom = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag:
   const won = results[i]
   const leaf = won === undefined ? undefined : activeLeaf(won.active)
   if (won === undefined || (c.commit && leaf !== undefined && !checked(c.m, leaf))) {
+    // What it showed before it shows no more, so tremor has nothing of it to hold.
+    if (c.commit) c.m.winners.delete(s.id)
     return nothing(near, amongNone(results))
   }
   if (c.commit) c.m.winners.set(s.id, i)

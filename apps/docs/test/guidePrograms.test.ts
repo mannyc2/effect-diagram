@@ -79,9 +79,9 @@ describe("Drawings that fit: one page for phones and desktops", () => {
       const { forms, page } = yield* fitsMain.main
       expect(forms[0]?.from).toBe(320)
       expect(forms.length).toBeGreaterThan(1)
-      const caps = Array.map([...page.matchAll(/style="max-width:([\d.]+)px"/g)], (m) => m[1])
+      const caps = Array.map([...String.matchAll(page, /style="max-width:([\d.]+)px"/g)], (m) => m[1])
       expect(caps).toEqual(Array.map(forms, (f) => `${Number.round(f.scene.width, 2)}`))
-      expect(page.split("@font-face")).toHaveLength(2)
+      expect(String.split(page, "@font-face")).toHaveLength(2)
     }))
 
   it.effect("stands on the look's own canvas, light and dark, as the drawing does", () =>
@@ -96,7 +96,7 @@ describe("Drawings that fit: one page for phones and desktops", () => {
       const { graphic } = yield* fitsMain.main
       expect(graphic).toContain("@container (width < 720px)")
       expect(graphic).toContain("@container (min-width:720px)")
-      expect(graphic.split("<svg ")).toHaveLength(3)
+      expect(String.split(graphic, "<svg ")).toHaveLength(3)
     }))
 })
 

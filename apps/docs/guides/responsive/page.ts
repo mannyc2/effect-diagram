@@ -64,4 +64,4 @@ const steps = [step(1, "Find the order number"), step(2, "Write to support"), st
 export const graphic = Effect.all([
   Effect.map(Visual.compile(Visual.column(steps, { gap: 12 })), (scene) => ({ from: 0, scene })),
   Effect.map(Visual.compile(Visual.row(steps, { gap: 24, align: "center" })), (scene) => ({ from: 720, scene }))
-]).pipe(Effect.map((drawings) => Svg.responsive(drawings, { scheme: "auto", font: geist })))
+], { concurrency: 1 }).pipe(Effect.map((drawings) => Svg.responsive(drawings, { scheme: "auto", font: geist })))

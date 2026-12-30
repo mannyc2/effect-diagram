@@ -82,8 +82,8 @@ export const guide: Guide = {
             "- **Fewer words where there is less room.** The phone names every other hour: a function of the width can " +
             "leave out what a narrow drawing can't hold, or set a row as a column.\n" +
             "- **`Scene.modify`** names the drawing. Without a title a reader who can't see it hears \"visual\".\n" +
-            "- **`font: geist`** puts the letters it was measured with in the page. Without them the reader's own " +
-            "font stands in, squeezed or stretched to the same width.\n\n" +
+            "- **`font: geist`** puts the names' letters in the page. Without them the reader's own font stands in, " +
+            "squeezed or stretched to the same width, as the hours stand in the reader's own monospaced face.\n\n" +
             "[Drawings that fit](/guides/responsive) has the page to put round it."
         ),
         section("compile", "From a visual to a scene"),

@@ -56,6 +56,6 @@ const drawn = (visual: Visual.Visual) =>
 export const forms = Effect.all([
   Effect.map(drawn(Visual.pad(hours(302, 2), 8)), (scene) => ({ from: 0, scene })),
   Effect.map(drawn(Visual.pad(hours(672, 1), 8)), (scene) => ({ from: 728, scene }))
-])
+], { concurrency: 1 })
 
 export const figure = Effect.map(forms, (drawings) => Svg.responsive(drawings, { scheme: "auto", font: geist }))

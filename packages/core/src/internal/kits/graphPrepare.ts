@@ -149,9 +149,10 @@ export const prepare = (given: Spec, context: DrawAttempt) => {
   const direction = settings.direction ?? "TB"
   const tb = direction === "TB" || direction === "BT"
   const em = m.font.size
+  // Down the page nodes stand side by side in a rank, so their labels wrap sooner: at 10 em by the standard look's 14.
   const wrap = rail
     ? Math.max(10 * em, (room ?? 400) - 72)
-    : (settings.direction === undefined || !tb ? m.label.wrap : 10) * em
+    : (settings.direction === undefined || !tb ? m.label.wrap : m.label.wrap * 5 / 7) * em
   const words = (text: string, font: Text.Font, maxWidth: number, fill = "text", keep?: Text.Run["keep"]): Words => {
     const box = context.measure({ text: plain(text), font, maxWidth, keep })
     return { given: true, box, font, fill, width: box.width, height: box.height }

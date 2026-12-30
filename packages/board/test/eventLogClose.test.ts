@@ -173,6 +173,59 @@ describe("Board/EventLog, a scope closed straight after an edit", () => {
     }).pipe(Effect.provide(measured)))
 
   /**
+   * The start of a sync, as its end: one begun straight after the edits returns with both in the log, and its board
+   * caught up with what the log had, b's new name for card c.
+   */
+  it.effect("a sync begun straight after the edits has both in the log, and the board caught up, as it returns", () =>
+    Effect.gen(function*() {
+      const a = yield* made("a")
+      const b = yield* made("b")
+      yield* Effect.scoped(Effect.gen(function*() {
+        yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+        yield* b.board.update(named("c", "Sea"))
+      }))
+      for (const edit of EDITS) yield* a.board.update(edit)
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      // b's edit is the log's first.
+      expect(Array.drop(yield* logged, 1)).toEqual(LOGGED)
+      expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(named("c", "Sea")(renamed))
+    }).pipe(Effect.scoped, Effect.provide(inMemory)))
+
+  /**
+   * An interrupt of a sync that writes edits made before it: the store has both, held for it, and the sync is
+   * interrupted as its first write waits. The next sync is given nothing to write, so what the first leaves out is in
+   * no log for good.
+   */
+  it.effect("a sync interrupted as it writes the edits held for it ends once both are in the log", () =>
+    Effect.gen(function*() {
+      const gate = yield* Deferred.make<void>()
+      const writing = yield* Deferred.make<void>()
+      const memory = yield* EventJournal.makeMemory
+      const slow = EventJournal.EventJournal.of({
+        ...memory,
+        writeMany: (options) =>
+          Effect.andThen(
+            Effect.andThen(Deferred.succeed(writing, undefined), Deferred.await(gate)),
+            memory.writeMany(options)
+          )
+      })
+      yield* Effect.gen(function*() {
+        const a = yield* made("a")
+        for (const edit of EDITS) yield* a.board.update(edit)
+        const store = yield* Board.Persistence
+        yield* Stream.runDrain(Stream.take(store.entries, EDITS.length))
+        const syncing = yield* Effect.forkChild(Effect.scoped(BoardEventLog.sync(a.board, { documentId: DOCUMENT })))
+        yield* Deferred.await(writing)
+        const closing = yield* Effect.forkChild(Fiber.interrupt(syncing))
+        yield* turnsTill(() => closing.pollUnsafe() !== undefined)
+        yield* Deferred.succeed(gate, undefined)
+        yield* Fiber.join(closing)
+        yield* Effect.scoped(BoardEventLog.sync(a.board, { documentId: DOCUMENT }))
+        expect(yield* logged).toEqual(LOGGED)
+      }).pipe(Effect.scoped, Effect.provide(logOver(slow)))
+    }).pipe(Effect.provide(measured)))
+
+  /**
    * The plain store never lost them: the board's close appends what its fiber has not. A store that takes a turn for
    * each append, the board closed straight after the second edit: both are in it, in commit order.
    */

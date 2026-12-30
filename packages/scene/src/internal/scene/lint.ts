@@ -1,9 +1,10 @@
 /**
  * A scene checked as drawn, every group, pose and the camera applied: text over text, over lines or over another
  * part's shape (`overlapsOf`, which every draw reports); the lint (ids used twice, groups that loop or are missing,
- * see-through groups drawn in pieces, marks not finite or outside, small text and targets, text outside the safe area,
- * text contrast). No Schema and no Effect. Given a sink that takes `Observe.WIDE`, each tells what it checked and found
- * in one wide event (`scene/overlaps`, `scene/lint`), timed by the sink's clock.
+ * see-through groups drawn in pieces, pictures, effects and colours no writer draws, marks not finite or outside, small
+ * text and targets, text outside the safe area, text contrast). No Schema and no Effect. Given a sink that takes
+ * `Observe.WIDE`, each tells what it checked and found in one wide event (`scene/overlaps`, `scene/lint`), timed by the
+ * sink's clock.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -13,12 +14,14 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import * as Color from "../../Color.ts"
 import { center, contains, overlaps, spot, union } from "../geometry/box.ts"
 import { covers, filled, groundAt, reading, schemesOf, shade, shown } from "./ground.ts"
 import { isImage, isPath, isText } from "./guards.ts"
 import { safeImageHref } from "./image.ts"
 import { boxesOf, lookupOf, search } from "./marks.ts"
 import { finite, flat, ID, isOpen, loose, meet } from "./outline.ts"
+import { effectColours, fillColours } from "./scene.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { cameraFor, groupsOf } from "./space.ts"
 
@@ -27,8 +30,11 @@ type Point = Scene.Point
 type Box = Scene.Box
 type Found = Array<Problem.Problem>
 
+/** Where a mark is said to be: at its part, or at the whole when it draws none. */
+const placeOf = (m: Mark): string => m.part ? `/${m.part}` : ""
+
 const report = (out: Found, code: Problem.Problem["code"], m: Mark, message: string, more?: Partial<Problem.Problem>) =>
-  out.push(Problem.make(code, m.part ? `/${m.part}` : "", message, more))
+  out.push(Problem.make(code, placeOf(m), message, more))
 
 /** The most problems one event says the place of. */
 const LOCATED = 16
@@ -250,6 +256,47 @@ interface Checked {
 /** Whether a box is large enough to press, as the scene is shown. */
 const roomy = (b: Box, scene: Scene.Scene): boolean => Math.min(b.width, b.height) * scene.fit.scale >= 24
 
+/**
+ * What paints though no colour is read from it: `none`, the page's own colour, and a call only a browser works out
+ * (`var(--ink)`, `color-mix(…)`), of the characters a writer passes on. A `url(…)` is none: writers drop it.
+ */
+const PASSED =
+  /^(?:none|currentcolor|inherit|initial|unset|revert|(?!.*(?:url|expression)\s*\()[a-z-]+\([\w#%(),./ +-]+\))$/i
+
+/**
+ * Says each colour named that no writer draws, with the name nearest it: a shape filled with one is black, and a line of
+ * one is not drawn. First those of the scene's defs, then of each mark it is given.
+ */
+const coloursLint = ({ drawn: { defs, palette }, out }: Checked) => {
+  const say = (at: string, whose: string, colour: string, names: Readonly<Record<string, unknown>>) => {
+    if (Record.has(names, colour) || PASSED.test(colour) || Option.isSome(Color.rgba(colour))) return
+    const near = Option.toArray(Problem.suggest(colour, [...Record.keys(names), ...Color.names()]))
+    const guess = Array.join(Array.map(near, (name) => `; the nearest is ${name}`), "")
+    const message = `${whose} ${colour} is neither a colour of the scene nor a CSS colour${guess}`
+    out.push(Problem.make("wrong-value", at, message, {
+      severity: "warning",
+      ...(near.length > 0 && { expected: near })
+    }))
+  }
+  for (const [name, def] of Record.toEntries(defs?.fills ?? {})) {
+    for (const colour of Array.dedupe(fillColours(def))) say("", `the fill ${name}'s colour`, colour, palette)
+  }
+  for (const [name, def] of Record.toEntries(defs?.effects ?? {})) {
+    for (const colour of Array.dedupe(effectColours(def))) say("", `the effect ${name}'s colour`, colour, palette)
+  }
+  const names = { ...palette, ...defs?.fills }
+  return (m: Mark) => {
+    for (const property of ["fill", "stroke"] as const) {
+      const colour = m.paint?.[property]
+      if (colour !== undefined) say(placeOf(m), `${m.id}'s ${property}`, colour, names)
+    }
+    const pieces = isText(m) ? Array.flatten(m.pieces ?? []) : []
+    for (const colour of Array.dedupe(Array.flatMap(pieces, (piece) => Array.fromNullishOr(piece.fill)))) {
+      if (colour !== m.paint?.fill) say(placeOf(m), `${m.id}'s fill`, colour, names)
+    }
+  }
+}
+
 /** The checks of every mark, each given its box as drawn and its place in the scene's order. */
 const OF_MARKS = {
   ids: ({ out }: Checked) => {
@@ -259,13 +306,18 @@ const OF_MARKS = {
       seen.add(m.id)
     }
   },
-  /** What a mark names that no writer draws: a picture's address it refuses, effects the scene does not define. */
-  names: ({ drawn, out }: Checked) => (m: Mark) => {
-    if (isImage(m) && safeImageHref(m.href) === undefined) {
-      report(out, "missing-image", m, `image ${m.id} has an address no writer loads; it draws as a placeholder`)
-    }
-    for (const e of lacking(drawn, m.paint?.effect)) {
-      report(out, "unknown-effect", m, `${m.id} names the effect ${e}, which the scene does not define`)
+  /** What is named that no writer draws: a picture's address it refuses, effects the scene does not define, colours. */
+  names: (checked: Checked) => {
+    const { drawn, out } = checked
+    const colours = coloursLint(checked)
+    return (m: Mark) => {
+      if (isImage(m) && safeImageHref(m.href) === undefined) {
+        report(out, "missing-image", m, `image ${m.id} has an address no writer loads; it draws as a placeholder`)
+      }
+      for (const e of lacking(drawn, m.paint?.effect)) {
+        report(out, "unknown-effect", m, `${m.id} names the effect ${e}, which the scene does not define`)
+      }
+      colours(m)
     }
   },
   /** A mark that is not all numbers, or runs outside the scene where no camera frames it. */
@@ -350,7 +402,8 @@ const lintIn = (authored: Scene.Scene, o: LintOptions): Found => {
 
 /**
  * Checks any scene as drawn: duplicate ids, groups that loop or are missing, see-through groups drawn in pieces,
- * non-finite or outside marks, overlaps, small text and targets, text outside the safe area, and text contrast.
+ * pictures, effects and colours no writer draws, non-finite or outside marks, overlaps, small text and targets, text
+ * outside the safe area, and text contrast.
  */
 export const lint = (scene: Scene.Scene, options: LintOptions = {}): ReadonlyArray<Problem.Problem> =>
   told(options.sink, "scene/lint", () => ({ problems: lintIn(scene, options) }), () => ({

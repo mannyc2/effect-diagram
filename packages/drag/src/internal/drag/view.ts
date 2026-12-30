@@ -11,7 +11,7 @@ import * as Option from "effect/Option"
 import { onSegment } from "./between.ts"
 import { blendOf, drawing, withMarks } from "./copies.ts"
 import type { Choice, Preview } from "./dragTypes.ts"
-import { missedAt, snappedOf } from "./glide.ts"
+import { leafCenter, missedAt, snappedOf } from "./glide.ts"
 import { activeLeaf, heaviestOf, matchIdOf } from "./match.ts"
 import {
   type Active,
@@ -20,7 +20,6 @@ import {
   heldAt,
   hyp,
   isDrawn,
-  type Leaf,
   leafScene,
   type Member,
   type Memory,
@@ -114,7 +113,7 @@ const landsOn = <M, A>(a: Active<M, A>): Choice<A> | undefined => {
 export const fromStart = <M, A>(m: Memory<M, A>, own: Choice<A> | undefined): Choice<A> | undefined => {
   const before = m.before
   if (before === undefined) return own
-  if (own === undefined) return { key: Array.join(m.beforeKeys, ">"), label: "", action: before }
+  if (own === undefined) return { key: Array.join(m.beforeKeys, ">"), label: m.beforeLabel, action: before }
   const action = m.chain === undefined ? own.action : m.chain(before, own.action)
   return { ...own, key: Array.join([...m.beforeKeys, own.key], ">"), action }
 }
@@ -467,11 +466,6 @@ export interface Keyboard {
   /** The shown vary's nudges, one step and five, each way along each number: how far each moves the grabbed point on screen. */
   readonly nudges: ReadonlyArray<Point> | undefined
   readonly bigNudges: ReadonlyArray<Point> | undefined
-}
-
-const leafCenter = <M, A>(l: Leaf<M, A>): Point | undefined => {
-  const g = l.geom
-  return isPointTarget(g) ? g.eff : g.reach
 }
 
 /** The vary the keyboard nudges: the one shown, or the spec's only state. */

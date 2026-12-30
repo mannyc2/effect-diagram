@@ -199,9 +199,12 @@ export const model = <F extends Schema.Struct.Fields>(
   meta: { readonly identifier: string; readonly title: string; readonly description?: string | undefined }
 ) => Schema.Struct({ ...Diagram.fields, ...fields }).annotate(meta)
 
-/** Parse a trimmed CSV cell with optional `,` separators as a finite number, keeping invalid text for Schema. */
+/** A number whose commas part its thousands, as `Data.csv` has it: any other comma may be a decimal one (`1,5`). */
+const THOUSANDS = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/
+
+/** Parse a trimmed CSV cell, its thousands parted by `,` or not, as a finite number, keeping other text for Schema. */
 export const csvNumber = (raw: string | undefined): number | string => {
   const cell = String.trim(raw ?? "")
-  const n = Number(String.replace(cell, /,/g, ""))
+  const n = Number(THOUSANDS.test(cell) ? String.replace(cell, /,/g, "") : cell)
   return cell !== "" && Number.isFinite(n) ? n : cell
 }

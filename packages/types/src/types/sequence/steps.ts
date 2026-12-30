@@ -180,7 +180,7 @@ export const pen = (s: S.Sheet, { markers, light }: Look.Look, numbers: ReturnTy
           const paint = filled ? { fill: "accent" } : { fill: "surface", ...ruled }
           s.over.rect(key, "tag", [x, y, pill, PILL], paint, { role: "label", radius: PILL / 2 })
           s.over.text(key, "tag#label", kind, [x + pill / 2, y + (PILL - kind.height) / 2], { anchor: "middle" })
-          const at = [x + pill + 8, y + Math.min(0, (PILL - words.height) / 2)] as const
+          const at = [x + pill + 8, y] as const
           s.over.text(key, "label", words, at)
           return [...at, words.width, words.height]
         }

@@ -69,13 +69,9 @@ const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<stri
   }
 }
 
-/** Each font a text is set in: its own, and what its pieces change of it, whose family has a file of its own. */
+/** Each font a text is set in, by face and file: its own, and what its pieces change of it, whose family has its own file. */
 const readFonts = (fonts: Map<string, Text.Font>, m: Words): void => {
-  const read = (font: Text.Font) => {
-    const key = fontKey(font)
-    // One that names its face's file is not lost to one that does not.
-    if (font.src !== undefined || fonts.get(key)?.src === undefined) fonts.set(key, font)
-  }
+  const read = (font: Text.Font) => fonts.set(`${fontKey(font)}\n${font.src ?? ""}`, font)
   read(m.font)
   for (const line of m.pieces ?? []) {
     for (const { font } of line) {
@@ -86,11 +82,18 @@ const readFonts = (fonts: Map<string, Text.Font>, m: Words): void => {
   }
 }
 
-/** The fonts a scene's words are set in, each family, weight and style once. */
+/** The fonts read, but one that names no file where another of its family, weight and style does. */
+const facesIn = (fonts: ReadonlyMap<string, Text.Font>): ReadonlyArray<Text.Font> => {
+  const all = [...fonts.values()]
+  const filed = new Set(Array.map(Array.filter(all, (f) => f.src !== undefined), fontKey))
+  return Array.filter(all, (f) => f.src !== undefined || !filed.has(fontKey(f)))
+}
+
+/** The fonts a scene's words are set in, each family, weight, style and file once. */
 export const fontsOf = (scene: Scene): ReadonlyArray<Text.Font> => {
   const fonts = new Map<string, Text.Font>()
   for (const m of scene.marks) if (isText(m)) readFonts(fonts, m)
-  return [...fonts.values()]
+  return facesIn(fonts)
 }
 
 /** What a scene needs: its faces, its pictures at the CSS px they are drawn at, and its grain. */
@@ -117,5 +120,5 @@ export const manifestOf = (scenes: Iterable<Scene>, dynamic = false): Manifest =
     if (scene !== last) read(needs, scene)
     last = scene
   }
-  return { fonts: [...needs.fonts.values()], images: needs.images, grains: [...needs.grains.values()], dynamic }
+  return { fonts: facesIn(needs.fonts), images: needs.images, grains: [...needs.grains.values()], dynamic }
 }

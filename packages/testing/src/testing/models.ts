@@ -49,7 +49,8 @@ export interface CheckOptions {
   readonly seed?: number | undefined
   /**
    * A failure's `replay` token: the law checks that one model again, and the steps that shrank it, in place
-   * of the guide example and the models it draws. Give it to the law that reported it.
+   * of the guide example and the models it draws. Give it to the law that reported it. A law that draws
+   * nothing, as its `models` are given, checks those all the same.
    */
   readonly replay?: string | undefined
 }

@@ -1,7 +1,6 @@
 /**
- * `AgUi` streaming provisional drawings: a diagram drawn as far as a call's arguments write it, in the line form (an
- * escaped `\n` split across two deltas), in Mermaid and as a model in JSON, and called unfinished only while it is.
- * And a chat's later runs: what an earlier one drew reaches the model as a picture.
+ * `AgUi` streaming provisional drawings: a diagram drawn as far as a call's arguments write it, in Mermaid and as a model
+ * in JSON, and called unfinished only while it is.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
@@ -11,7 +10,6 @@ import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as LanguageModel from "effect/ai/LanguageModel"
-import type * as Prompt from "effect/ai/Prompt"
 import type * as AiResponse from "effect/ai/Response"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -38,13 +36,16 @@ const DONE: ReadonlyArray<Part> = [
   finish("stop")
 ]
 
-/** A model that answers each call with its next round of parts, and keeps in `heard` the prompt it was sent. */
-const scripted = (rounds: ReadonlyArray<ReadonlyArray<Part>>, heard: Array<Prompt.Prompt> = []) =>
+/** A model that answers each call with its next round of parts. */
+const scripted = (rounds: ReadonlyArray<ReadonlyArray<Part>>) =>
   Layer.effect(
     LanguageModel.LanguageModel,
-    LanguageModel.make({
-      generateText: () => Effect.succeed([]),
-      streamText: ({ prompt }) => Stream.suspend(() => Stream.fromIterable(rounds[heard.push(prompt) - 1] ?? []))
+    Effect.suspend(() => {
+      let round = 0
+      return LanguageModel.make({
+        generateText: () => Effect.succeed([]),
+        streamText: () => Stream.suspend(() => Stream.fromIterable(rounds[round++] ?? []))
+      })
     })
   )
 
@@ -100,18 +101,6 @@ const words = (svgs: ReadonlyArray<string>, of: ReadonlyArray<string>) =>
   Array.map(svgs, (svg) => Array.filter(of, (word) => String.includes(svg, word)))
 
 describe("AgUi streaming provisional drawings", () => {
-  it.effect("detects line-form \\n split across consecutive TOOL_CALL_ARGS chunks", () =>
-    Effect.gen(function*() {
-      // Split right between `\` and `n` after `a "Alpha"` so neither chunk contains `\n` on its own.
-      const svgs = yield* drawnWhile([
-        "{\"diagram\":\"flowchart\\na \\\"Alpha\\\"\\",
-        "nb \\\"Beta\\\"\\",
-        "na -> b\"}"
-      ], { diagram: "flowchart\na \"Alpha\"\nb \"Beta\"\na -> b" })
-      // Piece 1 has `flowchart\n` whole, piece 2 completes a's line via the split `\n`, piece 3 b's and closes it.
-      expect(words(svgs, ["Alpha", "Beta"])).toEqual([[], ["Alpha"], ["Alpha", "Beta"]])
-    }))
-
   it.effect("draws Mermaid as far as its last whole line while it is written", () =>
     Effect.gen(function*() {
       const svgs = yield* drawnWhile([
@@ -157,60 +146,5 @@ describe("AgUi streaming provisional drawings", () => {
       // Closed in the piece that wrote its last part: one drawing, and an argument still open after it says nothing.
       expect(yield* said(`${node}]}}`, ",\"widths\":[320", "]}")).toEqual([[]])
       expect(yield* said(node, ", nope,")).toEqual([["omitted"], ["syntax"]])
-    }))
-})
-
-describe("AgUi over a chat's earlier runs", () => {
-  /** What a model is sent of a part: a text, a call's tool, a tool's result, or a file's data. */
-  const sentOf = (part: Prompt.Part): unknown => {
-    if (part.type === "text") return part.text
-    if (part.type === "tool-call") return part.name
-    if (part.type === "tool-result") return part.result
-    return part.type === "file" ? [part.mediaType, part.data] : part.type
-  }
-  const call = (id: string, name: string) => ({ id, type: "function" as const, function: { name, arguments: "{}" } })
-
-  it.effect("shows a model the picture an earlier run drew as a picture, after the results of its round", () =>
-    Effect.gen(function*() {
-      const heard: Array<Prompt.Prompt> = []
-      const drawn = "{\"_tag\":\"Png\",\"png\":\"AQID\",\"ref\":\"r\"}"
-      yield* Effect.gen(function*() {
-        const agUi = yield* AgUi.handler()
-        yield* Stream.runDrain(agUi.run({
-          threadId: "thread-1",
-          runId: "run-2",
-          messages: [
-            { id: "m-1", role: "user", content: "Draw it." },
-            { id: "m-2", role: "assistant", toolCalls: [call("c-1", "draw"), call("c-2", "photo")] },
-            { id: "m-3", role: "tool", toolCallId: "c-1", content: drawn },
-            { id: "m-4", role: "tool", toolCallId: "c-2", content: "{\"png\":\"BAUG\"}" },
-            { id: "m-5", role: "assistant", content: "Here it is." },
-            { id: "m-6", role: "user", content: "Wider." }
-          ],
-          tools: [{ name: "photo", description: "A tool of the page's own." }],
-          context: []
-        }))
-      }).pipe(Effect.provide(Layer.merge(scripted([DONE], heard), services)))
-      const sent = Array.map(
-        heard,
-        ({ content }) =>
-          Array.flatMap(content, (message): ReadonlyArray<readonly [string, unknown]> => {
-            if (message.role === "system") return []
-            const parts: ReadonlyArray<Prompt.Part> = message.content
-            return Array.map(parts, (part) => [message.role, sentOf(part)] as const)
-          })
-      )
-      // The page's own tool keeps its `png`: only a verb's is known to be a picture.
-      expect(sent).toEqual([[
-        ["user", "Draw it."],
-        ["assistant", "draw"],
-        ["assistant", "photo"],
-        ["tool", { _tag: "Png", ref: "r" }],
-        ["tool", { png: "BAUG" }],
-        ["user", "The picture draw answered with:"],
-        ["user", ["image/png", "AQID"]],
-        ["assistant", "Here it is."],
-        ["user", "Wider."]
-      ]])
     }))
 })

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import {
+  at,
   box,
   boxOf,
   CARD,
@@ -192,6 +193,26 @@ describe("a snap radius", () => {
         expect([p.matchId, cardOf(p)]).toEqual([
           "desk",
           snaps ? card(180, 100) : card(near(to.x - 6), near(to.y - 10))
+        ])
+      }))
+  }
+
+  // On the shelf the card holds the point (66, 260), and the shelf holds the pointer all the way there.
+  const shelved: Place = { at: "shelf", x: 60, y: 250 }
+  const onShelf = Drag.withSnapRadius(Drag.closest([at(HOME), Drag.dropTarget<Place>(SHELF, shelved)]), 12)
+  for (
+    const [name, far, snaps] of [
+      ["in its place on a part it is dropped on (`dropTarget`), within the radius", 11.9, true],
+      ["on the pointer past it, over the same part", 12.1, false]
+    ] as const
+  ) {
+    it.effect(name, () =>
+      Effect.gen(function*() {
+        const to = { x: 66 + 0.8 * far, y: 260 - 0.6 * far }
+        const p = yield* moved(yield* held(onShelf), to)
+        expect([p.matchId, cardOf(p)]).toEqual([
+          "shelf",
+          snaps ? card(60, 250) : card(near(to.x - 6), near(to.y - 10))
         ])
       }))
   }

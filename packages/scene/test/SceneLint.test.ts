@@ -107,6 +107,81 @@ describe("what a mark names that no writer draws", () => {
   })
 })
 
+describe("a colour no writer draws", () => {
+  const palette = { accent: { light: "#3050d0" }, canvas: { light: "#ffffff" } }
+  const sky: Scene.FillDef = { _tag: "LinearGradient", angle: 0, stops: [{ offset: 0, color: "accent" }] }
+  const said = (paint: Scene.Paint, defs: Scene.Defs = { fills: { sky } }) =>
+    Array.map(
+      Scene.lint(sceneOf([box("a", [10, 10, 30, 30], { part: "nodes/a", paint })], { palette, defs }), {
+        checks: ["names"]
+      }),
+      ({ at, code, expected, severity }) => ({ at, code, expected, severity })
+    )
+  const lost = (at: string, ...near: ReadonlyArray<string>) => ({
+    at,
+    code: "wrong-value",
+    expected: near.length === 0 ? undefined : near,
+    severity: "warning"
+  })
+
+  it("is said of a mark's fill and of its line, where the mark is, with the name nearest it", () => {
+    expect(said({ fill: "acent" })).toEqual([lost("/nodes/a", "accent")])
+    expect(said({ fill: "accent", stroke: "crimsom" })).toEqual([lost("/nodes/a", "crimson")])
+    expect(said({ fill: "skyy" })).toEqual([lost("/nodes/a", "sky")])
+    // Nothing the scene or CSS names is a third of its letters away.
+    expect(said({ fill: "brandPrimary" })).toEqual([lost("/nodes/a")])
+  })
+
+  it("is said of a piece of a line of words that has a fill of its own, once a colour", () => {
+    const piece = (text: string, fill?: string) => ({ text, width: 8 * text.length, span: 0, ...(fill && { fill }) })
+    const pieces = [[piece("ab", "acent"), piece("c"), piece("d", "acent"), piece("e", "accent")]]
+    const label = words("a", [10, 40], "abcde", { part: "nodes/a", paint: { fill: "accent" }, pieces })
+    expect(Scene.lint(sceneOf([label], { palette }), { checks: ["names"] })).toEqual([{
+      ...lost("/nodes/a", "accent"),
+      message: "a's fill acent is neither a colour of the scene nor a CSS colour; the nearest is accent"
+    }])
+  })
+
+  it("is said of what a gradient, a pattern and an effect are coloured with", () => {
+    const cases: ReadonlyArray<readonly [name: string, defs: Scene.Defs]> = [
+      ["a stop", { fills: { f: { _tag: "RadialGradient", stops: [{ offset: 0, color: "acent" }] } } }],
+      ["a tile", { fills: { f: { _tag: "Pattern", kind: "dots", size: 8, color: "acent" } } }],
+      ["a ground", { fills: { f: { _tag: "Pattern", kind: "dots", size: 8, color: "accent", background: "acent" } } }],
+      ["a glow", { effects: { e: { _tag: "Glow", blur: 6, color: "acent" } } }],
+      ["a sticker's shadow", {
+        effects: {
+          e: { _tag: "Sticker", width: 2, color: "accent", shadow: { dx: 0, dy: 1, blur: 1, color: "acent" } }
+        }
+      }]
+    ]
+    for (const [name, defs] of cases) expect(said({}, defs), name).toEqual([lost("", "accent")])
+    // A gradient's name is a mark's to give: it is no colour of a stop.
+    expect(said({}, { fills: { sky, f: { ...sky, stops: [{ offset: 0, color: "sky" }] } } })).toEqual([lost("")])
+  })
+
+  it("is none of the scene's own, CSS's, or a call that a browser works out", () => {
+    const drawn = [
+      "accent",
+      "sky",
+      "none",
+      "transparent",
+      "currentColor",
+      "RebeccaPurple",
+      "#30f8",
+      "rgb(1 2 3 / 50%)",
+      "var(--ink)",
+      "color-mix(in oklab, red 20%, blue)"
+    ]
+    for (const colour of drawn) expect(said({ fill: colour, stroke: colour }), colour).toEqual([])
+  })
+
+  it("is one a writer drops: an address, or digits that are no colour", () => {
+    for (const colour of ["url(#sky)", "var(--ink, url(x))", "#30f80", ""]) {
+      expect(Array.map(said({ fill: colour }), (p) => p.code), colour).toEqual(["wrong-value"])
+    }
+  })
+})
+
 describe("a mark's place in the scene, 200 by 100", () => {
   const at = (x: number, y: number, more?: Partial<Scene.Scene>) => codes(sceneOf([box("a", [x, y, 30, 30])], more))
 

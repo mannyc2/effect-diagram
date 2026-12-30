@@ -189,10 +189,50 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   box's lines away with it had the box's delete refused where two of them had one key, and one that adds twelve lines
   got eight of them.
 - `Agent.draw` of a type whose `describe` throws gives the drawing without words, as `Diagram.draw` does. It died.
+- `Agent.animate` says what is wrong with the diagram it was sent, and is not `ok` where that is an error, as `check` is
+  not. It animated what could be kept of it and said nothing of the rest.
 - Facts told to a `Script.live` together that can't happen each fail with their own reason. They all gave the last one's.
 - **Every board of a page shows.** One mounted while the page was busy stayed empty, the second of two nearly always, and
   the console said that no `AtomRegistry` was provided. `Layers.browser` holds one now; a page on layers of its own adds
   `AtomRegistry.layer`.
+- A `"` or a `{` in a Mermaid title, description or other text without quotes no longer swallows the lines after it,
+  and a label may end in a backslash (`a["C:\"]`).
+- A graph's label with several emphasised words (`*n* and *m*`), or with two underscores (`__bold__`), is drawn without
+  the marks. A run of underscores, a blank to fill in, stays.
+- A block diagram reads `a --> b --> c` as two lines, where it was one from `a` to `c` with the words `> b`. An
+  entity's field keeps a key written in small letters (`int id uk`), and a git graph refuses a merge of a branch that
+  starts after it.
+- A Mermaid title that starts with a colon (`title :-) smile`) keeps it. What a journey leaves out after a task's actors
+  is named without a stray colon.
+- A number in the CSV of a Sankey, an XY chart or a radar loses its commas only where they part thousands. `1,5` was read
+  as 15, and a cell of nothing but commas as 0; both are refused now, and so is `1,00,000`.
+- The words of a sequence's block stay inside its band, the details of a state inside its border in the narrow form,
+  and the name of a class or an entity made higher by a `Size` rule above its attributes.
+- A period named twice in one timeline has two places in each timeline that shares a scale with it, so the later ones
+  line up.
+- A shape of a look's own with `filled: false` is only stroked. A curve that comes back to where it began, or runs past
+  its ends, is drawn whole.
+- A frame drawn by `Visual.surround` is at least as wide as its label.
+- Pictures are not fetched from four more ranges of IPv6 addresses that are not public: `100:0:0:1::/64`, `3fff::/20`,
+  `5f00::/16` and `fe00::/9`.
+- A rasterizer of your own that opens no sessions is given a video's fonts with every frame.
+- `Motion.spotlight` dims the rest as far as `dimOpacity` says, down to nothing, and a player interrupted right after a
+  scene was shown at once leaves its parts where they are.
+- `Drag.withSnapRadius` snaps a part into its place in a `dropTarget`'s state too. A `vary` constraint that comes to
+  `NaN` is not met, and a `Drag.custom` that picks nothing is not given its old pick back.
+- A drag that goes on from a state (`Drag.withChaining`, `Drag.switchToStateAndFollow`) keeps that state's words in
+  `Preview.label`, so a board says where the part would land.
+- A board that syncs over an event log (`EventLog.sync`) loses no edit made while it was out of step, even where the sync
+  is stopped while they are written. One that syncs again after the log refused an edit, or after it was in step with
+  another document, hears the others' edits. The board is caught up as `sync` returns, also straight after an edit.
+- `Testing.snapshot` writes a mark's own pose, and a stroke that keeps its width when zoomed. A stored snapshot with
+  one gains it.
+- A law run on a type whose own Schema code throws says what was thrown. It said "Result adapter can only return schema
+  issues".
+- `Testing.geometry` at a tolerance of 0 takes a part that only touches its box or another part as inside or apart. The
+  rounding of a sum could make it "reaches 0 px outside".
+- A law given both `models` and a `replay` token checks the models. One that draws nothing else checked nothing, and
+  passed.
 - **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
   colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
   law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails
@@ -375,6 +415,12 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - Text in a monospaced face without a table is measured as monospaced, and a browser with another face changes the space
   between its letters and not their shape. Drawings with code in them change by a few pixels.
 - A name in `layout.forms` that the type doesn't have is an `unhonored` problem that lists the names there are.
+- A scene placed in another (`Scene.place`), and so each line of a film, keeps its own gradients, patterns and effects.
+  Where the host had another by the same name, the guest was painted with the host's, and where a gradient had the name
+  of a colour of the host's, the host's own marks were painted with it. A colour both palettes name is still the host's.
+- `Scene.lint` says a colour that is neither the scene's nor CSS (`wrong-value`, a warning), with the name nearest it: a
+  misspelt one was drawn black, and nothing said so. It reads fills and lines, and what gradients, patterns and effects
+  are coloured with.
 
 ## 3.0.1 — 2026-12-26
 

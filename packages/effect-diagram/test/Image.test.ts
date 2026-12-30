@@ -1,14 +1,13 @@
 /**
- * Pictures: which addresses an image may load, where its picture sits in its box, how the writers draw it (or a
- * dashed placeholder), what lint and motion make of it, and `Assets`: pictures from memory or files, inlined into a
- * standalone SVG and handed to the rasterizer as bytes beside the SVG.
+ * Pictures across the library: which addresses an image may load, where its picture sits in its box, what lint and motion
+ * make of it, `Assets` over a real disk, and pictures handed to the rasterizer as bytes beside the SVG. The SVG's own
+ * text, and `Assets` with no disk, are tested in `packages/render/test`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Assets from "effect-diagram/Assets"
 import * as Look from "effect-diagram/Look"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
-import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
 import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
@@ -16,7 +15,6 @@ import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as String from "effect/String"
@@ -39,51 +37,13 @@ const sceneOf = (...marks: ReadonlyArray<Scene.Mark>): Scene.Scene =>
   Scene.repaint({ ...Scene.empty(200, 160), type: "test", title: "t", description: "d", marks }, Look.standard)
 const box = { x: 10, y: 20, width: 100, height: 100 }
 
-/** Bytes that open as `kind` would, with a size in the header: enough to sniff and probe, not to draw. */
-const header = (
-  kind: "png" | "gif" | "jpeg" | "webp" | "webp-lossless" | "webp-lossy" | "avif",
-  w: number,
-  h: number
-) => {
-  const b = new Uint8Array(64)
+/** Bytes that open as a PNG does, with a size in the header: enough to sniff and probe, not to draw. */
+const png = (w: number, h: number) => {
+  const b = new Uint8Array(33)
   const v = new DataView(b.buffer)
-  const put = (at: number, s: string) => b.set(new TextEncoder().encode(s), at)
-  if (kind === "png") {
-    b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])
-    put(12, "IHDR")
-    v.setUint32(16, w)
-    v.setUint32(20, h)
-  } else if (kind === "gif") {
-    put(0, "GIF89a")
-    v.setUint16(6, w, true)
-    v.setUint16(8, h, true)
-  } else if (kind === "jpeg") {
-    b.set([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8])
-    v.setUint16(13, h)
-    v.setUint16(15, w)
-  } else if (kind === "avif") {
-    put(4, "ftypavif")
-    put(24, "ispe")
-    v.setUint32(32, w)
-    v.setUint32(36, h)
-  } else {
-    put(0, "RIFF")
-    put(8, "WEBP")
-    if (kind === "webp") {
-      put(12, "VP8X")
-      v.setUint32(24, (w - 1) | ((h - 1) << 24), true)
-      b.set([(h - 1) & 0xff, ((h - 1) >> 8) & 0xff, (h - 1) >> 16], 27)
-    } else if (kind === "webp-lossless") {
-      put(12, "VP8L")
-      b[20] = 0x2f
-      v.setUint32(21, (w - 1) | ((h - 1) << 14), true)
-    } else {
-      put(12, "VP8 ")
-      b.set([0x9d, 0x01, 0x2a], 23)
-      v.setUint16(26, w, true)
-      v.setUint16(28, h, true)
-    }
-  }
+  b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])
+  v.setUint32(16, w)
+  v.setUint32(20, h)
   return b
 }
 
@@ -92,15 +52,6 @@ const halves = Effect.map(resvg, (r) =>
   new r.Resvg(
     `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="20" height="20" fill="#f00"/><rect x="20" width="20" height="20" fill="#00f"/></svg>`
   ).render().asPng())
-
-/** Warnings an effect logs, kept from the console. */
-const warned = <A, E, R>(f: Effect.Effect<A, E, R>) =>
-  Effect.gen(function*() {
-    const seen: Array<string> = []
-    const keep = Logger.layer([Logger.make((o) => void seen.push(globalThis.String(o.message)))])
-    const out = yield* Effect.provide(f, keep)
-    return [out, seen] as const
-  })
 
 describe("Scene.safeImageHref", () => {
   it("passes web addresses, relative paths, asset ids and raster data", () => {
@@ -176,46 +127,6 @@ describe("Scene.placeImage", () => {
   })
 })
 
-describe("Svg.write", () => {
-  it("writes an image placed, labelled and escaped", () => {
-    const svg = Svg.write(sceneOf(image({ href: "https://example.test/a.png?w=1&h=2", alt: "A cat" })), {
-      idPrefix: "p-"
-    })
-    expect(svg).toContain(
-      `<image id="p-photo" data-mark="photo" x="10" y="20" width="100" height="100" href="https://example.test/a.png?w=1&#38;h=2" preserveAspectRatio="xMidYMid slice" aria-label="A cat"/>`
-    )
-  })
-
-  it("cuts a picture of known size to its box with a clip path it names", () => {
-    const svg = Svg.write(sceneOf(image({ natural: { width: 400, height: 200 }, radius: 8 })), { idPrefix: "p-" })
-    const [, cut, id] = /(<clipPath id="([^"]+)">.*<\/clipPath>)/.exec(svg) ?? []
-    expect(cut).toBe(`<clipPath id="${id}"><rect x="10" y="20" width="100" height="100" rx="8"/></clipPath>`)
-    expect(svg).toContain(
-      `<image id="p-photo" data-mark="photo" x="-40" y="20" width="200" height="100" href="https://example.test/cat.png" preserveAspectRatio="none" clip-path="url(#${id})"/>`
-    )
-  })
-
-  it("draws a dashed placeholder for a refused address, and for an asset with no service", () => {
-    for (const href of ["javascript:alert(1)", "data:image/svg+xml;base64,PHN2Zy8+", "asset:logo"]) {
-      const svg = Svg.write(sceneOf(image({ href, radius: 6 })), { idPrefix: "p-" })
-      expect(svg).not.toContain("<image")
-      expect(svg).not.toContain(href)
-      expect(svg).toMatch(
-        /<rect id="p-photo" data-mark="photo" x="10" y="20" width="100" height="100" rx="6" stroke-width="1" stroke-dasharray="4 4" opacity="0.5" class="ed-s-text" fill="none"\/>/
-      )
-    }
-  })
-
-  it("writes the address the images option gives, if it is safe", () => {
-    const images = (href: string) => (href === "asset:logo" ? "https://cdn.test/logo.png" : "javascript:alert(1)")
-    const svg = Svg.write(sceneOf(image({ href: "asset:logo" }), image({ id: "bad", href: "asset:bad" })), { images })
-    expect(Option.getOrNull(String.match(svg, /<image [^>]*>/g))).toEqual([
-      expect.stringContaining(`href="https://cdn.test/logo.png"`)
-    ])
-    expect(svg).not.toContain("javascript")
-  })
-})
-
 describe("Scene.lint", () => {
   it("reports an image whose address no writer loads, not one an Assets service may resolve", () => {
     const codes = (href: string) => Array.map(Scene.lint(sceneOf(image({ href }))), (p) => p.code)
@@ -264,37 +175,6 @@ describe("Motion", () => {
 })
 
 describe("Assets", () => {
-  it("names a picture's kind and reads its size from its header", () => {
-    const kinds = ["png", "gif", "jpeg", "webp", "webp-lossless", "webp-lossy", "avif"] as const
-    expect(Array.map(kinds, (k) => [
-      Option.getOrUndefined(Assets.mimeOf(header(k, 300, 150))),
-      Option.getOrUndefined(Assets.sizeOf(header(k, 300, 150)))
-    ])).toEqual(
-      Array.map(kinds, (k) => [`image/${String.replace(k, /-.*/, "")}`, { width: 300, height: 150 }])
-    )
-    expect(Assets.mimeOf(new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg"/>`))).toStrictEqual(
-      Option.none()
-    )
-  })
-
-  it.effect("serves pictures from memory, data URLs decoded, and refuses what is not one", () =>
-    Effect.gen(function*() {
-      const assets = yield* Assets.Assets
-      const png = header("png", 300, 150)
-      expect(yield* assets.resolve("asset:logo")).toEqual({ bytes: png, mime: "image/png" })
-      expect(yield* assets.probe(`data:image/gif;base64,${Base64.encode(header("gif", 3, 2))}`)).toEqual({
-        width: 3,
-        height: 2
-      })
-      const failed = (href: string) => Effect.map(Effect.flip(assets.resolve(href)), (e) => e.reason)
-      expect(yield* failed("asset:none")).toContain("no picture has this address")
-      expect(yield* failed("asset:svg")).toContain("not a PNG, JPEG, WebP, GIF or AVIF picture")
-      expect(yield* failed("javascript:alert(1)")).toContain("the address is refused")
-    }).pipe(Effect.provide(Assets.layerMemory({
-      "asset:logo": header("png", 300, 150),
-      "asset:svg": new TextEncoder().encode("<svg/>")
-    }))))
-
   it.effect("reads files under its folder once each, never outside it or from the web", () =>
     Effect.gen(function*() {
       // The assets folder in a temporary one the test's scope removes, a picture beside it and a link out to that.
@@ -302,10 +182,10 @@ describe("Assets", () => {
       const path = yield* Path.Path
       const dir = path.join(yield* fs.makeTempDirectoryScoped({ prefix: "ed-assets-" }), "assets")
       yield* fs.makeDirectory(path.join(dir, "art"), { recursive: true })
-      yield* fs.writeFile(path.join(dir, "art", "a cat.png"), header("png", 30, 20))
+      yield* fs.writeFile(path.join(dir, "art", "a cat.png"), png(30, 20))
       // A name that only starts with `..` stays in the folder (B10).
-      yield* fs.writeFile(path.join(dir, "..x.png"), header("png", 4, 3))
-      yield* fs.writeFile(path.join(dir, "..", path.basename(dir) + "-secret.png"), header("png", 1, 1))
+      yield* fs.writeFile(path.join(dir, "..x.png"), png(4, 3))
+      yield* fs.writeFile(path.join(dir, "..", path.basename(dir) + "-secret.png"), png(1, 1))
       yield* fs.symlink(path.join(dir, "..", path.basename(dir) + "-secret.png"), path.join(dir, "out.png"))
       const reads: Array<string> = []
       const files = FileSystem.layerNoop({
@@ -331,24 +211,6 @@ describe("Assets", () => {
     }).pipe(Effect.provide(Layer.merge(platformFiles, Path.layer))))
 })
 
-describe("Svg.writeSelfContained", () => {
-  it.effect("inlines pictures through Assets, and draws a placeholder, with a warning, where none resolves", () =>
-    Effect.gen(function*() {
-      const png = header("png", 300, 150)
-      const scene = sceneOf(image({ href: "asset:logo" }), image({ id: "web", href: "https://example.test/a.png" }))
-      const [svg, warnings] = yield* warned(
-        Svg.writeSelfContained(scene).pipe(Effect.provide(Assets.layerMemory({ "asset:logo": png })))
-      )
-      expect(Option.getOrNull(String.match(svg, /<image [^>]*>/g))).toEqual([
-        expect.stringContaining(`href="data:image/png;base64,${Base64.encode(png)}"`)
-      ])
-      expect(warnings).toEqual([expect.stringContaining("missing-image: https://example.test/a.png")])
-      const data = `data:image/png;base64,${Base64.encode(header("png", 3, 2))}`
-      const [alone, none] = yield* warned(Svg.writeSelfContained(sceneOf(image({ href: data }))))
-      expect([String.includes(alone, `href="${data}"`), none]).toEqual([true, []])
-    }).pipe(Effect.provide(Text.layerFontsBuiltin)))
-})
-
 describe("Png.write", () => {
   it.effect("hands the rasterizer each picture's bytes beside the SVG, named by a reserved address", () =>
     Effect.gen(function*() {
@@ -357,7 +219,7 @@ describe("Png.write", () => {
         Png.Rasterizer,
         Png.Rasterizer.of({ rasterize: (svg, o) => Effect.sync(() => (seen.push([svg, o.images]), new Uint8Array())) })
       )
-      const data = `data:image/png;base64,${Base64.encode(header("png", 3, 2))}`
+      const data = `data:image/png;base64,${Base64.encode(png(3, 2))}`
       yield* Png.write(sceneOf(image({ href: data }), image({ id: "b", href: data }))).pipe(Effect.provide(fake))
       const [svg, images] = seen[0] ?? ["", undefined]
       expect(svg).not.toContain("base64,")

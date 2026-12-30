@@ -10,8 +10,8 @@
  * again by its end, ArrowRight shows the move to C, and Enter lands one from A to C, the board's version 1. Each state
  * the board publishes, read as its interaction and its version, a run of the same read once: idle at version 0, one
  * selected; held from the first Shift+Space on, through the switch, the arrow and the drop; idle at version 1 from the
- * drop's own commit. The words and the drop are as before (`../board/voice.test.ts` says each): the region's last
- * words, once the drag's window has passed, are the drop's.
+ * drop's own commit. The words and the drop are as before (`packages/board/test/voice.test.ts` says each): the
+ * region's last words, once the drag's window has passed, are the drop's.
  *
  * Shown failing on the board before, whose switch let the line go and so showed it idle at version 0 between the two
  * holds, and on a mutant planted in `input.ts` for the check (not kept): the switch shown idle whatever it takes.

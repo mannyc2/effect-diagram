@@ -76,14 +76,34 @@ export const className = (written = /^\w+$/): F.Piece<unknown> => ({
   write: ({ class: name }) => (written.test(F.str(name)) ? `:::${F.str(name)}` : undefined)
 })
 
-/** Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. */
-export const lines = (text: string): ReadonlyArray<F.Line> =>
-  joinLines(text, (t) => {
-    if (!/["{]/.test(t)) return false
-    const bare = String.replace(t, /"(?:[^"\\]|\\.)*"|%%[^\n]*/gs, "")
-    const open = String.includes(bare, "\"") || String.split(bare, "{").length > String.split(bare, "}").length
-    return open && String.split(t, "\n").length <= 50
-  })
+/**
+ * A line that is one text to its end: a title or a description, whose quotes and braces are characters of it. No title is
+ * one all in quotes, which may have several lines, nor a line of a graph from a node called `title`.
+ */
+const TEXT =
+  /^\s*(?:acc(?:Title|Descr)\s*:|pie\s+(?:showData\s+)?title\s|title\s(?!\s*"|.*(?:[[({>|:@]|--|==|-\.)\s*["{]))/
+
+/**
+ * Whether a quote or a brace is open in `t`, less what `closed` finds: the texts in quotes, the comments, and the quotes
+ * straight after a letter or a digit, which are marks of its text (`5" disc`). Each counts as a letter, for a quote
+ * after it.
+ */
+const isOpen = (t: string, closed: RegExp): boolean => {
+  const bare = String.replace(t, closed, "a")
+  return /(?<![\p{L}\p{N}])"/u.test(bare) || String.split(bare, "{").length > String.split(bare, "}").length
+}
+
+/**
+ * Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. A `\"` is a quote inside a text;
+ * with `plain` it may end the text as well, one whose last character is a `\`, and a line that is whole so is whole.
+ */
+export const lines = (text: string, plain = false): ReadonlyArray<F.Line> =>
+  joinLines(
+    text,
+    (t) =>
+      /["{]/.test(t) && !TEXT.test(t) && isOpen(t, /[\p{L}\p{N}]"+|"(?:[^"\\]|\\.)*"|%%[^\n]*/gsu) &&
+      (!plain || isOpen(t, /[\p{L}\p{N}]"+|"[^"]*"|%%[^\n]*/gu)) && String.split(t, "\n").length <= 50
+  )
 
 /** The keyword and, after it, the direction the layout runs. */
 export const heading = (...words: Array.NonEmptyReadonlyArray<string>): F.Piece<unknown> => ({
@@ -125,12 +145,16 @@ export const push = (o: F.Fields, field: string, key: string, ...more: ReadonlyA
 /** Lines that are read whole: a statement whose groups `read` takes itself. */
 const own = (re: string, rest: Omit<F.Statement, "line">): F.Statement => ({ line: { re }, ...rest })
 
+/** The word `title` and what parts it from its text, one of the words a `meta` line starts with. */
+const TITLE = "title(?::|\\s+:(?=\\s|$)|\\s|$)|"
+
 /**
  * `accTitle` and `accDescr` lines, and with `title` that line too, written as one (`"line"`; `"only"`: the only one
- * Mermaid has) or as front matter.
+ * Mermaid has) or as front matter. A colon after `title` is no part of the text where it stands alone
+ * (`title : One`) or close to the word (`title: One`); any other is (`title :-)`).
  */
 export const meta = (title?: "line" | "only" | "front", as: (s: string) => string = String.trim): F.Statement =>
-  own(`(?:(${title ? "title(?:\\s*:|\\s|$)|" : ""}accTitle\\s*:)(.*)|accDescr\\s*(?::(.*)|\\{([^}]*)\\}))`, {
+  own(`(?:(${title ? TITLE : ""}accTitle\\s*:)(.*)|accDescr\\s*(?::(.*)|\\{([^}]*)\\}))`, {
     // Mermaid ends a title at a `;`, and no other text here.
     whole: title === undefined,
     read: ([word, said = "", descr, block], { model, report }) => {
@@ -142,13 +166,15 @@ export const meta = (title?: "line" | "only" | "front", as: (s: string) => strin
     },
     write: ({ line, model }, group) => {
       if (group !== undefined) return
-      if ((title === "line" || title === "only") && isLine(model["title"])) line(`title ${model["title"]}`)
+      if ((title === "line" || title === "only") && isTitle(model["title"])) line(`title ${model["title"]}`)
       if (title !== "only" && isLine(model["description"])) line(`accDescr: ${model["description"]}`)
     }
   })
 /** Whether a text stays as it is on a line with no quotes round it. */
 const isLine = (u: unknown): u is string =>
   Predicate.isString(u) && u !== "" && u === String.trim(u) && !/[\n#;{}<]|^["`]|["`]$/.test(u)
+/** Whether a title does: a colon alone at its start would be read as the one after `title`. */
+const isTitle = (u: unknown): u is string => isLine(u) && !/^:(?:\s|$)/.test(u)
 
 /** A layout rule that says a group's direction and nothing else. */
 const isWay = (r: Layout.Rule): r is Extract<Layout.Rule, { readonly _tag: "Group" }> =>
@@ -379,7 +405,7 @@ export const front = (form: Form) => (m: F.Fields): Record<string, unknown> => {
   const valueOf = (k: Setting) => (typeof k === "object" && "read" in k ? k.write?.(m) : fromModel(keyed(k), m))
   const said = config && defined(Record.map(config.keys, valueOf))
   return {
-    title: form.titled && isLine(m["title"]) ? undefined : m["title"],
+    title: form.titled && isTitle(m["title"]) ? undefined : m["title"],
     description: !form.plain && isLine(m["description"]) ? undefined : m["description"],
     ...(config?.top && Record.map(config.top, valueOf)),
     layout: defined({

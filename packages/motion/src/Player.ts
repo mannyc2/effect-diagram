@@ -232,13 +232,19 @@ type Velocity = ReadonlyMap<string, Carry.Channels>
 /**
  * How fast each mark of `now`, the scene on screen, moves as it is drawn. What plays next runs at `rate` and is carried
  * over its own time: a velocity per second of the timeline that played at `m.rate` is taken per second of the next one,
- * so the screen sees it go on as fast.
+ * so the screen sees it go on as fast. It is read over the `h` ms before, or the `h` ms ahead when a step of no length
+ * lies in those: a scene shown at once moves its marks at no speed.
  */
 const velocityOf = (m: Model, shown: Shown, now: Scene.Scene, rate: number): Velocity => {
   const h = 4
   if (m.status !== "playing" || m.timeMs < h || shown.reduced) return new Map()
   const per = Option.getOrElse(Number.divide(m.rate, rate), () => 0)
-  const measured = Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, shown), now, h)
+  const from = m.timeMs - h
+  const { spots } = Timelines.insideOf(shown.timeline)
+  const jumped = Array.some(spots, (s) => s.end === s.start && s.start > from && s.start <= m.timeMs)
+  const measured = jumped
+    ? Carry.velocities(now, draw({ ...m, timeMs: m.timeMs + h }, shown), h)
+    : Carry.velocities(draw({ ...m, timeMs: from }, shown), now, h)
   return new Map(Array.map([...measured], ([id, v]) => [id, Array.map(v, (x) => x * per)] as const))
 }
 

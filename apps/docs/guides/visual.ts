@@ -9,6 +9,7 @@ import { code, file, type Guide, note, page, section, text } from "./guide.ts"
 
 export const files = {
   card: "guides/visual/card.ts",
+  ferries: "guides/visual/ferries.ts",
   main: "examples/code/guide-visual.ts",
   pen: "guides/visual/pen.ts"
 } as const
@@ -40,20 +41,50 @@ export const guide: Guide = {
             "- **Leaves.** `Visual.text(words, { size, weight, fill })` and `Visual.rect({ radius, fill, stroke })`. " +
             "Also `circle`, `ellipse`, `line`, `path`, `polygon`, `image` and `icon`. A colour is a token of the " +
             "look (`text`, `text2`, `surface`, `muted`, `border`, `edge`, `accent`), so one graphic draws in light " +
-            "and in dark.\n" +
+            "and in dark. Words on a tint or a fill have their own: `accentText` on `accentTint`, `textOnAccent` on " +
+            "`accent`. `grid` and `accentLine` are for lines, `danger`, `warning` and `success` for a state, and " +
+            "`categorical.0` to `categorical.7` for kinds of thing.\n" +
+            "- **Text** is as wide as its words, or breaks at `maxWidth`; `\\n` always breaks. `align: \"middle\"` is " +
+            "for its own lines, `maxLines` cuts it with an ellipsis, and `font: \"mono\"` is for code.\n" +
             "- **Containers** take their children first and their options second: `Visual.row(children, { gap, " +
-            "align })`, `column`, `grid(children, { columns, gap })`, `zStack` and `canvas`.\n" +
+            "align })`, `column`, `grid(children, { columns, gap })`, `zStack` and `canvas`. A row or a column with a " +
+            "`width` keeps it, and `align: \"stretch\"` makes a column's boxes as wide as each other.\n" +
             "- **Wrappers** are piped, or take the visual first: `Visual.pad(visual, 24)` and " +
             "`visual.pipe(Visual.pad(24))` are the same.\n" +
             "- **`withBackdrop`** draws a visual behind another. A `rect` with no `width` or `height` takes the size " +
-            "of what it backs; with `width` or `minHeight` it sets the size of both.\n" +
+            "of what it backs; with `width` or `minHeight` it sets the size of both. One with no `fill` and no `stroke` is " +
+            "a box all the same, a `surface` with a `border`: for empty room use `pad`, one side of it with " +
+            "`Visual.pad({ left: 24 })`.\n" +
             "- **Refs.** `Visual.ref(\"build\")` names a visual, and `Visual.bind(ref)` says which. A ref has " +
-            "anchors: `.left`, `.right`, `.top`, `.bottom`, `.center`. `Visual.Anchor.offset(anchor, dx, dy)` moves " +
-            "one, and `Anchor.lerp` takes a point between two.\n" +
+            "anchors: `.left`, `.right`, `.top`, `.bottom`, `.center`, and its corners, `.topLeft` to `.bottomRight`. `Visual.Anchor.offset(anchor, dx, dy)` moves " +
+            "one, `Anchor.lerp` takes a point between two, and `Anchor.hv(a, b)` is level with `a` and over or under `b`.\n" +
             "- **Overlays** go in `Visual.withOverlay([...])`: `connect(from, to, { label, arrow, stroke })` and " +
-            "`callout(target, content, { anchor })`. They take no room in the row.\n" +
+            "`callout(target, content, { anchor })`. They take no room in the row. A line is `route: \"curved\"` " +
+            "unless you say `\"straight\"` or `\"orthogonal\"`, and its label sits at `labelPos`, 0 to 1 along it. " +
+            "`arrow: \"none\"` leaves the head out, `dash: [4, 3]` breaks it, and `snapTo: \"exact\"` ends it at the " +
+            "anchor itself and not at the outline.\n" +
             "- **Relations** go in `Visual.withRelations([...])`: `surround(refs, { padding, radius, label })`, " +
             "`align(axis, refs)` and `distribute(axis, refs, options)`."
+        ),
+        section("canvas", "Places from a scale, for a phone and a desktop"),
+        text(
+          "canvas-what",
+          "Where a place means something, an hour or a price, it comes from your data: `Visual.canvas` holds its " +
+            "children where `Visual.place({ x, y })` puts their top left corners. A graphic has no forms to find, as a " +
+            "diagram type has, so draw it once for each width and hand the drawings to `Svg.responsive`, each with the " +
+            "width of room it starts at:"
+        ),
+        file("canvas-code", files.ferries, read),
+        text(
+          "canvas-how",
+          "- **The phone's drawing** is 302 px for the hours, 40 for the last hour's words and 8 of pad on each side: " +
+            "358 px, what a phone of 390 has inside a page's margins. The desktop's is 728, and starts where it fits.\n" +
+            "- **Fewer words where there is less room.** The phone names every other hour: a function of the width can " +
+            "leave out what a narrow drawing can't hold, or set a row as a column.\n" +
+            "- **`Scene.modify`** names the drawing. Without a title a reader who can't see it hears \"visual\".\n" +
+            "- **`font: geist`** puts the letters it was measured with in the page. Without them the reader's own " +
+            "font stands in, squeezed or stretched to the same width.\n\n" +
+            "[Drawings that fit](/guides/responsive) has the page to put round it."
         ),
         section("compile", "From a visual to a scene"),
         text(

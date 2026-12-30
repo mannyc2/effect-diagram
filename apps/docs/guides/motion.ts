@@ -46,6 +46,8 @@ const reelSections = (read: (file: string) => string): ReadonlyArray<Page.Block>
       "`Motion.camera(\"reset\", { duration })` frames the whole scene again.\n" +
       "- `Motion.circumscribe`, `passingFlash`, `spotlight` and `emphasis` mark a part; `reveal` and `hide` " +
       "bring parts in and out; `Motion.hold(duration)` waits.\n" +
+      "- `Motion.along(part, path, { duration })` moves a part along a path at even speed: the names of points it " +
+      "goes through, or an outline, as `Scene.polyline(points)` gives. A request on its way to a server is one.\n" +
       "- The cursor `m` gives a clip a place of its own: `m.withPrev(clip, offset)` starts it with the clip " +
       "before, `offset` after that one's start (0 unless given); `m.overlap(offset, clip)` before that one " +
       "ends, `m.label(name)` names a time and `m.at(name, offset, clip)` starts a clip from it.\n" +

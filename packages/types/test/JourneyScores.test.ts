@@ -130,8 +130,7 @@ describe("a journey read aloud", () => {
 
 layer(Testing.TestTextMetrics.layer())("a journey's scores", (it) => {
   const middle = (b: Scene.Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
-  const chips = (scene: Scene.Scene, n: number) =>
-    Array.makeBy(n, (i) => middle(box(scene, `tasks/#${i}#score#box`)))
+  const chips = (scene: Scene.Scene, n: number) => Array.makeBy(n, (i) => middle(box(scene, `tasks/#${i}#score#box`)))
   const cards = (scene: Scene.Scene, n: number) => Array.makeBy(n, (i) => box(scene, `tasks/#${i}#box`))
 
   it.effect("across stand under their task, a step up for each point, one past the ends at the end", () =>
@@ -154,7 +153,9 @@ layer(Testing.TestTextMetrics.layer())("a journey's scores", (it) => {
       expect(step).toBeGreaterThan(0)
       expect(Array.map(at, (p) => (p.x - (at[0]?.x ?? NaN)) / step)).toEqual(Array.map([0, 1, 2.5, 4, 4, 0], near))
       expect(Array.map(at, (p) => p.y)).toEqual(Array.map(cards(scene, 6), (b) => near(middle(b).y)))
-      expect(Math.min(...Array.map(at, (p) => p.x))).toBeGreaterThan(Math.max(...Array.map(cards(scene, 6), (b) => b.x + b.width)))
+      expect(Math.min(...Array.map(at, (p) => p.x))).toBeGreaterThan(
+        Math.max(...Array.map(cards(scene, 6), (b) => b.x + b.width))
+      )
     }))
 
   it.effect("are joined by one line, in the tasks' order", () =>

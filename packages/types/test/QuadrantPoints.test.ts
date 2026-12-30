@@ -58,7 +58,9 @@ describe("a statement of Mermaid's quadrantChart", () => {
   }
 
   it("keeps the points in their order, each with the class and the style it takes", () => {
-    const { model } = read("quadrantChart\nB:::hot: [0.1, 0.9] radius: 0\nA : [0.9, 0.1]\nclassDef hot radius: 7\nclassDef cold radius: 8")
+    const { model } = read(
+      "quadrantChart\nB:::hot: [0.1, 0.9] radius: 0\nA : [0.9, 0.1]\nclassDef hot radius: 7\nclassDef cold radius: 8"
+    )
     expect(model).toEqual({
       points: [{ label: "B", class: "hot", x: 0.1, y: 0.9, radius: 0 }, { label: "A", x: 0.9, y: 0.1 }],
       classes: { hot: { radius: 7 }, cold: { radius: 8 } }
@@ -101,7 +103,16 @@ describe("a quadrant chart written as Mermaid", () => {
       quadrants: { topRight: "Big bets", topLeft: "Quick wins", bottomLeft: "Fill-ins", bottomRight: "Money pits" },
       points: [
         { label: "Docs", x: 0.2, y: 0.8 },
-        { label: "A, B", x: 1, y: 0, class: "hot", radius: 12, color: "#ff0000", strokeColor: "#00ff0f", strokeWidth: 5 }
+        {
+          label: "A, B",
+          x: 1,
+          y: 0,
+          class: "hot",
+          radius: 12,
+          color: "#ff0000",
+          strokeColor: "#00ff0f",
+          strokeWidth: 5
+        }
       ],
       classes: { hot: { radius: 9, strokeWidth: 1 } }
     })
@@ -144,7 +155,11 @@ describe("a quadrant chart written as Mermaid", () => {
   }
 
   const refused: ReadonlyArray<readonly [name: string, model: QuadrantChart, says: string]> = [
-    ["an x-axis with a high end alone", { xAxis: { high: "High" }, points: [] }, "Mermaid reads no x-axis with a high end and no low one"],
+    [
+      "an x-axis with a high end alone",
+      { xAxis: { high: "High" }, points: [] },
+      "Mermaid reads no x-axis with a high end and no low one"
+    ],
     ["a quote in an axis's end", { xAxis: { low: "a \"b\"" }, points: [] }, "Mermaid reads no name \"a \\\"b\\\"\""],
     ["a quote in a quadrant's name", { quadrants: { topLeft: "\"" }, points: [] }, "Mermaid reads no name \"\\\"\""],
     ["a point's name of spaces", { points: [{ label: "  ", x: 0, y: 0 }] }, "Mermaid reads no name \"  \""]
@@ -162,7 +177,9 @@ describe("a quadrant chart written as Mermaid", () => {
 
 describe("what checking a quadrant chart says", () => {
   const point = { label: "Docs", x: 0.5, y: 0.5 }
-  const cases: ReadonlyArray<readonly [name: string, model: QuadrantChart, said: ReadonlyArray<ReadonlyArray<unknown>>]> = [
+  const cases: ReadonlyArray<
+    readonly [name: string, model: QuadrantChart, said: ReadonlyArray<ReadonlyArray<unknown>>]
+  > = [
     ["a point and no name", { points: [point] }, []],
     ["a name and no point", { quadrants: { bottomLeft: "Rest" }, points: [] }, []],
     ["neither", { points: [] }, [["quadrantChart/empty", "/points", undefined]]],
@@ -221,7 +238,10 @@ layer(Testing.TestTextMetrics.layer())("a key on a quadrant chart's point", (it)
       const model: QuadrantChart = { points: [{ label: "a/b", x: 0.2, y: 0.8 }, { label: "c", x: 1, y: 0 }] }
       const { scene } = yield* draw(model)
       const keys = (id: string) =>
-        Array.map(DragTarget.moves(QuadrantChart, model, scene, { collection: "points", id }), (c) => [c.label, c.patch])
+        Array.map(
+          DragTarget.moves(QuadrantChart, model, scene, { collection: "points", id }),
+          (c) => [c.label, c.patch]
+        )
       const set = (path: string, value: number) => ({ op: "replace", path, value })
       const middle = keys("a/b")
       expect(middle).toHaveLength(4)
@@ -264,7 +284,12 @@ layer(Testing.TestTextMetrics.layer())("a quadrant chart's drawing", (it) => {
         const b = box(scene, id)
         return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
       }
-      const plot = { x: first.x, y: first.y, width: last.x + last.width - first.x, height: last.y + last.height - first.y }
+      const plot = {
+        x: first.x,
+        y: first.y,
+        width: last.x + last.width - first.x,
+        height: last.y + last.height - first.y
+      }
       const share = (id: string) => [(middle(id).x - plot.x) / plot.width, (middle(id).y - plot.y) / plot.height]
       return { scene, plot, share }
     })

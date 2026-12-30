@@ -4,13 +4,13 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Data from "@effect-diagram/doc/Data"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Testing from "@effect-diagram/testing/testing/text"
 import { Radar } from "@effect-diagram/types/types/radar"
 import { mermaid } from "@effect-diagram/types/types/radar/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import { isEllipse, isPath } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -54,7 +54,10 @@ describe("a statement of Mermaid's radar", () => {
   ]
   for (const [line, curve] of curves) {
     it(`reads ${line}, its values in the axes' order`, () => {
-      expect(read(`radar-beta\n${line}\naxis a, b\naxis c`)).toEqual({ model: { axes: abc, curves: [curve] }, problems: [] })
+      expect(read(`radar-beta\n${line}\naxis a, b\naxis c`)).toEqual({
+        model: { axes: abc, curves: [curve] },
+        problems: []
+      })
     })
   }
 
@@ -139,7 +142,12 @@ describe("a radar written as Mermaid", () => {
 
   it("says each number under 0 that Mermaid cannot read, once each", () => {
     const { problems } = write({ ...three, min: -5, max: -1, curves: [{ id: "x", values: [0, -2, 3] }] })
-    expect(Array.map(Array.filter(problems, (p) => p.message.startsWith("Mermaid reads no -")), (p) => [p.severity, p.message]))
+    expect(
+      Array.map(
+        Array.filter(problems, (p) => p.message.startsWith("Mermaid reads no -")),
+        (p) => [p.severity, p.message]
+      )
+    )
       .toEqual(Array.map(["-2", "-5", "-1"], (n) => ["error", `Mermaid reads no ${n} in a radar chart`]))
   })
 
@@ -169,13 +177,49 @@ describe("what checking a radar says", () => {
   const cases: ReadonlyArray<readonly [name: string, model: Radar, code?: string, at?: string, says?: string]> = [
     ["three axes and no curve", { axes: abc, curves: [] }],
     ["one axis and no curve", { axes: [{ id: "a" }], curves: [] }],
-    ["neither axes nor curves", { axes: [], curves: [] }, "radar/empty", "/axes", "the radar has no axes or curves to draw"],
-    ["two axes", { axes: abc.slice(0, 2), curves: x(1, 2) }, "radar/axes", "/axes", "the radar has 2 of the 3 axes a shape needs"],
-    ["a curve and no axis", { axes: [], curves: x() }, "radar/axes", "/axes", "the radar has 0 of the 3 axes a shape needs"],
+    [
+      "neither axes nor curves",
+      { axes: [], curves: [] },
+      "radar/empty",
+      "/axes",
+      "the radar has no axes or curves to draw"
+    ],
+    [
+      "two axes",
+      { axes: abc.slice(0, 2), curves: x(1, 2) },
+      "radar/axes",
+      "/axes",
+      "the radar has 2 of the 3 axes a shape needs"
+    ],
+    [
+      "a curve and no axis",
+      { axes: [], curves: x() },
+      "radar/axes",
+      "/axes",
+      "the radar has 0 of the 3 axes a shape needs"
+    ],
     ["a top above the middle", { axes: abc, curves: x(1, 2, 3), min: 1, max: 2 }],
-    ["a top at the middle", { axes: abc, curves: x(1, 2, 3), min: 2, max: 2 }, "radar/range", "/max", "the scale runs from 2 to 2; it is drawn to 3"],
-    ["values that are all 0", { axes: abc, curves: x(0, 0, 0) }, "radar/range", "/min", "the scale runs from 0 to 0; it is drawn to 1"],
-    ["a middle above every value", { axes: abc, curves: x(1, 2, 3), min: 7 }, "radar/range", "/min", "the scale runs from 7 to 3; it is drawn to 8"],
+    [
+      "a top at the middle",
+      { axes: abc, curves: x(1, 2, 3), min: 2, max: 2 },
+      "radar/range",
+      "/max",
+      "the scale runs from 2 to 2; it is drawn to 3"
+    ],
+    [
+      "values that are all 0",
+      { axes: abc, curves: x(0, 0, 0) },
+      "radar/range",
+      "/min",
+      "the scale runs from 0 to 0; it is drawn to 1"
+    ],
+    [
+      "a middle above every value",
+      { axes: abc, curves: x(1, 2, 3), min: 7 },
+      "radar/range",
+      "/min",
+      "the scale runs from 7 to 3; it is drawn to 8"
+    ],
     ["a top at the middle with no curve", { axes: abc, curves: [], min: 2, max: 2 }]
   ]
   for (const [name, model, code, at, says] of cases) {
@@ -233,13 +277,24 @@ const corner = (i: number, n: number, share: number) => ({
 layer(Testing.TestTextMetrics.layer())("a radar's curve", (it) => {
   const axes = Array.map(["a", "b", "c", "d", "e"], (id) => ({ id }))
   const cases: ReadonlyArray<
-    readonly [name: string, model: Omit<Radar, "axes" | "curves">, values: ReadonlyArray<number>, shares: ReadonlyArray<number>]
+    readonly [
+      name: string,
+      model: Omit<Radar, "axes" | "curves">,
+      values: ReadonlyArray<number>,
+      shares: ReadonlyArray<number>
+    ]
   > = [
     ["from 0 to its largest value", {}, [10, 40, 20, 0, 30], [0.25, 1, 0.5, 0, 0.75]],
     ["from the least to the top it gives", { min: 10, max: 50 }, [20, 50, 10, 30, 40], [0.25, 1, 0, 0.5, 0.75]],
     ["straight-sided just the same", { graticule: "polygon", max: 40 }, [10, 40, 20, 0, 30], [0.25, 1, 0.5, 0, 0.75]],
     ["held at the ends where a value is past them", { min: 10, max: 50 }, [0, 90, 30, 50, 10], [0, 1, 0.5, 1, 0]],
-    ["a unit tall where the top is not above the middle", { min: 2, max: 2 }, [2, 2.5, 3, 2.25, 2], [0, 0.5, 1, 0.25, 0]]
+    ["a unit tall where the top is not above the middle", { min: 2, max: 2 }, [2, 2.5, 3, 2.25, 2], [
+      0,
+      0.5,
+      1,
+      0.25,
+      0
+    ]]
   ]
   for (const [name, model, values, shares] of cases) {
     it.effect(`has its corners clockwise from the top, on a scale ${name}`, () =>
@@ -254,7 +309,10 @@ layer(Testing.TestTextMetrics.layer())("a radar's curve", (it) => {
       const off = (graticule: "circle" | "polygon") =>
         Effect.map(draw({ ...three, graticule }), ({ scene }) => {
           // How far the first side's own points lie from the line between its ends.
-          const [x0 = NaN, y0 = NaN, x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN, x3 = NaN, y3 = NaN] = pointsOf(scene, "curves/x")
+          const [x0 = NaN, y0 = NaN, x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN, x3 = NaN, y3 = NaN] = pointsOf(
+            scene,
+            "curves/x"
+          )
           const from = (x: number, y: number) => Math.abs((x3 - x0) * (y - y0) - (y3 - y0) * (x - x0))
           return Math.max(from(x1, y1), from(x2, y2)) / Math.hypot(x3 - x0, y3 - y0)
         })
@@ -279,7 +337,10 @@ layer(Testing.TestTextMetrics.layer())("a radar's curve", (it) => {
     Effect.gen(function*() {
       const { problems, scene } = yield* draw({
         axes: abc,
-        curves: [{ id: "x", values: [4, 5] }, { id: "y", label: "Y", values: [4, 5, 6, 7] }, { id: "z", values: [7, 8, 9] }],
+        curves: [{ id: "x", values: [4, 5] }, { id: "y", label: "Y", values: [4, 5, 6, 7] }, {
+          id: "z",
+          values: [7, 8, 9]
+        }],
         min: 1
       })
       const fix = (id: string, value: ReadonlyArray<number>) => [{ op: "replace", path: `/curves/${id}/values`, value }]
@@ -325,7 +386,10 @@ layer(Testing.TestTextMetrics.layer())("a radar's rings", (it) => {
       const [cx = NaN, cy = NaN] = pointsOf(scene, "axes/a#spoke")
       const tip = pointsOf(scene, "axes/b#spoke").slice(-2)
       expect(pointsOf(scene, "ring.2").slice(6, 8)).toEqual(Array.map(tip, near))
-      expect(pointsOf(scene, "ring.1").slice(6, 8)).toEqual([near(((tip[0] ?? NaN) + cx) / 2), near(((tip[1] ?? NaN) + cy) / 2)])
+      expect(pointsOf(scene, "ring.1").slice(6, 8)).toEqual([
+        near(((tip[0] ?? NaN) + cx) / 2),
+        near(((tip[1] ?? NaN) + cy) / 2)
+      ])
       const two = (yield* draw({ axes: abc.slice(0, 2), curves: [], graticule: "polygon", ticks: 2 })).scene
       expect(Array.map(rings(two), isEllipse)).toEqual([true, true])
     }))

@@ -92,7 +92,9 @@ describe("a Mermaid pie's config", () => {
     it(`reads ${config}${says === undefined ? "" : ", held to what can be drawn, and says so"}`, () => {
       const got = read(`---\nconfig:\n  pie:\n    ${config}\n---\npie\n"a" : 2`)
       expect(got.model).toEqual(of([2], model))
-      expect(Array.map(got.problems, (p) => [p.code, p.message])).toEqual(says === undefined ? [] : [["unsupported", says]])
+      expect(Array.map(got.problems, (p) => [p.code, p.message])).toEqual(
+        says === undefined ? [] : [["unsupported", says]]
+      )
     })
   }
 
@@ -223,8 +225,10 @@ layer(Testing.TestTextMetrics.layer())("a pie's slices", (it) => {
         Effect.map(draw(model), ({ scene }) => {
           const { cx, cy, radius } = rim(scene, "a")
           const p = pointsOf(scene, "slices/a")
-          const far = Array.map(Array.range(0, p.length / 2 - 1), (i) =>
-            Math.hypot((p[2 * i] ?? NaN) - cx, (p[2 * i + 1] ?? NaN) - cy) / radius)
+          const far = Array.map(
+            Array.range(0, p.length / 2 - 1),
+            (i) => Math.hypot((p[2 * i] ?? NaN) - cx, (p[2 * i + 1] ?? NaN) - cy) / radius
+          )
           return Math.min(...far)
         })
       expect(yield* least(of([3, 1], { ring: 0.6 }))).toBeCloseTo(0.6, 4)
@@ -234,7 +238,9 @@ layer(Testing.TestTextMetrics.layer())("a pie's slices", (it) => {
   it.effect("that are all 0 leave one empty circle", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw(of([0, 0]))
-      expect(Array.filter(Array.map(scene.marks, (m) => m.id), (id) => id === "empty" || id.endsWith("#rim"))).toEqual(["empty"])
+      expect(Array.filter(Array.map(scene.marks, (m) => m.id), (id) => id === "empty" || id.endsWith("#rim"))).toEqual([
+        "empty"
+      ])
     }))
 
   it.effect("say their value and share to one who hears them", () =>
@@ -290,9 +296,10 @@ layer(Testing.TestTextMetrics.layer())("a pie's legend", (it) => {
   it.effect("beside a pie that has no room for it is said, with the fix that leaves its place open", () =>
     Effect.gen(function*() {
       const { problems } = yield* draw(of([1, 2], { legend: "left" }), 200)
-      expect(Array.map(Array.filter(problems, (p) => p.code === "too-narrow"), (p) => [p.at, p.message, p.fix])).toEqual([
-        ["/legend", "the legend at the left keeps the pie from fitting 200 px", [{ op: "remove", path: "/legend" }]]
-      ])
+      expect(Array.map(Array.filter(problems, (p) => p.code === "too-narrow"), (p) => [p.at, p.message, p.fix]))
+        .toEqual([
+          ["/legend", "the legend at the left keeps the pie from fitting 200 px", [{ op: "remove", path: "/legend" }]]
+        ])
     }))
 
   it.effect("has a row a slice, down in their order, with the value where the pie shows its data", () =>
@@ -305,7 +312,11 @@ layer(Testing.TestTextMetrics.layer())("a pie's legend", (it) => {
       expect(y("b", "name") - y("a", "name")).toBeCloseTo(y("c", "name") - y("b", "name"), 4)
       expect(y("b", "name")).toBeGreaterThan(y("a", "name"))
       const x = (name: string) => box(scene, `slices/a#${name}`)
-      expect([right(x("swatch")) < x("name").x, right(x("name")) < x("value").x, right(x("value")) < x("legend-share").x])
+      expect([
+        right(x("swatch")) < x("name").x,
+        right(x("name")) < x("value").x,
+        right(x("value")) < x("legend-share").x
+      ])
         .toEqual([true, true, true])
       const plain = (yield* draw(of([1, 0, 3]))).scene
       expect(Array.some(plain.marks, (m) => m.id.endsWith("#value"))).toBe(false)

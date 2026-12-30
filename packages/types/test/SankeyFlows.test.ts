@@ -125,7 +125,10 @@ describe("a Sankey diagram written as Mermaid", () => {
         linkColor: "target"
       })
     }
-    const { problems, text } = write({ ...model, nodes: Array.map(model.nodes, (n, i) => (i === 1 ? { ...n, color: "red" } : n)) })
+    const { problems, text } = write({
+      ...model,
+      nodes: Array.map(model.nodes, (n, i) => (i === 1 ? { ...n, color: "red" } : n))
+    })
     expect([lines(text), problems]).toEqual([[
       "config:",
       "sankey:",
@@ -162,7 +165,10 @@ describe("what checking a Sankey diagram says", () => {
     ["flows of which one is 0", of([["a", "b", 0], ["b", "c", 1]]), []],
     ["flows that part and meet again", of([["a", "b", 1], ["a", "c", 1], ["b", "d", 1], ["c", "d", 1]]), []],
     ["a loop past the first node", of([["a", "b", 1], ["b", "c", 1], ["c", "b", 1]]), [["sankey/cycle", "/links"]]],
-    ["a loop, and a node into itself", of([["a", "b", 1], ["b", "a", 1], ["b", "b", 1]]), [["sankey/self", "/links/b->b"]]],
+    ["a loop, and a node into itself", of([["a", "b", 1], ["b", "a", 1], ["b", "b", 1]]), [[
+      "sankey/self",
+      "/links/b->b"
+    ]]],
     ["a node into itself twice", of([["a", "a", 1], ["a", "a", 2]]), [
       ["sankey/self", "/links/a->a"],
       ["sankey/self", "/links/a->a#2"]
@@ -246,7 +252,9 @@ layer(Testing.TestTextMetrics.layer())("a Sankey diagram's bars", (it) => {
       Effect.gen(function*() {
         const { bar } = yield* placed(of(flows, more))
         // More flows into c than out of it: the more counts.
-        expect(Array.map(["a", "b", "c", "d"], (n) => bar(n).height / unit)).toEqual(Array.map([30, 10, 40, 20], (v) => near(v)))
+        expect(Array.map(["a", "b", "c", "d"], (n) => bar(n).height / unit)).toEqual(
+          Array.map([30, 10, 40, 20], (v) => near(v))
+        )
         expect(bar("b").y - bottom(bar("a"))).toBeCloseTo(more.nodePadding ?? 12, 4)
       }))
   }
@@ -361,8 +369,15 @@ layer(Testing.TestTextMetrics.layer())("a Sankey diagram's bands", (it) => {
 
   it.effect("do not cross where the bars can stand another way", () =>
     Effect.gen(function*() {
-      for (const crossed of [[["a", "d", 3], ["b", "c", 5]], [["b", "c", 5], ["a", "d", 3]]] satisfies ReadonlyArray<ReadonlyArray<Flow>>) {
-        const { bar } = yield* placed({ ...of(crossed), nodes: [{ name: "a" }, { name: "b" }, { name: "c" }, { name: "d" }] })
+      for (
+        const crossed of [[["a", "d", 3], ["b", "c", 5]], [["b", "c", 5], ["a", "d", 3]]] satisfies ReadonlyArray<
+          ReadonlyArray<Flow>
+        >
+      ) {
+        const { bar } = yield* placed({
+          ...of(crossed),
+          nodes: [{ name: "a" }, { name: "b" }, { name: "c" }, { name: "d" }]
+        })
         expect(bar("a").y < bar("b").y).toBe(bar("d").y < bar("c").y)
       }
     }))
@@ -378,7 +393,8 @@ layer(Testing.TestTextMetrics.layer())("a Sankey diagram's bands", (it) => {
     Effect.gen(function*() {
       for (const by of [1e308, 1e-300]) {
         const { bar } = yield* placed(of([["a", "c", 0.75 * by], ["b", "c", 0.25 * by]]))
-        expect([bar("a").height, bar("b").height], `${by}`).toEqual([near(291), near(97)])
+        // 400 px less a gap of 12, three parts of it to one.
+        expect([bar("a").height, bar("b").height], `${by}`).toEqual([near(0.75 * 388), near(0.25 * 388)])
       }
     }))
 })

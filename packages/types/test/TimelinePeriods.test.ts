@@ -74,12 +74,16 @@ describe("a timeline written as Mermaid", () => {
 })
 
 describe("timelines on one time scale", () => {
-  const named = (...names: ReadonlyArray<string>): Timeline => ({ periods: Array.map(names, (name) => ({ name, events: [name] })) })
+  const named = (...names: ReadonlyArray<string>): Timeline => ({
+    periods: Array.map(names, (name) => ({ name, events: [name] }))
+  })
   /** Each timeline's periods, one it lacks in brackets. */
   const shared = (...all: ReadonlyArray<Timeline>) =>
     Array.map(resolve(all), (t) => Array.map(t.periods, (p) => (p.events?.length === 0 ? `(${p.name})` : p.name)))
 
-  const cases: ReadonlyArray<readonly [name: string, all: ReadonlyArray<Timeline>, periods: ReadonlyArray<ReadonlyArray<string>>]> = [
+  const cases: ReadonlyArray<
+    readonly [name: string, all: ReadonlyArray<Timeline>, periods: ReadonlyArray<ReadonlyArray<string>>]
+  > = [
     ["years in the order of their numbers", [named("2004", "1991"), named("998", "2004")], [
       ["(998)", "1991", "2004"],
       ["998", "(1991)", "2004"]
@@ -103,7 +107,10 @@ describe("timelines on one time scale", () => {
 
   it("keep all else, a period they lack being in no section", () => {
     const one: Timeline = { title: "One", sections: [{ id: "s", name: "S" }], periods: [{ name: "1", section: "s" }] }
-    expect(resolve([one, named("2")])[0]).toEqual({ ...one, periods: [{ name: "1", section: "s" }, { name: "2", events: [] }] })
+    expect(resolve([one, named("2")])[0]).toEqual({
+      ...one,
+      periods: [{ name: "1", section: "s" }, { name: "2", events: [] }]
+    })
   })
 
   it("keep their own periods where the scale is independent, and not where it is shared", () => {
@@ -117,8 +124,16 @@ describe("timelines on one time scale", () => {
 describe("a timeline read aloud", () => {
   const sections = [{ id: "s", name: "S" }]
   const cases: ReadonlyArray<readonly [name: string, model: Timeline, says: string]> = [
-    ["its first and last period", { title: "Web", periods: [{ name: "1991" }, { name: "1998" }, { name: "2004" }] }, "Web: a timeline of 3 periods, from 1991 to 2004."],
-    ["its one period, in its section", { sections, periods: [{ name: "1991", section: "s" }] }, "A timeline of 1 period in 1 section, 1991."],
+    [
+      "its first and last period",
+      { title: "Web", periods: [{ name: "1991" }, { name: "1998" }, { name: "2004" }] },
+      "Web: a timeline of 3 periods, from 1991 to 2004."
+    ],
+    [
+      "its one period, in its section",
+      { sections, periods: [{ name: "1991", section: "s" }] },
+      "A timeline of 1 period in 1 section, 1991."
+    ],
     ["no period", { periods: [] }, "A timeline of 0 periods."]
   ]
   for (const [name, model, says] of cases) {
@@ -128,7 +143,10 @@ describe("a timeline read aloud", () => {
   }
 
   it("is told of a section that holds nothing", () => {
-    const model: Timeline = { sections: [...sections, { id: "t", name: "Then" }], periods: [{ name: "1", section: "s" }] }
+    const model: Timeline = {
+      sections: [...sections, { id: "t", name: "Then" }],
+      periods: [{ name: "1", section: "s" }]
+    }
     expect(Array.map(Diagram.problems(Timeline, model), (p) => [p.code, p.at, p.message])).toEqual([
       ["omitted", "/sections/t", "section Then holds nothing, so it is not drawn"]
     ])

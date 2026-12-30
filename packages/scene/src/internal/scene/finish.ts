@@ -5,10 +5,11 @@
  * last frame keeps the marks it was given. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
-import * as Struct from "effect/Struct"
+import * as String from "effect/String"
 import * as Color from "../../Color.ts"
 import type * as Look from "../look/lookTypes.ts"
 import { filled, topsAt } from "./ground.ts"
@@ -17,6 +18,8 @@ import { bounds, cubicOutline, outlineOf, trim } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 
 type Mark = Scene.Mark
+/** A mark drawn by an outline. */
+type Solid = Exclude<Mark, Scene.Text | Scene.Icon | Scene.Image>
 type Finish = Scene.Finish
 type Palette = Scene.Scene["palette"]
 type Coats = ReadonlyArray<Scene.Coat>
@@ -46,7 +49,7 @@ const rowOf = <A>(rows: Readonly<Record<string, A>> | undefined, name: string): 
 /** What a list has for a category, going round; none for a name that is no category, or an empty list. */
 const nthOf = <A>(all: ReadonlyArray<A>, name: string): A | undefined => {
   const nth = SERIES.exec(name)
-  return nth === null || all.length === 0 ? undefined : all[Number(nth[1]) % all.length]
+  return nth === null || all.length === 0 ? undefined : all[globalThis.Number(nth[1]) % all.length]
 }
 
 const madeOf = (on: string | Scene.Made): Scene.Made => (Predicate.isString(on) ? { of: on } : on)
@@ -59,7 +62,7 @@ const ownMade = (m: Mark): Scene.Made => m.made ?? { of: m.paint?.fill ?? "surfa
 
 /** A share as a step of a list: the first at 0, the last at 1. */
 const stepOf = <A>(all: ReadonlyArray<A>, share: number): A | undefined =>
-  all[Math.round(Math.min(1, Math.max(0, share)) * (all.length - 1))]
+  all[Math.round(Number.clamp(share, { minimum: 0, maximum: 1 }) * (all.length - 1))]
 
 const listOf = (coats: Scene.Coats): Coats => (Predicate.isString(coats) ? [{ fill: coats }] : coats)
 
@@ -147,15 +150,16 @@ const scaled = (f: Finish): Finish => {
 
 /** Path data with every length in it `k` times as long; an arc's turn and its two flags are no lengths. */
 const shrunk = (path: string, k: number): string =>
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string -- its replacement is a function, and effect/String takes only text
   path.replace(/([a-z])([^a-z]*)/gi, (_, command: string, rest: string) => {
-    const all = rest.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []
+    const all = Option.getOrElse(String.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)(rest), () => [])
     const at = (v: string, i: number) =>
-      /a/i.test(command) && i % 7 >= 2 && i % 7 <= 4 ? v : globalThis.String(Math.round(Number(v) * k * 1000) / 1000)
-    return `${command}${all.map(at).join(" ")}`
+      /a/i.test(command) && i % 7 >= 2 && i % 7 <= 4 ? v : globalThis.String(Number.round(globalThis.Number(v) * k, 3))
+    return `${command}${Array.join(Array.map(all, at), " ")}`
   })
 
 /** The parts of a mark that no coat changes: where it is, how it is held and cut, what it draws and says. */
-const heldBy = (m: Mark) => {
+const heldBy = (m: Solid): Solid => {
   const { drawn: _d, made: _m, on: _o, paint: _p, shown: _s, ...rest } = m
   return rest
 }
@@ -175,7 +179,7 @@ const asLine = (outline: Scene.Outline): Scene.Outline =>
     })
   )
 
-const shifted = (m: Mark, dx: number, dy: number): Mark =>
+const shifted = (m: Solid, dx: number, dy: number): Solid =>
   isPath(m)
     ? {
       ...m,
@@ -191,6 +195,74 @@ const shifted = (m: Mark, dx: number, dy: number): Mark =>
     ? { ...m, cx: m.cx + dx, cy: m.cy + dy }
     : { ...m, x: m.x + dx, y: m.y + dy }
 
+/** What a mark has but for its shape, for a line in its place. */
+const shapeless = (m: Solid) => {
+  if (isRect(m)) {
+    const { _tag: _, height: _h, radius: _r, width: _w, x: _x, y: _y, ...rest } = m
+    return rest
+  }
+  if (isEllipse(m)) {
+    const { _tag: _, cx: _cx, cy: _cy, rx: _rx, ry: _ry, ...rest } = m
+    return rest
+  }
+  const { _tag: _, outline: _o, ...rest } = m
+  return rest
+}
+
+/** A coat's paint on a mark, with what the drawing's own paint says beside its colours. */
+const coatPaint = (m: Solid, coat: Scene.Coat, first: boolean): Scene.Paint => {
+  const { blend, dash, effect, opacity, strokeScaling } = m.paint ?? {}
+  const { fill = "none", name: _n, open, outline: _o, shift: _s, ...rest } = coat
+  const shown = (opacity ?? 1) * (coat.opacity ?? 1) * (open === true ? 1 : restOf(m))
+  return {
+    fill,
+    ...rest,
+    // A dash the drawing gives says something of its own, as a line that keeps its width does.
+    ...(coat.stroke !== undefined && dash !== undefined && { dash }),
+    ...(coat.stroke !== undefined && strokeScaling !== undefined && { strokeScaling }),
+    ...(effect !== undefined && first && { effect }),
+    ...(blend !== undefined && { blend }),
+    ...((shown !== 1 || opacity !== undefined || coat.opacity !== undefined) && { opacity: shown })
+  }
+}
+
+/** A mark's coats, one over another: each a mark of its own, the first under the mark's own id. */
+const laid = (m: Solid, coats: Coats): ReadonlyArray<Mark> => {
+  const held = heldBy(m)
+  // What a mark says and links to is said once.
+  const { label: _l, link: _k, ...quiet } = held
+  return Array.map(coats, (coat, i): Mark => {
+    const { name, open, shift } = coat
+    const id = i === 0 && name === undefined ? m.id : `${m.id}#${name ?? i}`
+    const base: Solid = i === 0 ? held : quiet
+    const placed = shift === undefined ? base : shifted(base, shift[0], shift[1])
+    const paint = coatPaint(m, coat, i === 0)
+    if (open !== true) return { ...placed, id, paint }
+    const line = asLine(outlineOf(placed))
+    return {
+      ...shapeless(placed),
+      _tag: "Path",
+      id,
+      outline: m.drawn === undefined ? line : trim(line, 0, m.drawn),
+      paint
+    }
+  })
+}
+
+/** A finish's sheet or frame: marks of its own over the whole of a scene. */
+const wholeOf = (coats: Coats, group: string, { height, width }: Scene.Size): ReadonlyArray<Mark> =>
+  Array.map(coats, ({ fill, name, outline, ...paint }, i): Mark => {
+    const base = {
+      id: `${group}#${name ?? i}`,
+      role: "decoration",
+      group,
+      paint: { fill: fill ?? "none", ...paint }
+    } as const
+    return outline === undefined
+      ? { _tag: "Rect", ...base, x: 0, y: 0, width, height }
+      : { _tag: "Path", ...base, outline }
+  })
+
 /** Contrast that words need of what is behind them (WCAG 1.4.3). */
 const READS = 4.5
 
@@ -204,17 +276,15 @@ const reader = (given: Finish, palette: Palette) => {
   }
   const light = (name: string) => Option.map(Color.rgba(hue(name, false)), (c) => Color.oklch(c)[0])
   // Dark and light are the look's own: its canvas is 0, its text 1.
-  const [paper, ink] = [
-    Option.getOrElse(light(palette["canvas"]?.light ?? "#ffffff"), () => 1),
-    Option.getOrElse(light(palette["text"]?.light ?? "#111111"), () => 0.2)
-  ]
+  const paper = Option.getOrElse(light(palette["canvas"]?.light ?? "#ffffff"), () => 1)
+  const ink = Option.getOrElse(light(palette["text"]?.light ?? "#111111"), () => 0.2)
   // Below 0 where the canvas is the darker of the two; never so near it that a step means nothing.
   const span = Math.abs(paper - ink) < 0.1 ? 0.1 : paper - ink
   /** How far a colour of the look's is from its canvas (0) to its text (1); none for one that does not read. */
   const depth = (name: string): number | undefined =>
     Option.getOrUndefined(Option.map(
       Option.map(Color.rgba(rowOf(palette, name)?.light ?? name), (c) => Color.oklch(c)[0]),
-      (l) => Math.min(1, Math.max(0, (paper - l) / span))
+      (l) => Number.clamp((paper - l) / span, { minimum: 0, maximum: 1 })
     ))
 
   const said = wordsIn(f)
@@ -291,7 +361,7 @@ const reader = (given: Finish, palette: Palette) => {
     const { fill, on: rows = {}, plate, soft: quiet } = said
     const soft = name === "text2"
     const own = LINES.has(name) ? undefined : telling(name)
-    const plain = Array.ensure(soft ? quiet ?? fill : fill) as ReadonlyArray<string>
+    const plain = Array.ensure<string>(soft ? quiet ?? fill : fill)
     const tries = own === undefined ? plain : [own, ...plain]
     const first = plain[0] ?? f.line.stroke
     const best = (all: ReadonlyArray<string>, ground: Hues) =>
@@ -322,42 +392,6 @@ const reader = (given: Finish, palette: Palette) => {
   const widthOf = (width = 1): number => {
     const [fine, plain, bold] = f.line.widths ?? [width, width, width]
     return width <= 1.25 ? fine : width >= 2.5 ? bold : plain
-  }
-
-  const laid = (m: Mark, coats: Coats): ReadonlyArray<Mark> => {
-    const held = heldBy(m)
-    const { blend, dash, effect, opacity, strokeScaling } = m.paint ?? {}
-    // What a mark says and links to is said once.
-    const { label: _l, link: _k, ...quiet } = held
-    return Array.map(coats, (coat, i) => {
-      const { fill, name, open, outline: _, shift, ...rest } = coat
-      const shown = (opacity ?? 1) * (coat.opacity ?? 1) * (open === true ? 1 : restOf(m))
-      const own: Scene.Paint = {
-        fill: fill ?? "none",
-        ...rest,
-        // A dash the drawing gives says something of its own, as a line that keeps its width does.
-        ...(coat.stroke !== undefined && dash !== undefined && { dash }),
-        ...(coat.stroke !== undefined && strokeScaling !== undefined && { strokeScaling }),
-        ...(effect !== undefined && i === 0 && { effect }),
-        ...(blend !== undefined && { blend }),
-        ...((shown !== 1 || opacity !== undefined || coat.opacity !== undefined) && { opacity: shown })
-      }
-      const id = i === 0 && name === undefined ? m.id : `${m.id}#${name ?? i}`
-      const base = (i === 0 ? held : quiet) as Mark
-      const placed = shift === undefined ? base : shifted(base, shift[0], shift[1])
-      if (open !== true) return { ...placed, id, paint: own }
-      const line = asLine(outlineOf(placed))
-      const { height: _h, radius: _r, rx: _rx, ry: _ry, width: _w, x: _x, y: _y, cx: _cx, cy: _cy, ...bare } = placed as
-        & Mark
-        & Partial<Omit<Scene.Rect, "_tag"> & Omit<Scene.Ellipse, "_tag">>
-      return {
-        ...bare,
-        _tag: "Path",
-        id,
-        outline: m.drawn === undefined ? line : trim(line, 0, m.drawn),
-        paint: own
-      } as Mark
-    })
   }
 
   const line = (m: Mark): ReadonlyArray<Mark> => {
@@ -426,6 +460,11 @@ const reader = (given: Finish, palette: Palette) => {
     if (m.made === undefined && !filled(m.paint?.fill) && !filled(m.paint?.stroke)) return laid(m, [{}])
     if (isDrawn(m)) return line(m)
     if (isBack(m)) return laid(m, isClear(m) ? [{ fill: clear }] : unlined(coatsOf(ownMade(m))))
+    return solid(m)
+  }
+
+  /** A surface: its coats, and what the drawing says by the line round it. */
+  const solid = (m: Solid): ReadonlyArray<Mark> => {
     const { stroke = "none", strokeWidth } = m.paint ?? {}
     const round = (colour: string, width: number) => ({
       name: "border",
@@ -463,18 +502,8 @@ const reader = (given: Finish, palette: Palette) => {
       kept.set(m, made)
       return made
     },
-    whole: (which: "sheet" | "frame", { height, width }: Scene.Size): ReadonlyArray<Mark> =>
-      Array.map(listOf(f[which] ?? []), ({ fill, name, outline, ...paint }, i): Mark => {
-        const base = {
-          id: `${HELD[which]}#${name ?? i}`,
-          role: "decoration",
-          group: HELD[which],
-          paint: { fill: fill ?? "none", ...paint }
-        } as const
-        return outline === undefined
-          ? { _tag: "Rect", ...base, x: 0, y: 0, width, height }
-          : { _tag: "Path", ...base, outline }
-      })
+    whole: (which: "sheet" | "frame", size: Scene.Size): ReadonlyArray<Mark> =>
+      wholeOf(listOf(f[which] ?? []), HELD[which], size)
   }
 }
 
@@ -523,6 +552,31 @@ const wholesOf = (r: ReturnType<typeof reader>, scene: Scene.Scene) => {
   return known
 }
 
+/**
+ * Marks as a finish makes them. The plates of words that follow one another in a group lie under all of them, so that
+ * none cuts its neighbour.
+ */
+const dressed = (r: ReturnType<typeof reader>, all: ReadonlyArray<Mark>): ReadonlyArray<Mark> => {
+  const marks: Array<Mark> = []
+  let held: Array<Mark> = []
+  let group: string | undefined
+  const lay = () => {
+    marks.push(...held)
+    held = []
+  }
+  for (const m of all) {
+    const made = r.of(m)
+    if (held.length > 0 && (!isText(m) || m.group !== group)) lay()
+    if (isText(m)) {
+      group = m.group
+      marks.push(...made.slice(0, -1))
+      held.push(...made.slice(-1))
+    } else marks.push(...made)
+  }
+  lay()
+  return marks
+}
+
 /** How `finished` lays a finish on. */
 export interface FinishOptions {
   /** Whether the finish's sheet is laid under the drawing (it is unless given): not for a picture with a clear ground. */
@@ -545,25 +599,7 @@ export const finished = (scene: Scene.Scene, { sheet = true }: FinishOptions = {
     ...(below.length > 0 ? [still(HELD.sheet)] : []),
     ...(over.length > 0 ? [still(HELD.frame)] : [])
   ]
-  const marks: Array<Mark> = [...below]
-  // The plates of words that follow one another in a group lie under all of them, so that none cuts its neighbour.
-  let held: Array<Mark> = []
-  let group: string | undefined
-  const lay = () => {
-    marks.push(...held)
-    held = []
-  }
-  for (const m of scene.marks) {
-    const made = r.of(m)
-    if (held.length > 0 && (!isText(m) || m.group !== group)) lay()
-    if (isText(m)) {
-      group = m.group
-      marks.push(...made.slice(0, -1))
-      held.push(...made.slice(-1))
-    } else marks.push(...made)
-  }
-  lay()
-  marks.push(...over)
+  const marks = [...below, ...dressed(r, scene.marks), ...over]
   const { effects, fills } = r.defs ?? {}
   return {
     ...bare,
@@ -608,12 +644,19 @@ const grounded = (scene: Scene.Scene, finish: Finish): Scene.Scene => {
   }
 }
 
+/** A mark without what was found that it stands on. */
+const ungrounded = (m: Mark): Mark => {
+  if (!isFound(m)) return m
+  const { on: _, ...rest } = m
+  return rest
+}
+
 /** A look's finish put on a scene, or taken off it. */
 export const wearing = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   if (look.finish === undefined) {
     if (scene.finish === undefined) return scene
     const { finish: _, ...bare } = scene
-    return { ...bare, marks: Array.map(scene.marks, (m) => (isFound(m) ? Struct.omit(m, ["on"]) as Mark : m)) }
+    return { ...bare, marks: Array.map(scene.marks, ungrounded) }
   }
   return { ...grounded(scene, look.finish), finish: look.finish }
 }

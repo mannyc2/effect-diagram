@@ -7,6 +7,7 @@ import * as Pen from "@effect-diagram/scene/Pen"
 import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { font, isPath, isRect, measure } from "./fixtures.ts"
@@ -155,7 +156,9 @@ describe("Scene.finished", () => {
     expect(paintOf(out, "dashed")).toEqual({ fill: "paper", stroke: "line", dash: [3, 3] })
     expect(paintOf(out, "odd")).toEqual({ fill: "paper", stroke: "line" })
   })
+})
 
+describe("a finish's words, reveals and checks", () => {
   it("gives words the first colour that reads on what is behind them, else a plate", () => {
     const scene = drawn((pen) => {
       pen.rect(undefined, "loud", [0, 0, 100, 30], { fill: "accent" })
@@ -323,17 +326,17 @@ describe("Scene.finished", () => {
     expect(isRect(mark(out, "card"))).toBe(true)
   })
 
-  it("travels: a look and a scene with a finish come back from JSON as they were", () => {
-    const scene = drawn((pen) =>
-      pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" }, { made: { of: "kraft" } })
-    )
-    const sent = Schema.decodeUnknownSync(Scene.Schema)(
-      JSON.parse(JSON.stringify(Schema.encodeSync(Scene.Schema)(scene)))
-    )
-    expect(Scene.finished(sent)).toEqual(Scene.finished(scene))
-    expect(Schema.decodeUnknownSync(Look.Schema)(JSON.parse(JSON.stringify(Schema.encodeSync(Look.Schema)(look)))))
-      .toEqual(look)
-  })
+  it.effect("travels: a look and a scene with a finish come back from JSON as they were", () =>
+    Effect.gen(function*() {
+      const scene = drawn((pen) =>
+        pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" }, { made: { of: "kraft" } })
+      )
+      const scenes = Schema.fromJsonString(Scene.Schema)
+      const sent = yield* Schema.decodeEffect(scenes)(yield* Schema.encodeEffect(scenes)(scene))
+      expect(Scene.finished(sent)).toEqual(Scene.finished(scene))
+      const looks = Schema.fromJsonString(Look.Schema)
+      expect(yield* Schema.decodeEffect(looks)(yield* Schema.encodeEffect(looks)(look))).toEqual(look)
+    }))
 
   it("says a material with no row, and a colour in the finish that nothing has", () => {
     const scene = drawn((pen) => {

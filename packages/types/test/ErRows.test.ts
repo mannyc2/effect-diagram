@@ -87,6 +87,7 @@ describe("an entity in Mermaid's erDiagram", () => {
       attributes: [{ type: "int", name: "id", keys: ["PK", "FK"], comment: "the key" }]
     }],
     ["A {\nint id uk\n}", { id: "A", attributes: [{ type: "int", name: "id", keys: ["UK"] }] }],
+    ["A {\nint id Pk, fk\n}", { id: "A", attributes: [{ type: "int", name: "id", keys: ["PK", "FK"] }] }],
     ["A {\nvarchar(99) `first name` \"as said\"\n}", {
       id: "A",
       attributes: [{ type: "varchar(99)", name: "first name", comment: "as said" }]
@@ -146,7 +147,8 @@ layer(Testing.TestTextMetrics.layer())("an entity-relationship diagram's drawing
         }],
         relationships: []
       }, { width: 1440 })
-      const texts = Array.filter(scene.marks, isText)
+      // A row with a comment and no key has a mark with no words in the keys' place.
+      const texts = Array.filter(Array.filter(scene.marks, isText), (m) => Array.join(m.lines, "") !== "")
       const rows = Array.map(
         Array.dedupe(Array.sort(Array.map(texts, (m) => m.y), Order.Number)),
         (y) => {
@@ -184,11 +186,11 @@ layer(Testing.TestTextMetrics.layer())("an entity-relationship diagram's drawing
     }))
 })
 
-it("an entity-relationship diagram read aloud counts its entities and relationships, in its frames", () => {
+it("an entity-relationship diagram read aloud counts its entities and relationships", () => {
   expect(Diagram.describe(ErDiagram, {
     title: "Shop",
     entities: [{ id: "A", label: "Order", frame: "F" }, { id: "B" }],
     relationships: [{ from: "A", to: "B", fromCardinality: "only-one", toCardinality: "parent" }],
     frames: [{ id: "F" }]
-  })).toBe("Shop: an entity-relationship diagram of 2 entities and 1 relationship in 1 frame: Order; B.")
+  })).toBe("Shop: an entity-relationship diagram of 2 entities and 1 relationship: Order; B.")
 })

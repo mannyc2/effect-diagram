@@ -33,7 +33,8 @@ export const shapeSound = <Anchor extends string>(
   })
   const scene = Shape.drawn(shape.box, (brush) => brush.place(shape.name, shape, { at: [width / 2, height] }))
   if (scene.marks.length === 0) return failed(shape.name, "it draws nothing")
-  const ids = Array.map(scene.marks, (m) => m.id)
+  // A part is a group: two of one name would be one part, though no mark of theirs has the same name.
+  const ids = [...Array.map(scene.marks, (m) => m.id), ...Array.map(scene.groups ?? [], (g) => g.id)]
   const twice = Array.filter(ids, (id, i) => ids.indexOf(id) !== i)
   if (twice.length > 0) return failed(twice, `names used twice: ${Array.join(Array.dedupe(twice), ", ")}`)
   const past = Array.filter(scene.marks, (m) => {
@@ -41,7 +42,10 @@ export const shapeSound = <Anchor extends string>(
     return b.x < -spill || b.y < -spill || b.x + b.width > width + spill || b.y + b.height > height + spill
   })
   if (past.length > 0) {
-    return failed(Array.map(past, (m) => m.id), `it reaches past its box: ${Array.join(Array.map(past, (m) => m.id), ", ")}`)
+    return failed(
+      Array.map(past, (m) => m.id),
+      `it reaches past its box: ${Array.join(Array.map(past, (m) => m.id), ", ")}`
+    )
   }
   const outside = Array.filter(
     Record.toEntries<string, Shape.Shape<string>["anchors"][string]>(shape.anchors),
@@ -55,7 +59,8 @@ export const shapeSound = <Anchor extends string>(
     : Array.filter(scene.marks, (m) => m.made?.of !== undefined && !materials.includes(m.made.of))
   return unknown.length === 0
     ? { law: "shapeSound", ok: true }
-    : failed(Array.map(unknown, (m) => [m.id, m.made?.of]), `made of what is no material: ${
-      Array.join(Array.map(unknown, (m) => `${m.made?.of} (${m.id})`), ", ")
-    }`)
+    : failed(
+      Array.map(unknown, (m) => [m.id, m.made?.of]),
+      `made of what is no material: ${Array.join(Array.map(unknown, (m) => `${m.made?.of} (${m.id})`), ", ")}`
+    )
 }

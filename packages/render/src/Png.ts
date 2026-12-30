@@ -111,7 +111,7 @@ export const literalSvg = (
   named: (href: string) => string | undefined
 ): string => {
   const scheme = options?.scheme === "dark" ? "dark" : "light"
-  return writeNear(forResvg(Scene.finished(scene, { sheet: options?.background !== "transparent" })), {
+  return writeNear(forResvg(Scene.finished(scene, { sheet: (options?.background ?? "canvas") === "canvas" })), {
     scheme,
     colorMode: "literal",
     font: "none",

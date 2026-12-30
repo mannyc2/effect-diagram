@@ -77,7 +77,11 @@ describe("Shape", () => {
     Effect.gen(function*() {
       const flat = Look.merge(Look.standard, {
         name: "flat",
-        finish: { surfaces: { surface: "#cccccc", metal: "#335577" }, line: { stroke: "#111111" }, words: { fill: "#111111" } }
+        finish: {
+          surfaces: { surface: "#cccccc", metal: "#335577" },
+          line: { stroke: "#111111" },
+          words: { fill: "#111111" }
+        }
       })
       const scene = yield* Shape.scene(size, (brush) => brush.place("van", van, { at: [320, 300] })).pipe(
         Effect.provideService(Look.Current, flat)

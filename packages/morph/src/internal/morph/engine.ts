@@ -14,7 +14,17 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Struct from "effect/Struct"
 import { type Holding, holdingOf, type TransformOptions } from "./held.ts"
-import { defined, type Geometry, geometryOf, identity, piecesOf, refilled, sameCounts, type Shape, tidy } from "./marks.ts"
+import {
+  defined,
+  type Geometry,
+  geometryOf,
+  identity,
+  piecesOf,
+  refilled,
+  sameCounts,
+  type Shape,
+  tidy
+} from "./marks.ts"
 import { meanAt, type Means, meansOf, mostOf } from "./mean.ts"
 import { alignMany, fitsAsWritten, turnedTo } from "./outline.ts"
 import {
@@ -286,14 +296,14 @@ const shownBy = (opacity: ReadonlyArray<number>) => (weights: ReadonlyArray<numb
 
 /**
  * What a finish reads of a mark beside its paint, across a key's marks: what it is made of and what it stands on, the
- * nearer state's, and the numbers those that give one mix to: the one it tells, and how much of it is drawn. None where
- * no finish reads them, or the marks say the same.
+ * nearer state's, and the numbers those that give one mix to: the one it tells, how much of it is drawn, and how much of
+ * what is not its line shows. None where no finish reads them, or the marks say the same.
  */
 const readAs = (
   marks: ReadonlyArray<Mark>,
   { finished }: Reading
 ): ((m: Mark, weights: ReadonlyArray<number>) => Mark) | undefined => {
-  const says = ({ drawn, made, on }: Mark) => [drawn, made, on]
+  const says = ({ drawn, made, on, shown }: Mark) => [drawn, made, on, shown]
   if (!finished || Array.every(marks, (m) => Patch.same(says(m), says(marks[0] ?? m)))) return undefined
   const number = (get: (m: Mark) => number | undefined) =>
     Option.map(
@@ -302,12 +312,19 @@ const readAs = (
     )
   const tone = number((m) => m.made?.tone)
   const drawn = Array.some(marks, (m) => m.drawn !== undefined) ? number((m) => m.drawn ?? 1) : Option.none()
+  const shown = Array.some(marks, (m) => m.shown !== undefined) ? number((m) => m.shown ?? m.drawn ?? 1) : Option.none()
   return (m, weights) => {
     // A curve past its end draws and tells no more than that end does.
     const ws = Array.map(weights, (w) => Math.max(0, w))
     const at = (means: Option.Option<Means>) => Option.getOrUndefined(Option.map(means, (n) => meanAt(n, ws)[0]))
     const { made, on } = marks[mostOf(ws)] ?? m
-    return defined({ ...m, on, drawn: at(drawn), made: made && defined({ ...made, tone: at(tone) ?? made.tone }) })
+    return defined({
+      ...m,
+      on,
+      drawn: at(drawn),
+      shown: at(shown),
+      made: made && defined({ ...made, tone: at(tone) ?? made.tone })
+    })
   }
 }
 

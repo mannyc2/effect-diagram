@@ -82,13 +82,11 @@ describe("Scene.CombinerDefs", () => {
     expect(Array.reduce([a, b, c], {}, combine)).toEqual(all)
   })
 
-  it("is how place puts a host's defs over its guest's: the host's sky kept, the guest's sun added", () => {
+  it("is how place puts a guest's defs beside its host's: each keeps its sky, the guest's sun added", () => {
     const host = { ...Scene.empty(100, 100), defs: { fills: { sky } } }
     const guest = { ...Scene.empty(10, 10), defs: { fills: { sky: dusk, sun } } }
-    const placed = Scene.place(host, guest, { id: "prop" })
-    expect(placed.defs).toEqual({ fills: { sky, sun } })
     // Neither names an effect, so the scene gets no empty table of them.
-    expect(placed.defs).toStrictEqual({ fills: { sky, sun } })
+    expect(Scene.place(host, guest, { id: "prop" }).defs).toStrictEqual({ fills: { "sky#2": dusk, sky, sun } })
   })
 })
 

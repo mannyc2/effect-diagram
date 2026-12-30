@@ -246,5 +246,5 @@ export const elements: {
 } = /*#__PURE__*/ dual(
   (args) => Scene.isScene(args[0]),
   (scene: Scene.Scene, options?: ElementOptions): Elements =>
-    elementsAt(Scene.finished(scene, { sheet: options?.background !== "transparent" }), options)
+    elementsAt(Scene.finished(scene, { sheet: (options?.background ?? "canvas") === "canvas" }), options)
 )

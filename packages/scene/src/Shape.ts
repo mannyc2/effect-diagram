@@ -57,8 +57,11 @@ export interface WordOptions<Material extends string = string> {
   readonly strong?: boolean | undefined
   /** Which part of each line sits at the point given: its start unless given. */
   readonly anchor?: Scene.Text["anchor"] | undefined
-  /** What they stand on; found when a look is put on, unless given. */
-  readonly on?: Material | undefined
+  /**
+   * What they stand on, `"canvas"` for the bare sheet. Found when a look is put on, unless given, from all the scene
+   * holds: give it where a film shows the words when what lies behind them is not there.
+   */
+  readonly on?: Material | "canvas" | undefined
   /** Quieter than the rest. */
   readonly soft?: boolean | undefined
   /** The width they wrap at; one line unless given. */
@@ -66,7 +69,12 @@ export interface WordOptions<Material extends string = string> {
 }
 
 /** How a part is held: moved, turned, faded, cut, or left behind by the camera, as one. */
-export type PartOptions = Pick<Scene.Group, "pose" | "transform" | "opacity" | "clip" | "space" | "parallax">
+export interface PartOptions<Material extends string = string>
+  extends Pick<Scene.Group, "pose" | "transform" | "opacity" | "clip" | "space" | "parallax">
+{
+  /** What the words in it stand on, where a word does not say: `"canvas"` for the bare sheet. */
+  readonly on?: Material | "canvas" | undefined
+}
 
 /** Where a shape is stood. */
 export interface PlaceOptions {
@@ -103,7 +111,7 @@ export interface Brush<Material extends string = string> {
   /** Words, `at` the top of their first line; gives back the room they take. */
   readonly words: (name: string, text: string, at: Pen.At, options: WordOptions<NoInfer<Material>>) => Text.Box
   /** A brush for a part of its own, which can be moved, turned, faded and cut as one. */
-  readonly part: (name: string, options?: PartOptions) => Brush<Material>
+  readonly part: (name: string, options?: PartOptions<NoInfer<Material>>) => Brush<Material>
   /** A shape stood in a part of its own, the middle of its foot at a point. */
   readonly place: <Anchor extends string>(
     name: string,
@@ -150,19 +158,25 @@ const brushOf = <Material extends string>(
   measure: Text.Measure
 ): Brush<Material> => {
   const faces = facesOf(look)
-  const within = (sheet: Pen.Pen, id: string): Brush<Material> => {
+  const within = (sheet: Pen.Pen, id: string, under?: string): Brush<Material> => {
     const own = (name: string) => (id === "" ? name : `${id}/${name}`)
     const surface = (name: string, form: Form, made: Scene.Made | undefined, fill: string, stroke?: string) =>
       sheet.path({ id: own(name) }, "", outline(form), { fill, ...(stroke !== undefined && { stroke }) }, {
         role: "decoration",
         ...(made && { made })
       })
-    const part: Brush<Material>["part"] = (name, options = {}) =>
-      within(sheet.group({ ...options, id: own(name) }), own(name))
+    const part: Brush<Material>["part"] = (name, { on = under, ...options } = {}) =>
+      within(sheet.group({ ...options, id: own(name) }), own(name), on)
     return {
       id,
       body: (name, form, of, light = "plain") =>
-        surface(name, form, { of, ...(light !== "plain" && { light }) }, light === "shade" ? "muted" : "surface", "border"),
+        surface(
+          name,
+          form,
+          { of, ...(light !== "plain" && { light }) },
+          light === "shade" ? "muted" : "surface",
+          "border"
+        ),
       tone: (name, form, share) =>
         surface(name, form, { tone: share }, `sequential.${1 + Math.round(Math.min(1, Math.max(0, share)) * 4)}`),
       print: (name, form) => surface(name, form, undefined, "text"),
@@ -171,10 +185,15 @@ const brushOf = <Material extends string>(
           { id: own(name) },
           "",
           outline(form, false),
-          { stroke: of === "accent" ? "accent" : "strong", strokeWidth: WEIGHTS[weight], cap: "round", ...(dash && { dash }) },
+          {
+            stroke: of === "accent" ? "accent" : "strong",
+            strokeWidth: WEIGHTS[weight],
+            cap: "round",
+            ...(dash && { dash })
+          },
           { role: "decoration", ...(of !== undefined && { made: { of } }) }
         ),
-      words: (name, text, at, { anchor = "start", maxWidth, on, size, soft = false, strong = false }) => {
+      words: (name, text, at, { anchor = "start", maxWidth, on = under, size, soft = false, strong = false }) => {
         const font = (strong ? faces.strong : faces.plain)(size)
         const box = measure({
           text,
@@ -192,7 +211,8 @@ const brushOf = <Material extends string>(
       place: (name, shape, { at: [x, y], scale = 1 }) => {
         const left = x - (shape.box.width * scale) / 2
         const top = y - shape.box.height * scale
-        const stood = part(name, { transform: [scale, 0, 0, scale, left, top] })
+        // What a shape's words stand on is the shape's own to say.
+        const stood = within(sheet.group({ id: own(name), transform: [scale, 0, 0, scale, left, top] }), own(name))
         shape.draw(stood)
         return {
           id: stood.id,
@@ -232,7 +252,10 @@ export const drawn = <Material extends string = string>(
 ): Scene.Scene => {
   // A sheet each, so what stays put lies over the rest in whatever order the two are drawn on.
   const sheets = [Pen.make(), Pen.make()] as const
-  draw(brushOf(sheets[0], "", look, measure), brushOf(sheets[1].group({ id: "over", space: "viewport" }), "over", look, measure))
+  draw(
+    brushOf(sheets[0], "", look, measure),
+    brushOf(sheets[1].group({ id: "over", space: "viewport" }), "over", look, measure)
+  )
   const [under, over] = [sheets[0].drawn(), sheets[1].drawn()]
   const all = { marks: [...under.marks, ...over.marks], groups: [...under.groups, ...over.groups] }
   return Scene.repaint(Scene.modify(Scene.empty(width, height), () => all), look)

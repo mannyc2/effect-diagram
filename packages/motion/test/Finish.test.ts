@@ -11,7 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import { box, lengthOf, line, markOf } from "./boxes.ts"
+import { box, lengthOf, line, markOf, opacityOf } from "./boxes.ts"
 
 const finish: Scene.Finish = {
   surfaces: { surface: [{ fill: "#fffdf6" }, { name: "edge", open: true, stroke: "#2b2a28", strokeWidth: 2 }] },
@@ -23,13 +23,10 @@ const words: Scene.Text = {
   role: "label",
   x: 150,
   y: 60,
-  width: 20,
-  height: 20,
   lines: ["Hi"],
-  baseline: 15,
-  lineHeight: 20,
+  widths: [20],
   anchor: "start",
-  font: { family: "Inter", size: 16, weight: 400 }
+  font: { family: "Inter", size: 16 }
 }
 const paper = { fill: "surface" }
 const drawing: Scene.Scene = {
@@ -52,21 +49,21 @@ describe("a reveal that draws, under a finish", () => {
     const now = sampled(["a", "words", "line"], "draw", 100)
     expect(lengthOf(now, "line")).toBe(75)
     const done = Scene.finished(now)
-    expect(markOf(done, "a")?.opacity).toBe(0.25)
-    expect(markOf(done, "words")?.opacity).toBe(0.25)
     // The edge is as dark as it will be, and a quarter of the 120 px round the box.
-    expect(markOf(done, "a#edge")?.opacity ?? 1).toBe(1)
+    expect(Array.map(["a", "words", "a#edge"], (id) => opacityOf(done, id))).toEqual([0.25, 0.25, 1])
     expect(lengthOf(done, "a#edge")).toBe(30)
     // Once it is over the box is as given, and nothing says how far it is drawn.
     expect(markOf(sampled(["a"], "draw", 400), "a")).toBe(drawing.marks[0])
   })
 
-  it("fades the whole where another preset or a group brings it in", () => {
+  it("draws the edge of a box in a group that it brings in", () => {
+    expect(lengthOf(Scene.finished(sampled(["g"], "draw", 100)), "held#edge")).toBe(30)
+  })
+
+  it("fades a box and its edge alike where another preset brings it in", () => {
     const faded = Scene.finished(sampled(["a"], "fade", 100))
-    expect(Array.map(["a", "a#edge"], (id) => markOf(faded, id)?.opacity)).toEqual([0.25, 0.25])
-    const held = sampled(["g"], "draw", 100)
-    expect(markOf(held, "held")?.drawn).toBeUndefined()
-    expect(Array.map(held.groups ?? [], (g) => g.opacity)).toContain(0.25)
+    expect(Array.map(["a", "a#edge"], (id) => opacityOf(faded, id))).toEqual([0.25, 0.25])
+    expect(lengthOf(faded, "a#edge")).toBe(120)
   })
 })
 

@@ -53,17 +53,17 @@ sees, ask for `Scene.finished(scene)`.
 Say what you want to change and leave the rest out: `Look.merge` puts your parts over the finish the look has, or over a
 plain one (surfaces and lines much as the look has them).
 
-| Part              | What it says                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `surfaces`        | what each surface becomes, by what it is made of. `surface` is every surface with no row of its own |
-| `line`            | lines and arrowheads: `stroke`, `widths` for fine, plain and bold, `of` for lines made of something |
-| `words`           | their colours, the first to try first (the lines' unless given), and the `plate` laid under words that would be lost |
-| `colors`          | your colours by name, `{ light, dark }`                                                             |
-| `defs`            | gradients, patterns and effects by name (`fills`, `effects`)                                        |
-| `series`          | what a chart's categories become, going round                                                       |
-| `tones`           | from 0 to 1 in even steps: a number a surface tells, and any colour with no row (0 the canvas, 1 text) |
-| `sheet`, `frame`  | under and over the whole drawing. Both stay still while the camera moves                            |
-| `scale`           | how big lines, dots and hatching are drawn. A small diagram wants about half of what a film wants   |
+| Part             | What it says                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `surfaces`       | what each surface becomes, by what it is made of. `surface` is every surface with no row of its own                  |
+| `line`           | lines and arrowheads: `stroke`, `widths` for fine, plain and bold, `of` for lines made of something                  |
+| `words`          | their colours, the first to try first (the lines' unless given), and the `plate` laid under words that would be lost |
+| `colors`         | your colours by name, `{ light, dark }`                                                                              |
+| `defs`           | gradients, patterns and effects by name (`fills`, `effects`)                                                         |
+| `series`         | what a chart's categories become, going round                                                                        |
+| `tones`          | from 0 to 1 in even steps: a number a surface tells, and any colour with no row (0 the canvas, 1 text)               |
+| `sheet`, `frame` | under and over the whole drawing. Both stay still while the camera moves                                             |
+| `scale`          | how big lines, dots and hatching are drawn. A small diagram wants about half of what a film wants                    |
 
 A surface is one colour (`"#c9a36b"`), or a list of **coats**, the first at the bottom. A coat is a paint: `fill`,
 `stroke`, `strokeWidth`, `dash`, `opacity`, `blend`, `effect`. Two more words make a drawn look:
@@ -102,6 +102,14 @@ painted as `surface`. A bare colour with no row takes the tone that is as far fr
 pattern, or where none of them reads, `words.plate` is laid under it. To say it outright, for words on one material, use
 `words.on: { metal: { fill: "paper" } }`.
 
+What is behind words is found when a look is put on, from all the scene holds. After you put one scene in another
+(`Scene.place`, `Scene.overlay`), put the look on again: `Scene.repaint(scene, look)`. In a film that shows words after
+what was behind them has gone, say what they stand on: `on: "canvas"` for the bare sheet, on the words or on the whole
+part they are in.
+
+**One style for another.** Draw in the other look, or `Scene.repaint(scene, other)`. Don't merge one style over another:
+the rows the second does not name would stay the first's.
+
 **Names in a finish are its own.** `colors` and `defs` are found first, then the look's palette, then CSS colours. A name
 that none of them has is black, and `Scene.lint` says so.
 
@@ -129,15 +137,15 @@ export const kiosk = Shape.make({
 
 Forms are SVG path data, in the shape's own px, from its top left corner. The brush has:
 
-| Call                                          | What it draws                                                                       |
-| --------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `body(name, form, of, light?)`                | a surface: what it is made of, and `"lit"`, `"plain"` or `"shade"`                  |
-| `tone(name, form, share)`                     | a surface that tells a number from 0 to 1                                           |
-| `line(name, form, { weight, of, dash })`      | a line: `"fine"`, `"plain"` or `"bold"`                                             |
-| `print(name, form)`                           | a flat mark in the colour of lines: bars, a sign                                    |
-| `words(name, text, at, { size, anchor, on })` | words, `at` the top of their first line. Gives back the room they take              |
-| `part(name, { pose, opacity, … })`            | a brush for a part of its own, which a motion can move, turn and fade as one        |
-| `place(name, shape, { at, scale })`           | another shape, the middle of its foot at `at`. Gives back where its points went     |
+| Call                                          | What it draws                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------- |
+| `body(name, form, of, light?)`                | a surface: what it is made of, and `"lit"`, `"plain"` or `"shade"`              |
+| `tone(name, form, share)`                     | a surface that tells a number from 0 to 1                                       |
+| `line(name, form, { weight, of, dash })`      | a line: `"fine"`, `"plain"` or `"bold"`                                         |
+| `print(name, form)`                           | a flat mark in the colour of lines: bars, a sign                                |
+| `words(name, text, at, { size, anchor, on })` | words, `at` the top of their first line. Gives back the room they take          |
+| `part(name, { pose, opacity, … })`            | a brush for a part of its own, which a motion can move, turn and fade as one    |
+| `place(name, shape, { at, scale })`           | another shape, the middle of its foot at `at`. Gives back where its points went |
 
 Each thing's id is its name under the parts it is in: `kiosk/awning/cloth`. A motion or a test points at it by that.
 
@@ -154,8 +162,9 @@ const market = Shape.scene({ width: 640, height: 360 }, (brush, over) => {
 ```
 
 It is an Effect, drawn in the look around it, with its words measured in that look's fonts. `over` stays put while the
-camera moves, for captions. For a test or a script with no runtime, `Shape.drawn({ width, height }, draw)` gives the same
-scene at once.
+camera moves, for captions; name no part of your own `over`. For a test or a script with no runtime,
+`Shape.drawn({ width, height, look, measure }, draw)` gives the scene at once: in `Look.standard`, and measured by the
+built-in tables, unless you give it those two.
 
 ## One shape in another's place
 

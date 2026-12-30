@@ -488,7 +488,9 @@ const _made = /*#__PURE__*/ (() =>
     /** How it stands to the light; neither, unless given. */
     light: opt(Schema.Literals(["lit", "shade"])),
     /** A number the surface tells, 0 to 1. */
-    tone: opt(num)
+    tone: opt(num),
+    /** In a mark's `on`: the library found it by where the words lie, and finds it again each time a look is put on. */
+    found: opt(Schema.Boolean)
   }))()
 
 /**
@@ -763,7 +765,11 @@ const surface = /*#__PURE__*/ (() =>
   ]))()
 
 /** What a surface becomes: its coats, the same in any light or one set each. */
-export type Surface = Coats | { readonly lit?: Coats | undefined; readonly plain: Coats; readonly shade?: Coats | undefined }
+export type Surface = Coats | {
+  readonly lit?: Coats | undefined
+  readonly plain: Coats
+  readonly shade?: Coats | undefined
+}
 
 const colours = /*#__PURE__*/ (() => Schema.Union([str, list(str)]))()
 
@@ -780,7 +786,7 @@ const _finish = /*#__PURE__*/ (() =>
      * `subtle`). `surface` is every surface that has no row of its own.
      */
     surfaces: Schema.Record(str, surface),
-    /** What the look's categories become (`categorical.1` the first), going round. */
+    /** What the look's categories become (`categorical.0` the first), going round. */
     series: opt(list(surface)),
     /** From 0 to 1 in even steps: a number a surface tells, or how far a colour with no row is from canvas to text. */
     tones: opt(list(surface)),
@@ -794,7 +800,7 @@ const _finish = /*#__PURE__*/ (() =>
       cap: opt(Schema.Literals(["butt", "round", "square"])),
       /** Their colour where they are made of something, or of a colour of the look's (`accent`, `grid`). */
       of: opt(Schema.Record(str, str)),
-      /** The look's categories as lines (`categorical.1` the first), going round: a line chart's. */
+      /** The look's categories as lines (`categorical.0` the first), going round: a line chart's. */
       series: opt(list(Schema.Struct({ stroke: str, dash: opt(list(num)) })))
     }),
     /** Words: the first colour that reads on what is behind them, else a plate under them. As lines are unless given. */
@@ -825,8 +831,8 @@ export interface Finish extends Of<typeof _finish> {}
 export const FinishSchema: Schema.Codec<Finish> = _finish
 
 /** The Schema of part of a finish, for an override's. */
-export const FinishOverrideSchema: Schema.Codec<Partial<Finish>> = /*#__PURE__*/ (() =>
-  _finish.mapFields(Struct.map(Schema.optionalKey)).annotate({ identifier: "FinishOverride" }))()
+export const FinishOverrideSchema: Schema.Codec<Partial<Finish>> =
+  /*#__PURE__*/ (() => _finish.mapFields(Struct.map(Schema.optionalKey)).annotate({ identifier: "FinishOverride" }))()
 
 const _scene = /*#__PURE__*/ (() =>
   Schema.Struct({

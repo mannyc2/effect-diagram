@@ -100,17 +100,46 @@ describe("Scene.finished", () => {
       pen.rect(undefined, "none", at(0), { fill: "surface" }, { made: { tone: 0 } })
       pen.rect(undefined, "half", at(1), { fill: "surface" }, { made: { tone: 0.5 } })
       pen.rect(undefined, "all", at(2), { fill: "surface" }, { made: { tone: 1 } })
-      // The third category of two is the first again.
-      pen.rect(undefined, "third", at(3), { fill: "categorical.3" })
+      // Counted from 0, going round: 3 of two is the second.
+      pen.rect(undefined, "fourth", at(3), { fill: "categorical.3" })
       // No row: black is as dark as the look's text, so the last tone.
       pen.rect(undefined, "black", at(4), { fill: "#000000" })
       pen.path(undefined, "series", [0, 50, 10, 50, 20, 50, 30, 50], { stroke: "categorical.1", strokeWidth: 3 })
     })
     const out = Scene.finished(scene)
-    expect(Array.map(["none", "half", "all", "third", "black"], (id) => paintOf(out, id)?.fill)).toEqual(
-      ["paper", "#888888", "line", "#aa0000", "line"]
+    expect(Array.map(["none", "half", "all", "fourth", "black"], (id) => paintOf(out, id)?.fill)).toEqual(
+      ["paper", "#888888", "line", "#00aa00", "line"]
     )
     expect(paintOf(out, "series")).toEqual({ fill: "none", stroke: "#aa0000", dash: [4, 2], strokeWidth: 4 })
+  })
+
+  it("keeps the look's own colours for categories it has no list for, so that they stay apart", () => {
+    const { series: _, ...rest } = ink
+    const plain = Look.merge(Look.standard, { finish: { ...rest, line: { stroke: "line" } } })
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "a", [0, 0, 20, 10], { fill: "categorical.0" })
+      pen.rect(undefined, "b", [30, 0, 20, 10], { fill: "categorical.1" })
+      pen.path(undefined, "c", [0, 50, 10, 50, 20, 50, 30, 50], { stroke: "categorical.2", strokeWidth: 2 })
+    })
+    const out = Scene.finished(Scene.repaint(scene, plain))
+    expect([paintOf(out, "a")?.fill, paintOf(out, "b")?.fill, paintOf(out, "c")?.stroke]).toEqual(
+      ["categorical.0", "categorical.1", "categorical.2"]
+    )
+  })
+
+  it("draws nothing for a mark that only catches a press, and keeps the dash a drawing gives", () => {
+    const edged = Look.merge(look, { finish: { surfaces: { surface: [{ fill: "paper", stroke: "line" }] } } })
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "press", [0, 0, 40, 20], { fill: "none" })
+      pen.rect(undefined, "dashed", [50, 0, 40, 20], { fill: "surface", stroke: "border", dash: [3, 3] })
+      // A name every object has is a material with no row, like any other.
+      pen.rect(undefined, "odd", [100, 0, 40, 20], { fill: "surface" }, { made: { of: "constructor" } })
+    })
+    const out = Scene.finished(Scene.repaint(scene, edged), { sheet: false })
+    expect(Array.map(out.marks, (m) => m.id)).toEqual(["press", "dashed", "odd"])
+    expect(paintOf(out, "press")).toEqual({ fill: "none" })
+    expect(paintOf(out, "dashed")).toEqual({ fill: "paper", stroke: "line", dash: [3, 3] })
+    expect(paintOf(out, "odd")).toEqual({ fill: "paper", stroke: "line" })
   })
 
   it("gives words the first colour that reads on what is behind them, else a plate", () => {
@@ -133,9 +162,64 @@ describe("Scene.finished", () => {
     expect(Option.isNone(Scene.find(out, "on-sheet#plate"))).toBe(true)
   })
 
+  it("lays the plates of neighbouring words under all of them, and none where words say they are on the sheet", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "box", [0, 40, 100, 30], { fill: "surface" }, { made: { of: "kraft" } })
+      pen.text(undefined, "a", words("1"), [20, 45])
+      pen.text(undefined, "b", words("2"), [30, 45])
+      pen.text(undefined, "c", words("3"), [40, 45], { on: "canvas" })
+    })
+    expect(Array.map(Scene.finished(scene, { sheet: false }).marks, (m) => m.id)).toEqual(
+      ["box", "a#plate", "b#plate", "a", "b", "c"]
+    )
+  })
+
+  it("reads words on the sheet too, and through a surface that is only a line", () => {
+    const night = Look.merge(look, {
+      finish: {
+        surfaces: { wire: [{ stroke: "line" }] },
+        // Words in the colour of the sheet they are on.
+        sheet: "line",
+        words: { fill: ["line"], plate: "paper" }
+      }
+    })
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "wire", [0, 40, 100, 30], { fill: "surface" }, { made: { of: "wire" } })
+      pen.text(undefined, "on-sheet", words("abc"), [120, 5])
+      pen.text(undefined, "on-wire", words("abc"), [20, 45])
+    })
+    const out = Scene.finished(Scene.repaint(scene, night))
+    expect(paintOf(out, "on-sheet#plate")).toEqual({ fill: "paper" })
+    expect(paintOf(out, "on-wire#plate")).toEqual({ fill: "paper" })
+    // With no plate to lay, black or white, whichever reads: here the sheet is #111111 in light and in dark.
+    const colors = { line: { light: "#111111" }, paper: { light: "#ffffff" } }
+    const bare = Look.merge(Look.standard, { finish: { ...ink, colors, sheet: "line", words: { fill: "line" } } })
+    expect(paintOf(Scene.finished(Scene.repaint(scene, bare)), "on-sheet")?.fill).toBe("#ffffff")
+  })
+
+  it("finds what words stand on again each time a look is put on", () => {
+    const label = drawn((pen) => pen.text(undefined, "word", words("abc"), [20, 5]))
+    expect(paintOf(Scene.finished(label), "word")?.fill).toBe("line")
+    const under = drawn((pen) => pen.rect(undefined, "loud", [0, 0, 100, 30], { fill: "accent" }))
+    const both = Scene.modify(under, (s) => ({ marks: [...s.marks, ...label.marks] }))
+    expect(paintOf(Scene.finished(Scene.repaint(both, look)), "word")?.fill).toBe("#ffffff")
+  })
+
+  it("has its words checked in its own colours", () => {
+    const pale = Look.merge(look, { finish: { words: { fill: "line", on: { accent: { fill: "#7a1f0c" } } } } })
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "loud", [0, 0, 100, 30], { fill: "accent" })
+      pen.text(undefined, "word", words("abc"), [20, 5])
+    })
+    expect(Array.map(Scene.lint(Scene.repaint(scene, pale)), (p) => p.code)).toEqual(["low-contrast", "low-contrast"])
+    expect(Scene.lint(scene)).toEqual([])
+  })
+
   it("draws a surface's open coat as far as a reveal has drawn it, the rest fading in", () => {
     const scene = drawn((pen) => pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" }))
-    const half = Scene.finished(Scene.modify(scene, (s) => ({ marks: Array.map(s.marks, (m) => ({ ...m, drawn: 0.5 })) })))
+    const half = Scene.finished(
+      Scene.modify(scene, (s) => ({ marks: Array.map(s.marks, (m) => ({ ...m, drawn: 0.5 })) }))
+    )
     expect(paintOf(half, "card")?.opacity).toBe(0.5)
     const edge = Option.getOrThrow(Option.liftPredicate(mark(half, "card#edge"), isPath))
     // Half of 80 px round.
@@ -145,7 +229,10 @@ describe("Scene.finished", () => {
     const inGroup = { ...mark(scene, "card"), drawn: 0.5, shown: 1 }
     const held = Scene.finished(Scene.modify(scene, () => ({ marks: [inGroup] })))
     expect(paintOf(held, "card")?.opacity).toBeUndefined()
-    expect(Scene.length(Option.getOrThrow(Option.liftPredicate(mark(held, "card#edge"), isPath)).outline)).toBeCloseTo(40, 3)
+    expect(Scene.length(Option.getOrThrow(Option.liftPredicate(mark(held, "card#edge"), isPath)).outline)).toBeCloseTo(
+      40,
+      3
+    )
   })
 
   it("draws lines, dots and widths at the finish's scale, and leaves the sheet out for a clear ground", () => {
@@ -159,10 +246,15 @@ describe("Scene.finished", () => {
   })
 
   it("travels: a look and a scene with a finish come back from JSON as they were", () => {
-    const scene = drawn((pen) => pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" }, { made: { of: "kraft" } }))
-    const sent = Schema.decodeUnknownSync(Scene.Schema)(JSON.parse(JSON.stringify(Schema.encodeSync(Scene.Schema)(scene))))
+    const scene = drawn((pen) =>
+      pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" }, { made: { of: "kraft" } })
+    )
+    const sent = Schema.decodeUnknownSync(Scene.Schema)(
+      JSON.parse(JSON.stringify(Schema.encodeSync(Scene.Schema)(scene)))
+    )
     expect(Scene.finished(sent)).toEqual(Scene.finished(scene))
-    expect(Schema.decodeUnknownSync(Look.Schema)(JSON.parse(JSON.stringify(Schema.encodeSync(Look.Schema)(look))))).toEqual(look)
+    expect(Schema.decodeUnknownSync(Look.Schema)(JSON.parse(JSON.stringify(Schema.encodeSync(Look.Schema)(look)))))
+      .toEqual(look)
   })
 
   it("says a material with no row, and a colour in the finish that nothing has", () => {
@@ -172,7 +264,11 @@ describe("Scene.finished", () => {
     })
     const typo = Look.merge(look, { finish: { surfaces: { kraft: [{ fill: "papper" }] } } })
     expect(Array.map(Scene.lint(Scene.repaint(scene, typo)), (p) => [p.code, p.severity, p.message])).toEqual([
-      ["wrong-value", "warning", "the finish's surfaces.kraft papper is neither a colour of the scene nor a CSS colour; the nearest is paper"],
+      [
+        "wrong-value",
+        "warning",
+        "the finish's surfaces.kraft papper is neither a colour of the scene nor a CSS colour; the nearest is paper"
+      ],
       ["wrong-value", "warning", "box is made of krafft, which the look's finish has no row for; the nearest is kraft"]
     ])
   })

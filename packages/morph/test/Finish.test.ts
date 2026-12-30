@@ -33,11 +33,11 @@ const palette = {
   text: { light: "#111111" }
 }
 
-const card = (fill: string, more: Partial<Scene.Rect> = {}) => rect("card", { paint: { fill, stroke: "border" }, ...more })
-const line = (stroke: string) =>
-  poly("line", [[0, 100], [90, 100]], { extra: { paint: { stroke, strokeWidth: 1 } } })
-const drawing = (marks: ReadonlyArray<Scene.Mark>, finish: Scene.Finish | undefined = paper, colours = palette) =>
-  scene(marks, { palette: colours, ...(finish !== undefined && { finish }) })
+const card = (fill: string, more: Partial<Scene.Rect> = {}) =>
+  rect("card", { paint: { fill, stroke: "border" }, ...more })
+const line = (stroke: string) => poly("line", [[0, 100], [90, 100]], { extra: { paint: { stroke, strokeWidth: 1 } } })
+const drawing = (marks: ReadonlyArray<Scene.Mark>, finish = paper, colours = palette) =>
+  scene(marks, { palette: colours, finish })
 
 const from = drawing([card("surface"), line("border")])
 const to = drawing([card("accent", { x: 110 }), line("accent")])
@@ -48,7 +48,10 @@ const both = (a: Scene.Scene, b: Scene.Scene, share: number) => [
 ]
 /** Each mark the finished frame draws, with the colour it is filled or drawn in. */
 const coats = (frame: Scene.Scene) =>
-  Array.map(Scene.finished(frame).marks, (m) => `${m.id} ${m.paint?.fill ?? m.paint?.stroke}`)
+  Array.map(
+    Scene.finished(frame).marks,
+    ({ id, paint }) => `${id} ${paint?.fill === "none" ? paint.stroke : paint?.fill}`
+  )
 
 describe("two drawings with one finish", () => {
   it("change what each mark is drawn as once, half way, while the marks move all the way", () => {
@@ -62,11 +65,11 @@ describe("two drawings with one finish", () => {
     }
   })
 
-  it("mix how dark a mark of a value is, and how far one is drawn", () => {
-    const a = drawing([card("surface", { made: { tone: 0 }, drawn: 0.5 })])
+  it("mix how dark a mark of a value is, how far one is drawn and how much of it shows", () => {
+    const a = drawing([card("surface", { made: { tone: 0 }, drawn: 0.5, shown: 0.2 })])
     const b = drawing([card("surface", { made: { tone: 1 } })])
     for (const frame of both(a, b, 0.25)) {
-      expect(markOf(frame, "card")).toMatchObject({ made: { tone: 0.25 }, drawn: 0.625 })
+      expect(markOf(frame, "card")).toMatchObject({ made: { tone: 0.25 }, drawn: 0.625, shown: 0.4 })
     }
   })
 
@@ -100,7 +103,7 @@ describe("two looks", () => {
   })
 
   it("one of which has no finish: it is laid on from half way", () => {
-    const bare = drawing(from.marks, undefined)
+    const bare = scene(from.marks, { palette })
     for (const frame of both(bare, to, 0.45)) expect(frame.finish).toBeUndefined()
     for (const frame of both(bare, to, 0.55)) expect(frame.finish).toBe(paper)
   })

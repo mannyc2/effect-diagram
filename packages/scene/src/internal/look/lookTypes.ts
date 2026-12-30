@@ -11,7 +11,15 @@ import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import type * as Scene from "../scene/sceneTypes.ts"
-import { blendMode, defs, effectNames, FinishOverrideSchema, FinishSchema, type Of, within } from "../scene/sceneTypes.ts"
+import {
+  blendMode,
+  defs,
+  effectNames,
+  FinishOverrideSchema,
+  FinishSchema,
+  type Of,
+  within
+} from "../scene/sceneTypes.ts"
 import * as Motions from "./motion.ts"
 
 const opt = Schema.optionalKey
@@ -378,7 +386,10 @@ export interface Override {
   readonly types?: Readonly<Record<string, Override>> | undefined
   /** Merged by name: a def given here replaces the look's of that name. */
   readonly defs?: Scene.Defs | undefined
-  /** How a finished drawing is painted: its colours, defs and surfaces merged by name, each other field whole. */
+  /**
+   * How a finished drawing is painted: its colours, defs and surfaces merged by name, each other field whole. It keeps
+   * the look's own rows, so to change one style for another, draw in the other look.
+   */
   readonly finish?: Partial<Scene.Finish> | undefined
 }
 

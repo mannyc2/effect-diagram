@@ -272,8 +272,8 @@ const scenesOf = (timeline: Seekable, fps: Units.Fps | undefined, sheet: boolean
 type Film = Effect.Success<ReturnType<typeof setUp>>
 const setUp = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, options: Options | undefined) {
   const r = yield* Png.Rasterizer
-  const { format = "rgba", fps, reuse = "moving", scale = 1 } = options ?? {}
-  const scenes = scenesOf(timeline, fps, options.background !== "transparent")
+  const { background, format = "rgba", fps, reuse = "moving", scale = 1 } = options ?? {}
+  const scenes = scenesOf(timeline, fps, (background ?? "canvas") === "canvas")
   yield* Effect.annotateCurrentSpan({ frames: scenes.at.length, fps: perSecond(scenes.rate), scale, format, reuse })
   const invalid = badScale(scale)
   if (invalid !== undefined) return yield* invalid

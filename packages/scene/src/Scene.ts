@@ -30,8 +30,8 @@ import { constTrue, dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type * as Look from "./internal/look/lookTypes.ts"
-import { isBoxed, isEllipse, isGlyph, isPath } from "./internal/scene/guards.ts"
 import * as Finishes from "./internal/scene/finish.ts"
+import { isBoxed, isEllipse, isGlyph, isPath } from "./internal/scene/guards.ts"
 import * as Images from "./internal/scene/image.ts"
 import * as Kinds from "./internal/scene/kinds.ts"
 import * as Legibles from "./internal/scene/legible.ts"
@@ -63,6 +63,7 @@ import { SceneSchema, TypeId } from "./internal/scene/sceneTypes.ts"
 import * as Space from "./internal/scene/space.ts"
 import * as Traces from "./internal/scene/trace.ts"
 
+export type { FinishOptions } from "./internal/scene/finish.ts"
 export {
   isEllipse,
   isIcon,
@@ -76,7 +77,6 @@ export {
   matchFill,
   matchMark
 } from "./internal/scene/guards.ts"
-export type { FinishOptions } from "./internal/scene/finish.ts"
 export type { Placed } from "./internal/scene/image.ts"
 export {
   fillOf,

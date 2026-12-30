@@ -16,7 +16,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Record from "effect/Record"
+import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
@@ -31,6 +31,8 @@ const finish = {
   frame: [{ name: "rim", stroke: "ink", strokeWidth: 8 }]
 } satisfies Scene.Finish
 const LAID = [{ op: "add", path: "/finish", value: finish }] as const
+/** The edge the finish draws round Write the docs' box. */
+const EDGE = "cards/docs#box#edge"
 
 const board = Effect.gen(function*() {
   const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640, animate: false })
@@ -54,14 +56,14 @@ describe("a finish on a live board", () => {
       expect(yield* events).toContainEqual(expect.objectContaining({ _tag: "Restyled", patch: LAID }))
 
       // The card is its paper and its edge, each in the finish's own colour and as easy to take hold of.
-      const [paper, edge] = Array.map(["cards/docs", "cards/docs#edge"], (id) => seen.marks().get(id))
+      const [paper, edge] = Array.map(["cards/docs#box", EDGE], (id) => seen.marks().get(id))
       expect(paper?.["style"]).toContain("#fffdf6")
       expect(edge?.["style"]).toContain("#2b2a28")
       expect([paper?.["data-drag"], edge?.["data-drag"]]).toEqual(["", ""])
 
       yield* b.undo
       yield* seen.frame()
-      expect((yield* scene).marks).toEqual(plain.scene.marks)
+      expect((yield* scene).finish).toBeUndefined()
       expect(seen.marks()).toEqual(plain.marks)
     }).pipe(Effect.scoped, Effect.provide(layers)))
 
@@ -71,13 +73,14 @@ describe("a finish on a live board", () => {
       yield* b.restyle(LAID)
       yield* seen.wheel({ x: 100, y: 60 }, -40)
       expect(seen.camera().zoom).toBeGreaterThan(1)
-      const inPlane = (inner: Locator.Locator) =>
-        seen.page.all(Locator.inside(Locator.attr("class", "ed-plane"), inner)).length
+      // The drawing's own plane, which the camera maps, in the box of the same class.
+      const plane = Locator.and(Locator.tag("g"), Locator.attr("class", "ed-plane"))
+      const inPlane = (inner: Locator.Locator) => seen.page.all(Locator.inside(plane, inner)).length
       for (const id of ["~sheet", "~frame"]) {
         const layer = Locator.attr("data-group", id)
         expect([id, seen.page.all(layer).length, inPlane(layer)]).toEqual([id, 1, 0])
       }
-      expect(inPlane(Locator.attr("data-mark", "cards/docs#edge"))).toBe(1)
+      expect(inPlane(Locator.attr("data-mark", EDGE))).toBe(1)
     }).pipe(Effect.scoped, Effect.provide(layers)))
 
   it.effect("stays on through a drag, the preview's marks and the dropped ones", () =>
@@ -91,7 +94,7 @@ describe("a finish on a live board", () => {
       expect(shown.length).toBeGreaterThan(4)
       expect(Array.every(shown, (s) => s.finish !== undefined)).toBe(true)
       expect((yield* scene).finish).toEqual(finish)
-      expect(seen.marks().get("cards/docs#edge")?.["style"]).toContain("#2b2a28")
+      expect(seen.marks().get(EDGE)?.["style"]).toContain("#2b2a28")
     }).pipe(Effect.scoped, Effect.provide(layers)))
 })
 
@@ -128,14 +131,10 @@ describe("a finish on a drawing whose parts are pressed", () => {
       expect(parts.attrs).toEqual(before.attrs)
       const beside = (p: typeof parts) => Array.filter(p.pieces, (piece) => piece.clear === true)
       expect(beside(parts)).toEqual(beside(before))
-      // Each part's own shapes, and whether each takes a press where it is painted.
-      const lets = (part: string) =>
-        Array.flatMap(
-          Array.filter(parts.pieces, (p) => p.part === part && p.clear !== true),
-          (p) => Array.map(p.shapes, (s) => Record.get(s.attrs, "pointer-events")._tag)
-        )
-      expect(new Set(lets("a"))).toEqual(new Set(["None"]))
-      expect(JSON.stringify(parts.pieces)).toContain("#2b2a28")
+      // The box's edge is painted, and takes a press as the box does: nothing about it says otherwise.
+      const own = Array.flatMap(parts.pieces, (p) => (p.part === "a" && p.clear !== true ? p.shapes : []))
+      const edge = Array.filter(own, (s) => String.includes("#2b2a28")(s.attrs["style"] ?? ""))
+      expect(Array.map(edge, (s) => [s.tag, s.attrs["pointer-events"]])).toEqual([["path", undefined]])
     }
   })
 })

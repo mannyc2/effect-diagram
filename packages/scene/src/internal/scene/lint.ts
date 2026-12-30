@@ -15,7 +15,7 @@ import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Color from "../../Color.ts"
 import { center, contains, overlaps, spot, union } from "../geometry/box.ts"
-import { coloursIn } from "./finish.ts"
+import { coloursIn, finished } from "./finish.ts"
 import { covers, filled, groundAt, reading, schemesOf, shade, shown } from "./ground.ts"
 import { isImage, isPath, isText } from "./guards.ts"
 import { safeImageHref } from "./image.ts"
@@ -406,7 +406,10 @@ const OF_TEXTS = {
 } as const
 
 const lintIn = (authored: Scene.Scene, o: LintOptions): Found => {
-  const asked = (name: string) => o.checks === undefined || Array.contains<string>(o.checks, name)
+  // Words are read as they will be written: in a finish's own colours, on what it makes of what is behind them.
+  const last = authored.finish !== undefined
+  const wanted = (name: string) => o.checks === undefined || Array.contains<string>(o.checks, name)
+  const asked = (name: string) => wanted(name) && !(last && name === "contrast")
   const { boxes, drawn } = boxesOf(authored)
   const out = asked("groups") ? groupsLint(authored) : []
   const checked: Checked = { authored, drawn, boxes, out, minText: o.minText ?? 11, safeArea: o.safeArea }
@@ -419,6 +422,7 @@ const lintIn = (authored: Scene.Scene, o: LintOptions): Found => {
     if (!isText(m) || !finite(b) || (o.inFrame === true && !overlaps(frame, b))) continue
     for (const check of ofTexts) check(m, b, i)
   }
+  if (last && wanted("contrast")) out.push(...lintIn(finished(authored), { ...o, checks: ["contrast"] }))
   return asked("overlaps") ? [...out, ...overlapsIn(authored).problems] : out
 }
 

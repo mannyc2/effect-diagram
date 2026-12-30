@@ -100,7 +100,9 @@ const keptDefs = ({ defs = {}, groups = [], marks }: Scene, gone: ReadonlySet<st
       ...Array.map(Array.filter(marks, (m) => (m.group !== undefined && gone.has(m.group)) === out), (m) => m.paint),
       ...Array.filter(groups, (g) => gone.has(g.id) === out)
     ]
-    return new Set(Array.flatMap(paints, (p: Paint | undefined) => [p?.fill, p?.stroke, ...Array.ensure(p?.effect ?? [])]))
+    return new Set(
+      Array.flatMap(paints, (p: Paint | undefined) => [p?.fill, p?.stroke, ...Array.ensure(p?.effect ?? [])])
+    )
   }
   const [went, stay] = [named(true), named(false)]
   const kept = (_: unknown, name: string) => !name.includes("#") || !went.has(name) || stay.has(name)

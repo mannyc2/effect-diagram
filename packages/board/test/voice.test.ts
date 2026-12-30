@@ -29,6 +29,16 @@ const wordless: Talk = {
   steps: [{ from: "a", to: "b", text: "" }, { from: "a", to: "b", text: "" }, { from: "b", to: "a", text: "" }]
 }
 
+/**
+ * The talk with its second line run from B back to A. A line's places are along the axis its lines' middles spread
+ * further on: here down (100, 100 and 150 across; 100, 140 and 180 down), where the talk's own are across (100, 200 and
+ * 150). So one, held at its middle (100, 100), has both its places straight below: before three, and after it.
+ */
+const down: Talk = {
+  participants,
+  steps: [{ from: "a", to: "b", text: "one" }, { from: "b", to: "a", text: "two" }, { from: "c", to: "a", text: "three" }]
+}
+
 /** What the board said, each as `words@ms`. */
 const said = Effect.flatMap(A11y.AnnouncementLog, (log) => log.said).pipe(
   Effect.map((all) => Array.map(all, (a) => `${a.message}@${a.at}`))
@@ -40,7 +50,9 @@ const words = (s: { readonly after: (ms: number) => Effect.Effect<void> }) =>
     return Array.map(yield* (yield* A11y.AnnouncementLog).said, (a) => a.message)
   })
 
-const session = (options?: Board.Options<Talk>, model: Talk = Talk.guide.example) => handOn(Talk, model, options)
+/** A board at rest: what follows its camera, and says each zoom, runs by then. */
+const session = (options?: Board.Options<Talk>, model: Talk = Talk.guide.example) =>
+  Effect.tap(handOn(Talk, model, options), (s) => s.settle)
 
 type Needs = A11y.AnnouncementLog | A11y.Announcer | Text.TextMetrics | Scope.Scope
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -78,7 +90,7 @@ describe("a board says of its selection", () => {
 describe("a board says of a drag by the keys", () => {
   it.effect("how the part is held, the place shown and its drop, a word each 250 ms at most", () =>
     run(Effect.gen(function*() {
-      const s = yield* session()
+      const s = yield* session({}, down)
       yield* s.board.select([ONE])
       // In one burst, the selection and the hold are the first of their keys; of the rest the last alone is said.
       yield* s.key("Space")
@@ -95,7 +107,7 @@ describe("a board says of a drag by the keys", () => {
 
   it.effect("each place in the words of its move, and a part put back where nothing lands", () =>
     run(Effect.gen(function*() {
-      const s = yield* session()
+      const s = yield* session({}, down)
       yield* s.board.select([ONE])
       for (const key of ["Space", "ArrowDown", "ArrowDown", "Escape"] as const) {
         yield* s.after(250)

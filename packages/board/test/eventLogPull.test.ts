@@ -16,7 +16,7 @@ import * as Reactivity from "effect/reactivity/Reactivity"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Kanban } from "./kanban.ts"
-import { at, boardOn, inMemory, nameIn, put, rename, restyled, sync, until, wrote } from "./logs.ts"
+import { at, boardOn, inMemory, nameIn, put, rename, restyled, stored, sync, until, wrote } from "./logs.ts"
 
 const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Board.Event>()
 const isEdited = /*#__PURE__*/ eventIs("Edited")
@@ -60,6 +60,7 @@ describe("a pull", () => {
     Effect.gen(function*() {
       const a = yield* boardOn("a")
       yield* a.board.edit(rename("c", "Sea"))
+      yield* stored(a, 1)
       yield* wrote(at("z", 9, 0), rename("c", "Sea"))
       const before = yield* a.state
       yield* sync(a.board)

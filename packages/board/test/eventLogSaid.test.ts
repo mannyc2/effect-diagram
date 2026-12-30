@@ -13,11 +13,10 @@ import * as Effect from "effect/Effect"
 import * as EventJournal from "effect/eventlog/EventJournal"
 import * as EventLog from "effect/eventlog/EventLog"
 import * as Layer from "effect/Layer"
-import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as TestClock from "effect/testing/TestClock"
 import type { Kanban } from "./kanban.ts"
-import { at, boardOn, type Disk, inMemory, logOn, put, rename, snapshot, sync, until, wrote } from "./logs.ts"
+import { at, boardOn, type Disk, inMemory, logOn, put, rename, snapshot, stored, sync, until, wrote } from "./logs.ts"
 import { accept, initial } from "./two-boards.ts"
 
 const isSync = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("EventLogSync")
@@ -38,6 +37,7 @@ describe("a sync says", () => {
       const b = yield* boardOn("b")
       yield* a.board.edit(rename("a", "one"))
       yield* a.board.edit(rename("a", "two"))
+      yield* stored(a, 2)
       yield* Observe.withSink(sync(a.board), sink)
       expect(of("write")).toEqual(Array.replicate({ _tag: "EventLogSync", op: "write", entries: 1, ms: 0 }, 2))
       expect(of("push")).toEqual([{ _tag: "EventLogSync", op: "push", entries: 2, ms: 0 }])
@@ -52,13 +52,14 @@ describe("a sync says", () => {
       const a = yield* boardOn("a")
       yield* TestClock.adjust(NOW)
       yield* a.board.edit(rename("a", "own"))
+      yield* stored(a, 1)
       // The newest is neither the first nor the last the log took; its own edit, the newest of all, is none of them.
       for (const wallMs of [400, 900, 700]) yield* wrote(at("z", 0, wallMs), rename("c", `${wallMs}`))
       const journal = yield* (yield* EventLog.EventLog).entries
       const written = Array.map(journal, (e) => EventJournal.entryIdMillis(e.id))
       yield* Observe.withSink(sync(a.board), sink)
       // The board's clock stands at 1,000 ms as it reads them.
-      const skewMs = Array.max(Array.isArrayNonEmpty(written) ? written : [Number.NaN], Order.Number) - NOW
+      const skewMs = Array.max(Array.isArrayNonEmpty(written) ? written : [globalThis.Number.NaN], Order.Number) - NOW
       expect(of("pull")).toEqual([{ _tag: "EventLogSync", op: "pull", entries: 3, lagMs: 100, skewMs }])
       expect(of("reject")).toEqual([])
     }).pipe(Effect.scoped, Effect.provide(inMemory)))
@@ -109,6 +110,7 @@ describe("a sync says", () => {
       const { of, sink } = yield* recorder()
       const a = yield* boardOn("a")
       yield* a.board.edit(rename("a", "one"))
+      yield* stored(a, 1)
       yield* Observe.withSink(sync(a.board), sink)
       expect([of("write"), of("reject")]).toEqual([[], [{ _tag: "EventLogSync", op: "reject", entries: 1, ms: 0 }]])
       expect(yield* until(Effect.map(a.state, (s) => s.model.cards[0]?.name === initial.cards[0]?.name))).toBe(true)
@@ -132,6 +134,7 @@ describe("a sync says", () => {
       const { all, sink } = yield* recorder(Observe.WIDE)
       const a = yield* boardOn("a")
       yield* a.board.edit(rename("a", "one"))
+      yield* stored(a, 1)
       yield* wrote(at("z", 0, 9), rename("c", "Sea"))
       yield* Observe.withSink(sync(a.board), sink)
       expect([all(), sink.snapshot().length > 0]).toEqual([[], true])

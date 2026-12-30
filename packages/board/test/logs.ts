@@ -16,6 +16,7 @@ import * as EventLog from "effect/eventlog/EventLog"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Stream from "effect/Stream"
 import { measured } from "./fixtures.ts"
 import { handOn } from "./hand.ts"
 import { Kanban } from "./kanban.ts"
@@ -68,6 +69,13 @@ export const boardOn = (id: string, options: Board.Options<Kanban> = {}, model: 
     const made = yield* handOn(Kanban, model, { replica: id, ...options }).pipe(Effect.provide(store))
     return { ...made, store: Context.get(store, Board.Persistence) }
   })
+
+/**
+ * Waits till a board's store has so many edits. The board hands each over in a fiber of its own, a little after the
+ * edit is made, and only one the store has is held for the next sync to write first.
+ */
+export const stored = (on: { readonly store: { readonly entries: Stream.Stream<unknown> } }, edits: number) =>
+  Stream.runDrain(Stream.take(on.store.entries, edits))
 
 /** `board` in step with the test's document. */
 export const sync = (board: Board.Board<Kanban>, documentId = DOCUMENT) => BoardEventLog.sync(board, { documentId })

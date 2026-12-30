@@ -33,6 +33,7 @@ import {
   nameIn,
   put,
   rename,
+  stored,
   sync,
   timeOf,
   times,
@@ -69,6 +70,7 @@ describe("two boards of one document", () => {
     const b = yield* boardOn("b", rule)
     for (const edit of editsOfA) yield* a.board.update(edit)
     for (const edit of editsOfB) yield* b.board.update(edit)
+    yield* Effect.andThen(stored(a, 2), stored(b, 2))
     return { a, b }
   })
 
@@ -159,6 +161,7 @@ describe("the edits a board makes while no sync runs", () => {
       yield* Effect.scoped(Effect.andThen(sync(a.board), a.board.edit(rename("a", "one"))))
       yield* a.board.edit(rename("a", "two"))
       yield* a.board.edit(put("d", "todo"))
+      yield* stored(a, 3)
       expect(yield* logged).toEqual(["a1@0"])
       yield* sync(a.board)
       expect(yield* logged).toEqual(["a1@0", "a2@0", "a3@0"])
@@ -294,10 +297,10 @@ describe("a sync dies saying what is wrong", () => {
       expect(yield* why(boardOn("a").pipe(Effect.provide(alone)))).toBe(
         "BoardEventLog reads the event log's Registry, which EventLog.layerEventLog provides"
       )
-      const event = BoardEventLog.DiagramEvents.events["ModelPatched"]
+      const event = yield* Effect.fromNullishOr(BoardEventLog.DiagramEvents.events["ModelPatched"])
       Context.get(context, EventLog.Registry).registerHandlerUnsafe({
         event: "ModelPatched",
-        handler: { event, context: Context.empty(), handler: () => Effect.void }
+        handler: { event, context, handler: () => Effect.void }
       })
       expect(yield* why(boardOn("a").pipe(Effect.provide(context)))).toBe(
         "another handler takes the board's events (DiagramEvents) on this event log"

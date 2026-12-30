@@ -11,14 +11,31 @@ import * as Look from "@effect-diagram/scene/Look"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as EventJournal from "effect/eventlog/EventJournal"
 import type * as EventLog from "effect/eventlog/EventLog"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
 import type { Kanban } from "./kanban.ts"
-import { at, boardOn, inMemory, nameIn, put, rename, restyled, snapshot, sync, timeOf, times, wrote } from "./logs.ts"
+import {
+  at,
+  boardOn,
+  inMemory,
+  nameIn,
+  put,
+  rename,
+  restyled,
+  snapshot,
+  stored,
+  sync,
+  timeOf,
+  times,
+  wrote
+} from "./logs.ts"
 import { accept, initial } from "./two-boards.ts"
 
-type Write = Effect.Effect<unknown, unknown, EventLog.EventLog>
+type Write = Effect.Effect<void, EventJournal.EventJournalError, EventLog.EventLog>
+/** Whether a time is one the log takes. */
+const isHlc = /*#__PURE__*/ Schema.is(BoardEventLog.HlcSchema)
 
 /** Board a, opened on a log that holds what `writes` put there, in that order. */
 const opened = (writes: ReadonlyArray<Write>, options?: Board.Options<Kanban>) =>
@@ -219,6 +236,7 @@ describe("a board's clock, once it hears of another replica's time", () => {
         const a = yield* boardOn("a")
         yield* TestClock.adjust(ms)
         for (let i = 0; i < edits; i++) yield* a.board.edit(rename("a", `${i}`))
+        yield* stored(a, edits)
         // Nothing changes, so that the board makes no commit of its own as it pulls.
         yield* wrote(theirs, [])
         yield* TestClock.adjust(now - ms)
@@ -229,7 +247,6 @@ describe("a board's clock, once it hears of another replica's time", () => {
   }
 
   it("a time in the log is no earlier than the epoch, its count a safe whole number", () => {
-    const is = Schema.is(BoardEventLog.HlcSchema)
     const max = Number.MAX_SAFE_INTEGER
     const seen = Array.map(
       [
@@ -241,7 +258,7 @@ describe("a board's clock, once it hears of another replica's time", () => {
         at("a", max + 1, 0),
         at("a", 0.5, 0)
       ],
-      is
+      isHlc
     )
     expect(seen).toEqual([true, true, true, false, false, false, false])
   })

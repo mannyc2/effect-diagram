@@ -177,6 +177,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A block diagram reads `a --> b --> c` as two lines, where it was one from `a` to `c` with the words `> b`. An
   entity's field keeps a key written in small letters (`int id uk`), and a git graph refuses a merge of a branch that
   starts after it.
+- A Mermaid title that starts with a colon (`title :-) smile`) keeps it. What a journey leaves out after a task's actors
+  is named without a stray colon.
+- A number in the CSV of a Sankey, an XY chart or a radar loses its commas only where they part thousands. `1,5` was read
+  as 15, and a cell of nothing but commas as 0; both are refused now, and so is `1,00,000`.
 - The words of a sequence's block stay inside its band, the details of a state inside its border in the narrow form,
   and the name of a class or an entity made higher by a `Size` rule above its attributes.
 - A period named twice in one timeline has two places in each timeline that shares a scale with it, so the later ones
@@ -191,12 +195,19 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   scene was shown at once leaves its parts where they are.
 - `Drag.withSnapRadius` snaps a part into its place in a `dropTarget`'s state too. A `vary` constraint that comes to
   `NaN` is not met, and a `Drag.custom` that picks nothing is not given its old pick back.
+- A drag that goes on from a state (`Drag.withChaining`, `Drag.switchToStateAndFollow`) keeps that state's words in
+  `Preview.label`, so a board says where the part would land.
+- A board that syncs over an event log (`EventLog.sync`) loses no edit made while it was out of step, even where the sync
+  is stopped while they are written. One that syncs again after the log refused an edit, or after it was in step with
+  another document, hears the others' edits. The board is caught up as `sync` returns, also straight after an edit.
 - `Testing.snapshot` writes a mark's own pose, and a stroke that keeps its width when zoomed. A stored snapshot with
   one gains it.
 - A law run on a type whose own Schema code throws says what was thrown. It said "Result adapter can only return schema
   issues".
 - `Testing.geometry` at a tolerance of 0 takes a part that only touches its box or another part as inside or apart. The
   rounding of a sum could make it "reaches 0 px outside".
+- A law given both `models` and a `replay` token checks the models. One that draws nothing else checked nothing, and
+  passed.
 - **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
   colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
   law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails

@@ -147,4 +147,24 @@ describe("audit", () => {
         expect(Option.map(p, centreOf)).toEqual(Option.some({ x: 120, y: 50 }))
       }
     }))
+
+  it.effect("H: a during round the whole drag maps the start where none is shown, one round a choice does not", () =>
+    Effect.gen(function*() {
+      const titled = (spec: Drag.Spec<Slider>) => Drag.during(spec, (scene) => ({ ...scene, title: "mapped" }))
+      const none = (spec: Drag.Spec<Slider>) =>
+        Drag.custom({ name: "none", specs: [spec], choose: () => Option.none() })
+      /** The scene's title at the press, and at 120, where nothing is picked. */
+      const titles = (spec: Drag.Spec<Slider>) =>
+        Effect.gen(function*() {
+          const s = yield* Drag.start(slider({ spec: () => spec }), pressAt(50))
+          yield* s.awaitSettled
+          const pressed = yield* s.latest
+          yield* s.move(sample(120, 1))
+          yield* s.awaitSettled
+          const moved = yield* s.latest
+          return [pressed.scene.title, moved.scene.title]
+        })
+      expect(yield* titles(titled(none(at(100))))).toEqual(["", "mapped"])
+      expect(yield* titles(none(titled(at(100))))).toEqual(["", ""])
+    }))
 })

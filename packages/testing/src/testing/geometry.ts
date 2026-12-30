@@ -11,6 +11,9 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type { LawResult } from "./models.ts"
 
+/** Rounding moves a point by less than this, in px: one on an edge can come out a little to either side of it. */
+const ROUNDING = 1e-6
+
 /** The marks a name picks: the mark of that id, else the marks that show that part. */
 const marksOf = (scene: Scene.Scene, name: string): ReadonlyArray<Scene.Mark> => {
   return Option.match(Scene.find(scene, name), { onNone: () => Scene.ofPart(scene, name), onSome: (mark) => [mark] })
@@ -26,9 +29,6 @@ const along = (mark: Scene.Mark): Array<Scene.Point> => {
     return { x: a * x + c * y + e, y: b * x + d * y + f }
   })
 }
-
-/** What walking an outline leaves of a distance that is none, px: a point on a rim may lie this far off it. */
-const NOISE = 1e-6
 
 const nearest = (marks: ReadonlyArray<Scene.Mark>, p: Scene.Point): number =>
   Array.reduce(marks, Infinity, (d, m) => Math.min(d, Scene.distance(m, p)))
@@ -59,7 +59,8 @@ const least = (from: ReadonlyArray<Scene.Mark>, to: ReadonlyArray<Scene.Mark>): 
  * parts named. A miss reports the distance in `message`. Plain.
  *
  * Outlines are measured as drawn (`Scene.distance`), at points a quarter pixel apart; a line has no inside, so it
- * overlaps a shape it runs into, never another line.
+ * overlaps a shape it runs into, never another line. A millionth of a pixel over `tolerance` still counts as within it,
+ * as rounding alone leaves less: with a `tolerance` of 0, parts may touch.
  */
 export const geometry = (
   scene: Scene.Scene,
@@ -86,8 +87,9 @@ export const geometry = (
   if (Option.isSome(missing)) return failed(`${missing.value} is not drawn`)
   const name = (t: Scene.Point | Scene.Box | string) =>
     typeof t === "string" ? t : "width" in t ? `${t.x}, ${t.y}, ${t.width} x ${t.height}` : `${t.x}, ${t.y}`
+  const allowed = tolerance + ROUNDING
   const check = (d: number, miss: (d: number) => string): LawResult =>
-    d <= tolerance + NOISE ? ok : failed(`${part} ${miss(Number.round(d, 1))}`)
+    d <= allowed ? ok : failed(`${part} ${miss(Number.round(d, 1))}`)
   if ("near" in expect) {
     const to = expect.near
     const theirs = typeof to === "string" ? marksOf(scene, to) : []
@@ -104,7 +106,7 @@ export const geometry = (
   for (const other of expect.apart) {
     const theirs = marksOf(scene, other)
     const d = Math.max(most(own, depth(theirs)), most(theirs, depth(own)))
-    if (d > tolerance + NOISE) return check(d, (d) => `overlaps ${other} by ${d} px`)
+    if (d > allowed) return check(d, (d) => `overlaps ${other} by ${d} px`)
   }
   return ok
 }

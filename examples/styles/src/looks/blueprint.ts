@@ -152,14 +152,15 @@ export const blueprint: Look.Look = /*#__PURE__*/ (() =>
         widths: [1, 1.8, 3.4],
         cap: "round",
         of: { accent: "mark", danger: "coral", warning: "mark", success: "mint", grid: "rule" },
+        // Two pencils that are near each other are told apart by a dash.
         series: [
-          { stroke: "lilac", dash: [14, 8] },
+          { stroke: "lilac" },
           { stroke: "soft", dash: [14, 8] },
           { stroke: "coral" },
           { stroke: "line", dash: [3, 7] },
           { stroke: "line", dash: [14, 8] },
           { stroke: "aqua" },
-          { stroke: "mint" },
+          { stroke: "mint", dash: [14, 8] },
           { stroke: "mark", dash: [14, 8] }
         ]
       },

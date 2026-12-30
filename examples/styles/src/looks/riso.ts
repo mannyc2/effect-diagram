@@ -104,8 +104,8 @@ export const riso: Look.Look = /*#__PURE__*/ (() =>
         warning: mixed([0.5, 0.3]),
         success: mixed([0, 0.4])
       },
-      // Each neighbour changes ink or how much of it. The two solid inks are the accent's and a line's own, so they stand
-      // where a chart that has used those comes to them last.
+      // Each neighbour changes ink or how much of it. The two solid inks are the accent's and a line's own, so they come
+      // after those that are only a series'.
       series: Array.map(
         [[0.4, 0], [0.7, 0.3], [0, 0.4], [0, 0.15], [0, 1], [1, 0.8], [0.2, 0.2], [1, 0]] as const,
         mixed
@@ -128,15 +128,16 @@ export const riso: Look.Look = /*#__PURE__*/ (() =>
           success: "blue",
           grid: "faint"
         },
+        // Two inks and what they make together, whole first and then broken.
         series: [
-          { stroke: "pink", dash: [14, 9] },
+          { stroke: "pink" },
           { stroke: "both", dash: [14, 9] },
-          { stroke: "blue", dash: [14, 9] },
-          { stroke: "blue", dash: [3, 8] },
           { stroke: "blue" },
+          { stroke: "blue", dash: [3, 8] },
+          { stroke: "blue", dash: [14, 9] },
           { stroke: "both" },
-          { stroke: "pink", dash: [3, 8] },
-          { stroke: "pink" }
+          { stroke: "pink", dash: [14, 9] },
+          { stroke: "pink", dash: [3, 8] }
         ]
       },
       // On the solid blue, words are paper left bare, and on pink they are blue over it. On dots they get a label.

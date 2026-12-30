@@ -156,8 +156,7 @@ export const poster: Look.Look = /*#__PURE__*/ (() =>
         warning: "apricot",
         success: "moss"
       },
-      // Neighbours differ. Brick and ink, near the accent and a line's own colour, stand where a chart that has used those
-      // comes to them last.
+      // Neighbours differ. Brick and ink, near the accent and a line's own colour, come after those that are only a series'.
       series: ["moss", "apricot", "gold", "mint", "brick", "teal", "plum", "ink"],
       tones: Array.makeBy(8, (i) => ramp(i / 7)),
       line: {
@@ -172,15 +171,16 @@ export const poster: Look.Look = /*#__PURE__*/ (() =>
           success: "moss",
           grid: "rule"
         },
+        // Whole and in dashes turn about, for whoever can't tell the colours apart.
         series: [
-          { stroke: "moss", dash: [14, 9] },
+          { stroke: "moss" },
           { stroke: "rust", dash: [14, 9] },
           { stroke: "ochre" },
           { stroke: "sea", dash: [14, 9] },
           { stroke: "brick" },
-          { stroke: "teal" },
+          { stroke: "teal", dash: [14, 9] },
           { stroke: "plum" },
-          { stroke: "ink" }
+          { stroke: "ink", dash: [14, 9] }
         ]
       },
       words: {

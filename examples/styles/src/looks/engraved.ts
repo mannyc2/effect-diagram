@@ -187,15 +187,16 @@ export const engraved: Look.Look = /*#__PURE__*/ (() =>
           success: "ink",
           grid: "faint"
         },
+        // With one ink, by how they are broken, and then by how dark they are.
         series: [
-          { stroke: "ink", dash: [3, 7] },
-          { stroke: "half", dash: [3, 7] },
+          { stroke: "ink" },
           { stroke: "ink", dash: [14, 8] },
-          { stroke: "ink", dash: [18, 6, 3, 6] },
-          { stroke: "half", dash: [18, 6, 3, 6] },
           { stroke: "half" },
+          { stroke: "ink", dash: [3, 7] },
           { stroke: "half", dash: [14, 8] },
-          { stroke: "ink" }
+          { stroke: "ink", dash: [18, 6, 3, 6] },
+          { stroke: "half", dash: [3, 7] },
+          { stroke: "half", dash: [18, 6, 3, 6] }
         ]
       },
       words: {

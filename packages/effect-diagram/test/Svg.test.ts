@@ -276,6 +276,29 @@ describe("Svg.toCss and Svg.responsive", () => {
     expect(collisions(html)).toEqual([])
   })
 
+  it("fills the room up to a form's own width, and never past it", () => {
+    // A phone's form, 200 px wide, holds until the next one starts at 600: it is not drawn three times its size at 599.
+    const phone = drawing(1, Look.standard, "Geist ED", "red")
+    const wide = Scene.empty(640, 100)
+    const html = Svg.responsive([{ from: 0, scene: phone }, {
+      from: 600,
+      scene: { ...wide, fit: { ...wide.fit, scale: 0.5 } }
+    }])
+    const caps = Array.fromIterable(
+      html.matchAll(/<div class="ed-r[^"]*" style="max-width:([\d.]+)px"><svg [^>]*width="100%"/g)
+    )
+    // The second, half its size at the width it starts at, may grow back to its own 640.
+    expect(Array.map(caps, (m) => m[1])).toEqual([`${phone.width}`, "640"])
+  })
+
+  it("embeds the font data it is given once, whatever the number of forms", () => {
+    const forms = Array.map([0, 400, 800], (from) => ({ from, scene: drawing(1, Look.standard, "Geist ED", "red") }))
+    const html = Svg.responsive(forms, { font: Geist.geist })
+    expect(html.split("@font-face")).toHaveLength(2)
+    // Each form still names the face it is measured in.
+    expect(html.split("--ed-face:")).toHaveLength(4)
+  })
+
   it("hardens CSS values, font.src, XML 1.0 forbidden chars, facesOf styles, and responsive ids (S1, S2, S9)", () => {
     // S1: rejects empty, url(...), unbalanced parens; allows CSS Color 4 slash alpha.
     expect(

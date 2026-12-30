@@ -50,8 +50,7 @@ const named = (id: string, name: string) => (model: Kanban.Kanban): Kanban.Kanba
   cards: Array.map(model.cards, (c) => (c.id === id ? { ...c, name } : c))
 })
 
-const modelOf = (on: Board.Recorded<Kanban.Kanban>) =>
-  Effect.map(SubscriptionRef.get(on.board.state), (s) => s.model)
+const modelOf = (on: Board.Recorded<Kanban.Kanban>) => Effect.map(SubscriptionRef.get(on.board.state), (s) => s.model)
 
 /** What a board shows once it shows `model`, or 2,000 turns on. */
 const shown = (on: Board.Recorded<Kanban.Kanban>, model: Kanban.Kanban) =>

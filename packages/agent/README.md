@@ -31,7 +31,7 @@ others in `related` and the fixes of all in `fix`. A verb called as a function, 
 
 | Verb         | What it does                                                                                        |
 | ------------ | --------------------------------------------------------------------------------------------------- |
-| `guide`      | Which type fits a need; one type's schema, example and codes.                                       |
+| `guide`      | What each type is for, to choose one; one type's example, schema and codes.                         |
 | `check`      | Problems with fixes, the salvaged model, a one-line summary.                                        |
 | `draw`       | A PNG to look at, SVG, the scene, the parts with their boxes, or words.                             |
 | `edit`       | JSON Patch or line-form lines in; the new diagram, its problems and the undo.                       |

@@ -316,11 +316,16 @@ describe("csvNumber", () => {
     ["reads nought", "0", 0],
     ["takes the space off both ends", " 7 ", 7],
     ["takes every comma out of a number", "1,234,567", 1234567],
+    ["takes them out under nought and before a decimal point", "-1,234.5", -1234.5],
+    ["gives a number with a decimal comma back as it is", "1,5", "1,5"],
+    ["gives one with a comma too many back too", "1,,234", "1,,234"],
     ["gives an empty cell back as empty words", "", ""],
     ["gives a cell of space back as empty words", "  ", ""],
     ["gives a cell that is not there back as empty words", undefined, ""],
     ["gives words back, without the space at their ends", " 12 kg ", "12 kg"],
     ["gives words back with their commas", "a,b", "a,b"],
+    ["gives a cell of nothing but commas back as it is", ",", ","],
+    ["gives one with space between them back too", ", ,", ", ,"],
     ["gives what is no finite number back as words", "Infinity", "Infinity"]
   ]
   for (const [name, cell, expected] of cases) {

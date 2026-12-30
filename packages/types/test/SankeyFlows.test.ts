@@ -388,11 +388,12 @@ layer(Testing.TestTextMetrics.layer())("a Sankey diagram's bands", (it) => {
 
   it.effect("and bars stay in a chart whose flows are close to the largest number or the least", () =>
     Effect.gen(function*() {
-      for (const by of [1e308, 1e-300]) {
+      // The first two come to more than a number holds, and 388 px over the last two is more too.
+      for (const [most, least] of [[1.5e308, 0.5e308], [1.5e-308, 0.5e-308]] as const) {
         // With no values said: 308 digits in a label would have the chart give up its shape for them.
-        const { bar } = yield* placed(of([["a", "c", 0.75 * by], ["b", "c", 0.25 * by]], { showValues: false }))
+        const { bar } = yield* placed(of([["a", "c", most], ["b", "c", least]], { showValues: false }))
         // 400 px less a gap of 12, three parts of it to one.
-        expect([bar("a").height, bar("b").height], `${by}`).toEqual([near(0.75 * 388), near(0.25 * 388)])
+        expect([bar("a").height, bar("b").height], `${most}`).toEqual([near(0.75 * 388), near(0.25 * 388)])
       }
     }))
 })

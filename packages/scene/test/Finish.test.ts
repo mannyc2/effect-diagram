@@ -128,6 +128,11 @@ describe("Scene.finished", () => {
     // Half of 80 px round.
     expect(Scene.length(edge.outline)).toBeCloseTo(40, 3)
     expect(edge.paint?.opacity).toBeUndefined()
+    // In a group that fades as one, only the line is drawn: the rest is as opaque as the group.
+    const inGroup = { ...mark(scene, "card"), drawn: 0.5, shown: 1 }
+    const held = Scene.finished(Scene.modify(scene, () => ({ marks: [inGroup] })))
+    expect(paintOf(held, "card")?.opacity).toBeUndefined()
+    expect(Scene.length(Option.getOrThrow(Option.liftPredicate(mark(held, "card#edge"), isPath)).outline)).toBeCloseTo(40, 3)
   })
 
   it("draws lines, dots and widths at the finish's scale, and leaves the sheet out for a clear ground", () => {

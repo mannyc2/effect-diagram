@@ -93,12 +93,28 @@ export const defsApart = (there: Defs, scene: Painted, look: Defs = {}): Painted
   }
 }
 
+/** A host's definitions, but those that only groups on their way out paint with, under names given to keep them apart. */
+const keptDefs = ({ defs = {}, groups = [], marks }: Scene, gone: ReadonlySet<string>): Defs => {
+  const named = (out: boolean) => {
+    const paints = [
+      ...Array.map(Array.filter(marks, (m) => (m.group !== undefined && gone.has(m.group)) === out), (m) => m.paint),
+      ...Array.filter(groups, (g) => gone.has(g.id) === out)
+    ]
+    return new Set(Array.flatMap(paints, (p: Paint | undefined) => [p?.fill, p?.stroke, ...Array.ensure(p?.effect ?? [])]))
+  }
+  const [went, stay] = [named(true), named(false)]
+  const kept = (_: unknown, name: string) => !name.includes("#") || !went.has(name) || stay.has(name)
+  return {
+    ...(defs.fills && { fills: Record.filter(defs.fills, kept) }),
+    ...(defs.effects && { effects: Record.filter(defs.effects, kept) })
+  }
+}
+
 /**
  * The host with the guest placed in it; a guest placed before under the same id is replaced. What the guest paints with
  * stays its own (`defsApart`).
  */
 export const place = (host: Scene, given: Scene, placement: PlaceOptions): Scene => {
-  const guest = { ...given, ...defsApart(host.defs ?? {}, given) }
   const root = placement.id
   const prefix = (id: string) => Ids.under(root, id)
   const hostGroups = host.groups ?? []
@@ -106,6 +122,8 @@ export const place = (host: Scene, given: Scene, placement: PlaceOptions): Scene
   const owned = new Set(
     Array.map(Array.filter(hostGroups, (g) => Array.some(chainOf(host, g.id), (o) => o.id === root)), (g) => g.id)
   )
+  const defs = owned.size === 0 ? host.defs : keptDefs(host, owned)
+  const guest = { ...given, ...defsApart(defs ?? {}, given) }
   const siblingRoots = owned.size === 0
     ? []
     : Array.filter(hostGroups, (g) => !owned.has(g.id) && Ids.isUnder(root, g.id))
@@ -141,7 +159,7 @@ export const place = (host: Scene, given: Scene, placement: PlaceOptions): Scene
     groups,
     points,
     palette: { ...guest.palette, ...host.palette },
-    ...((host.defs ?? guest.defs) !== undefined && { defs: combineDefs(guest.defs ?? {}, host.defs ?? {}) })
+    ...((defs ?? guest.defs) !== undefined && { defs: combineDefs(guest.defs ?? {}, defs ?? {}) })
   }
 }
 

@@ -136,9 +136,12 @@ const shrunk = (path: string, k: number): string =>
 
 /** The parts of a mark that no coat changes: where it is, how it is held and cut, what it draws and says. */
 const heldBy = (m: Mark) => {
-  const { drawn: _d, made: _m, on: _o, paint: _p, ...rest } = m
+  const { drawn: _d, made: _m, on: _o, paint: _p, shown: _s, ...rest } = m
   return rest
 }
+
+/** How much of a mark shows, but for its line, while a reveal draws it. */
+const restOf = ({ drawn, shown }: Mark): number => (drawn === undefined ? 1 : shown ?? drawn)
 
 /** An outline as lines, back to where each starts, so that a reveal draws it whole. */
 const asLine = (outline: Scene.Outline): Scene.Outline =>
@@ -283,8 +286,7 @@ const reader = (given: Finish, palette: Palette) => {
     const { blend, effect, opacity } = m.paint ?? {}
     return Array.map(coats, (coat, i) => {
       const { fill, name, open, outline: _, shift, ...rest } = coat
-      const so = m.drawn === undefined || open === true ? 1 : m.drawn
-      const shown = (opacity ?? 1) * (coat.opacity ?? 1) * so
+      const shown = (opacity ?? 1) * (coat.opacity ?? 1) * (open === true ? 1 : restOf(m))
       const own: Scene.Paint = {
         fill: fill ?? "none",
         ...rest,
@@ -310,7 +312,7 @@ const reader = (given: Finish, palette: Palette) => {
   }
 
   const line = (m: Mark): ReadonlyArray<Mark> => {
-    const { made: _m, on: _o, drawn, ...rest } = m
+    const { made: _m, on: _o, drawn, shown: _s, ...rest } = m
     const { fill: _f, stroke, strokeWidth, ...paint } = m.paint ?? {}
     const { cap } = f.line
     const own = {
@@ -326,11 +328,11 @@ const reader = (given: Finish, palette: Palette) => {
       }
     }
     if (drawn === undefined) return [own]
-    return [isPath(own) ? { ...own, outline: trim(own.outline, 0, drawn) } : faded(own, drawn)]
+    return [isPath(own) ? { ...own, outline: trim(own.outline, 0, drawn) } : faded(own, restOf(m))]
   }
 
   const words = (m: Scene.Text): ReadonlyArray<Mark> => {
-    const { drawn: _d, made: _m, on, ...rest } = m
+    const { drawn: _d, made: _m, on, shown: _s, ...rest } = m
     const { fill, plate } = wordsOn(on === undefined ? undefined : madeOf(on), m.paint?.fill ?? "text")
     const own: Scene.Text = {
       ...rest,
@@ -360,18 +362,17 @@ const reader = (given: Finish, palette: Palette) => {
   }
 
   const icon = (m: Scene.Icon): ReadonlyArray<Mark> => {
-    const { drawn = 1, made: _m, on, ...rest } = m
+    const { drawn: _d, made: _m, on, shown: _s, ...rest } = m
     const { fill: had = "text", stroke } = m.paint ?? {}
     const { fill } = wordsOn(on === undefined ? undefined : madeOf(on), had)
-    return [
-      faded({ ...rest, paint: { ...m.paint, ...(filled(had) && { fill }), ...(filled(stroke) && { stroke: fill }) } }, drawn)
-    ]
+    const paint = { ...m.paint, ...(filled(had) && { fill }), ...(filled(stroke) && { stroke: fill }) }
+    return [faded({ ...rest, paint }, restOf(m))]
   }
 
   const one = (m: Mark): ReadonlyArray<Mark> => {
     if (isText(m)) return words(m)
     if (isIcon(m)) return icon(m)
-    if (isImage(m)) return m.drawn === undefined ? [m] : [faded(m, m.drawn)]
+    if (isImage(m)) return m.drawn === undefined ? [m] : [faded(m, restOf(m))]
     if (isDrawn(m)) return line(m)
     if (isBack(m)) return laid(m, [{ fill: clear }])
     const coats = coatsOf(ownMade(m))

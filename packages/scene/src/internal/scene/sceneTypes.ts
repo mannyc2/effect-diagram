@@ -520,6 +520,8 @@ const base = /*#__PURE__*/ (() => ({
   on: opt(Schema.Union([str, _made])),
   /** How much of the mark is drawn so far, 0 to 1, while a reveal draws it: a finish draws its lines so far. */
   drawn: opt(num),
+  /** How much of what is not its line shows while it is drawn, 0 to 1: as `drawn` unless given. */
+  shown: opt(num),
   /** A named layer; writers group each run of a layer so a page can move or hide it as one. `group` supersedes it. */
   layer: opt(str),
   /** The group the mark moves with (see `Group`). */

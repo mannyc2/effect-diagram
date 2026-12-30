@@ -45,6 +45,10 @@ describe("Scene.place", () => {
     // `dots` is the same in both, so it stays one; placed again, nothing is named again.
     expect(Object.keys(both.defs?.fills ?? {})).toHaveLength(3)
     expect(Scene.place(both, painted(dusk, glow), { id: "guest" }).defs).toEqual(both.defs)
+    // Placed again with other paint, what only it had goes: a film that changes a guest gathers nothing.
+    const again = Scene.place(both, painted(sun, lift), { id: "guest" })
+    expect(again.defs).toEqual({ fills: { sky, dots, "sky#2": sun }, effects: { lift } })
+    expect(seen(again, "guest/a")).toEqual([sun, dots, lift])
   })
 })
 

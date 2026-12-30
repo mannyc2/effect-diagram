@@ -59,6 +59,14 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
     expect(at("journey\n  Wait")).toEqual([expect.stringMatching(/^line 2: does not read/)])
   })
 
+  it("leaves out what follows a task's actors, and says it without the colon before it", () => {
+    const { model, problems } = readAll("journey\n  Make tea: 5: Me, Cat: at home: late")
+    expect(model).toEqual({ tasks: [{ name: "Make tea", score: 5, actors: ["Me", "Cat"] }] })
+    expect(Array.map(problems, (p) => [p.code, p.message])).toEqual([
+      ["lossy", "what follows a task's actors is not kept: at home: late"]
+    ])
+  })
+
   it("writes sections where they start and says what Mermaid cannot hold", () => {
     const m: Journey = {
       title: "T",

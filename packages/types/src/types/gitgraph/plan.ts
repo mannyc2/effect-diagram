@@ -66,10 +66,10 @@ export const plan: (m: GitGraph) => Plan = /*#__PURE__*/ memoize((m: GitGraph): 
   const parents: Array<ReadonlyArray<number>> = []
   const named = new Map<string, string>()
   // A merge's other parent, the merged branch's head; -1 for none, and for a merge with nothing to take in (refused).
+  // A branch with no commit yet may start from this very commit or a later one: that is not there to take in either.
   const mergeOf = (c: Commit, i: number, own: number, path: string): number => {
     if (c.merge === undefined) return -1
     const other = head(c.merge)
-    // A branch with no commit may start after this one: it has nothing for it yet.
     if (c.merge !== c.branch && own >= 0 && other >= 0 && other < i && other !== own) return other
     drop(`${path}/merge`, `commit ${keys[i]} merges ${c.merge} into ${c.branch}: there is nothing to merge`)
     return -1

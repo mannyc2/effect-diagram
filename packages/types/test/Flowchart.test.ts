@@ -52,7 +52,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       const linesAt = (wrap?: number) =>
         Effect.map(draw(flow(wrap)), ({ scene }) => {
           const label = Array.filter(marks(scene, "nodes/a"), isText)[0]
-          return { lines: label?.lines.length ?? 0, widest: Math.max(...(label?.widths ?? [])) }
+          return { lines: label?.lines.length ?? 0, widest: Array.reduce(label?.widths ?? [], 0, Number.max) }
         })
       const standard = yield* linesAt()
       expect(yield* linesAt(14)).toEqual(standard)

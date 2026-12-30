@@ -121,7 +121,7 @@ export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene
 }
 
 /** The colours an effect paints with: a shadow's, a glow's, a sticker's outline and its shadow, grain's specks. */
-const effectColours: (e: Scene.EffectDef) => ReadonlyArray<string> = /*#__PURE__*/ matchEffect({
+export const effectColours: (e: Scene.EffectDef) => ReadonlyArray<string> = /*#__PURE__*/ matchEffect({
   Shadow: (e) => [e.color],
   Sticker: (e) => (e.shadow === undefined ? [e.color] : [e.color, e.shadow.color]),
   Glow: (e) => [e.color],
@@ -129,12 +129,15 @@ const effectColours: (e: Scene.EffectDef) => ReadonlyArray<string> = /*#__PURE__
   Grain: (e) => (e.color === undefined ? [] : [e.color])
 })
 
+/** The colours a gradient or a pattern paints with: its stops', or its tile's and the ground's under it. */
+export const fillColours = (f: Scene.FillDef): ReadonlyArray<string> =>
+  isPattern(f)
+    ? f.background === undefined ? [f.color] : [f.color, f.background]
+    : Array.map(f.stops, (s) => s.color)
+
 /** The colours a scene's defs paint with: their stops, tiles, shadows, outlines and glows. */
 const coloursOf = (defs: Scene.Defs): ReadonlyArray<string> => [
-  ...Array.flatMap(Record.values(defs.fills ?? {}), (f) =>
-    isPattern(f)
-      ? f.background === undefined ? [f.color] : [f.color, f.background]
-      : Array.map(f.stops, (s) => s.color)),
+  ...Array.flatMap(Record.values(defs.fills ?? {}), fillColours),
   ...Array.flatMap(Record.values(defs.effects ?? {}), effectColours)
 ]
 

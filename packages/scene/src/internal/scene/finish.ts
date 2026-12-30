@@ -59,6 +59,25 @@ const isLit = (surface: Scene.Surface): surface is Lit => Predicate.hasProperty(
 const inLight = (surface: Scene.Surface, light: Scene.Made["light"]): Coats =>
   listOf(isLit(surface) ? (light === undefined ? undefined : surface[light]) ?? surface.plain : surface)
 
+/** Every colour a finish names and where it says it, for the lint: a name nothing has is painted black. */
+export const coloursIn = ({ frame, line, series = [], sheet, surfaces, tones = [], words }: Finish) => {
+  const at = (where: string, ...colours: ReadonlyArray<string | undefined>) =>
+    Array.map(Array.filter(colours, Predicate.isNotUndefined), (colour) => [where, colour] as const)
+  const coats = (where: string, all: Scene.Coats) => Array.flatMap(listOf(all), (c) => at(where, c.fill, c.stroke))
+  const surface = (where: string, s: Scene.Surface) =>
+    isLit(s) ? Array.flatMap([s.plain, s.lit ?? [], s.shade ?? []], (c) => coats(where, c)) : coats(where, s)
+  return Array.dedupe([
+    ...Array.flatMap(Record.toEntries(surfaces), ([name, s]) => surface(`surfaces.${name}`, s)),
+    ...Array.flatMap(series, (s) => surface("series", s)),
+    ...Array.flatMap(tones, (s) => surface("tones", s)),
+    ...at("line", line.stroke, ...Record.values(line.of ?? {}), ...Array.map(line.series ?? [], (s) => s.stroke)),
+    ...at("words", ...Array.ensure(words.fill), ...Array.ensure(words.soft ?? []), words.plate),
+    ...Array.flatMap(Record.toEntries(words.on ?? {}), ([name, w]) => at(`words.on.${name}`, w.fill, w.soft, w.plate)),
+    ...coats("sheet", sheet ?? []),
+    ...coats("frame", frame ?? [])
+  ])
+}
+
 // ── A finish as it is read ───────────────────────────────────────────────────
 
 /** A finish at its scale: every length in it, and in the tiles of its patterns. */

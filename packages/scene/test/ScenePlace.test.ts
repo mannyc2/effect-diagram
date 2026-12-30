@@ -7,6 +7,7 @@ import * as Visual from "@effect-diagram/scene/Visual"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import { measure } from "./fixtures.ts"
 
 const sky: Scene.FillDef = { _tag: "LinearGradient", angle: 0, stops: [{ offset: 0, color: "#ff0000" }] }
@@ -15,6 +16,37 @@ const sun: Scene.FillDef = { _tag: "RadialGradient", stops: [{ offset: 0, color:
 const dots: Scene.FillDef = { _tag: "Pattern", kind: "dots", size: 8, color: "text" }
 const lift: Scene.EffectDef = { _tag: "Shadow", dx: 0, dy: 2, blur: 4, color: "#000000" }
 const glow: Scene.EffectDef = { _tag: "Glow", blur: 6, color: "#ffffff" }
+
+describe("Scene.place", () => {
+  const painted = (fill: Scene.FillDef, effect: Scene.EffectDef): Scene.Scene =>
+    Scene.modify(Scene.empty(10, 10), () => ({
+      marks: [{
+        _tag: "Rect",
+        id: "a",
+        role: "node",
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+        radius: 0,
+        paint: { fill: "sky", stroke: "dots", effect: "lift" }
+      }],
+      defs: { fills: { sky: fill, dots }, effects: { lift: effect } }
+    }))
+  const seen = (scene: Scene.Scene, id: string) => {
+    const { effect = "", fill = "", stroke = "" } = Option.getOrThrow(Scene.find(scene, id)).paint ?? {}
+    return [scene.defs?.fills?.[fill], scene.defs?.fills?.[stroke], scene.defs?.effects?.[String(effect)]]
+  }
+
+  it("leaves both scenes the gradients and effects they were drawn with, where a name is another's in each", () => {
+    const both = Scene.place(painted(sky, lift), painted(dusk, glow), { id: "guest" })
+    expect(seen(both, "a")).toEqual([sky, dots, lift])
+    expect(seen(both, "guest/a")).toEqual([dusk, dots, glow])
+    // `dots` is the same in both, so it stays one; placed again, nothing is named again.
+    expect(Object.keys(both.defs?.fills ?? {})).toHaveLength(3)
+    expect(Scene.place(both, painted(dusk, glow), { id: "guest" }).defs).toEqual(both.defs)
+  })
+})
 
 describe("Scene.CombinerDefs", () => {
   const { combine } = Scene.CombinerDefs

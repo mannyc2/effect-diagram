@@ -93,8 +93,12 @@ export const defsApart = (there: Defs, scene: Painted, look: Defs = {}): Painted
   }
 }
 
-/** The host with the guest placed in it; a guest placed before under the same id is replaced. */
-export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene => {
+/**
+ * The host with the guest placed in it; a guest placed before under the same id is replaced. What the guest paints with
+ * stays its own (`defsApart`).
+ */
+export const place = (host: Scene, given: Scene, placement: PlaceOptions): Scene => {
+  const guest = { ...given, ...defsApart(host.defs ?? {}, given) }
   const root = placement.id
   const prefix = (id: string) => Ids.under(root, id)
   const hostGroups = host.groups ?? []

@@ -19,6 +19,13 @@ is in [docs/MIGRATING.md](docs/MIGRATING.md).
   names.
 - A motion that draws a thing draws the line round it, where its finish has one, and fades the rest in under it.
 
+### Fixed
+
+- A scene placed in another (`Scene.place`), and so each line of a film, keeps its own gradients, patterns and effects.
+  Where the host had another by the same name, the guest was painted with the host's.
+- `Scene.lint` says a colour that is neither the scene's nor CSS (`wrong-value`, a warning), with the name nearest it, and
+  a material its look's finish has no row for: a misspelt one was painted as something else, and nothing said so.
+
 ## 4.0.0 — unreleased
 
 A smaller library: the same diagrams, looks, films and boards from less code. What went, and what to write instead, is

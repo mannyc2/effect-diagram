@@ -146,4 +146,16 @@ describe("Scene.finished", () => {
     expect(Scene.finished(sent)).toEqual(Scene.finished(scene))
     expect(Schema.decodeUnknownSync(Look.Schema)(JSON.parse(JSON.stringify(Schema.encodeSync(Look.Schema)(look))))).toEqual(look)
   })
+
+  it("says a material with no row, and a colour in the finish that nothing has", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "box", [0, 0, 40, 20], { fill: "surface" }, { made: { of: "krafft" } })
+      pen.rect(undefined, "ok", [50, 0, 40, 20], { fill: "surface" }, { made: { of: "accent" } })
+    })
+    const typo = Look.merge(look, { finish: { surfaces: { kraft: [{ fill: "papper" }] } } })
+    expect(Array.map(Scene.lint(Scene.repaint(scene, typo)), (p) => [p.code, p.severity, p.message])).toEqual([
+      ["wrong-value", "warning", "the finish's surfaces.kraft papper is neither a colour of the scene nor a CSS colour; the nearest is paper"],
+      ["wrong-value", "warning", "box is made of krafft, which the look's finish has no row for; the nearest is kraft"]
+    ])
+  })
 })

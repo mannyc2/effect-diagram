@@ -12,6 +12,7 @@ import * as Skill from "effect/ai/Skill"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -30,6 +31,31 @@ export const parse = /*#__PURE__*/ Schema.decodeUnknownEffect(/*#__PURE__*/ Sche
 export const pretty = /*#__PURE__*/ Schema.encodeEffect(
   /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown, { space: 2 })
 )
+
+/** How wide a line of a printed answer may be, its comma with it. */
+const LINE = 110
+
+/**
+ * An answer's JSON to print: a value that fits its line stays on it, and a larger one opens, two spaces deep. A JSON
+ * Schema so printed is a third shorter than one with a line for each name, and reads as it is written.
+ */
+export const folded = (value: unknown): string => {
+  /** A value whose line starts `deep` spaces in, after a name of `before` characters. */
+  const at = (v: unknown, deep: number, before: number): string => {
+    const flat = Formatter.formatJson(v)
+    if (!(Array.isArray(v) || Predicate.isObject(v)) || deep + before + flat.length < LINE) return flat
+    const pad = String.repeat(" ", deep + 2)
+    const inside = Array.isArray(v)
+      ? Array.map(v, (item) => pad + at(item, deep + 2, 0))
+      : Array.map(
+        Array.filter(Record.toEntries(v), ([, item]) => item !== undefined),
+        ([key, item]) => `${pad}${Formatter.formatJson(key)}: ${at(item, deep + 2, key.length + 4)}`
+      )
+    const [open, close] = Array.isArray(v) ? "[]" : "{}"
+    return `${open}\n${Array.join(inside, ",\n")}\n${String.repeat(" ", deep)}${close}`
+  }
+  return at(value, 0, 0)
+}
 
 /** The keys in data that its Schema does not have, a warning at each: reading the data passes over them. */
 export const strangeKeys = <M, E>(schema: Schema.Codec<M, E>, data: unknown): ReadonlyArray<Problem.Problem> =>

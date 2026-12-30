@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
 import type { After, Given, Read } from "./cliTypes.ts"
-import { parse, pretty, readDiagram } from "./files.ts"
+import { folded, parse, readDiagram } from "./files.ts"
 import { sayAt } from "./said.ts"
 
 /** A field of a verb's Schema, by its key. */
@@ -107,7 +107,7 @@ export const collect = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/collect")(fun
 /** A verb's answer as the command prints it: its JSON, the problems found writing it to a file, and that file. */
 export const printed = (json: Readonly<Record<string, unknown>>, { extraProblems = [], wrote }: After) => {
   const found = Array.isArray(json["problems"]) ? json["problems"] : []
-  return pretty({
+  return folded({
     ...json,
     ...(extraProblems.length > 0 && { problems: [...found, ...extraProblems] }),
     ...(wrote !== undefined && { wrote })

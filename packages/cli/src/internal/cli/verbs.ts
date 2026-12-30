@@ -97,9 +97,7 @@ const verb = <
     const done: After = after ? yield* after(answer, given, reads, sent).pipe(sayAt(at)) : {}
     const { json } = yield* Effect.fromResult(self.sent(answer)).pipe(sayAt(at))
     // The SVG a flag sends to a file is not printed too.
-    const text = yield* printed(some(given["svg"]) === undefined ? json : Record.remove(json, "svg"), done).pipe(
-      sayAt(at)
-    )
+    const text = printed(some(given["svg"]) === undefined ? json : Record.remove(json, "svg"), done)
     return { text, ended: refuse(done.refused).pipe(sayAt(at)) }
   })
   const handler = Effect.fn(`effect-diagram/Cli/${self.verb}`)(function*(given: Given) {

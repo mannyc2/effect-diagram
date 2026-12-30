@@ -170,6 +170,29 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **Every board of a page shows.** One mounted while the page was busy stayed empty, the second of two nearly always, and
   the console said that no `AtomRegistry` was provided. `Layers.browser` holds one now; a page on layers of its own adds
   `AtomRegistry.layer`.
+- A `"` or a `{` in a Mermaid title, description or other text without quotes no longer swallows the lines after it,
+  and a label may end in a backslash (`a["C:\"]`).
+- A graph's label with several emphasised words (`*n* and *m*`), or with two underscores (`__bold__`), is drawn without
+  the marks. A run of underscores, a blank to fill in, stays.
+- A block diagram reads `a --> b --> c` as two lines, where it was one from `a` to `c` with the words `> b`. An
+  entity's field keeps a key written in small letters (`int id uk`), and a git graph refuses a merge of a branch that
+  starts after it.
+- The words of a sequence's block stay inside its band, the details of a state inside its border in the narrow form,
+  and the name of a class or an entity made higher by a `Size` rule above its attributes.
+- A period named twice in one timeline has two places in each timeline that shares a scale with it, so the later ones
+  line up.
+- A shape of a look's own with `filled: false` is only stroked. A curve that comes back to where it began, or runs past
+  its ends, is drawn whole.
+- A frame drawn by `Visual.surround` is at least as wide as its label.
+- Pictures are not fetched from four more ranges of IPv6 addresses that are not public: `100:0:0:1::/64`, `3fff::/20`,
+  `5f00::/16` and `fe00::/9`.
+- A rasterizer of your own that opens no sessions is given a video's fonts with every frame.
+- `Motion.spotlight` dims the rest as far as `dimOpacity` says, down to nothing, and a player interrupted right after a
+  scene was shown at once leaves its parts where they are.
+- `Drag.withSnapRadius` snaps a part into its place in a `dropTarget`'s state too. A `vary` constraint that comes to
+  `NaN` is not met, and a `Drag.custom` that picks nothing is not given its old pick back.
+- `Testing.snapshot` writes a mark's own pose, and a stroke that keeps its width when zoomed. A stored snapshot with
+  one gains it.
 - A law run on a type whose own Schema code throws says what was thrown. It said "Result adapter can only return schema
   issues".
 - `Testing.geometry` at a tolerance of 0 takes a part that only touches its box or another part as inside or apart. The

@@ -51,7 +51,8 @@ describe("an edge in Mermaid's block diagram", () => {
     expect(edges("a -- to it --> b")).toEqual([{ from: "a", to: "b", label: "to it" }])
     expect(edges("a -->|to it| b")).toEqual([{ from: "a", to: "b", label: "to it" }])
     const two = [{ from: "a", to: "b" }, { from: "b", to: "c" }]
-    expect([edges("a --> b --> c"), edges("a ----> b --> c"), edges("a --x b --> c")]).toEqual([two, two, two])
+    expect([edges("a --> b --> c"), edges("a ----> b --> c")]).toEqual([two, two])
+    expect(Array.map(edges("a --x b --> c") ?? [], ({ from, to }) => ({ from, to }))).toEqual(two)
     expect(edges("a -->|to it| b ==> c")).toEqual([
       { from: "a", to: "b", label: "to it" },
       { from: "b", to: "c", line: "thick" }

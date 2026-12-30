@@ -22,6 +22,7 @@ bun add @effect-diagram/scene effect
 - `@effect-diagram/scene/Geometry`
 - `@effect-diagram/scene/Look`
 - `@effect-diagram/scene/Pen`: marks put down in the order they are painted, each named by the part it draws
+- `@effect-diagram/scene/Shape`: things drawn once and used anywhere, and a cast swapped by a service (unstable)
 - `@effect-diagram/scene/Scene`
 - `@effect-diagram/scene/Units`
 - `@effect-diagram/scene/Viewport`

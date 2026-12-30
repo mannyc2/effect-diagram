@@ -92,6 +92,8 @@ dist/testing/sceneLaws.d.ts
 dist/testing/sceneLaws.js
 dist/testing/session.d.ts
 dist/testing/session.js
+dist/testing/shapeLaws.d.ts
+dist/testing/shapeLaws.js
 dist/testing/smallEditLaw.d.ts
 dist/testing/smallEditLaw.js
 dist/testing/snapshot.d.ts

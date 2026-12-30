@@ -715,6 +715,14 @@ export interface Swatch extends Of<typeof _swatch> {}
 
 const swatch: Schema.Codec<Swatch> = _swatch
 
+// A finish is in a look, which is stored and sent as JSON: its numbers are finite, where a scene's own may be anything.
+const finite = Schema.Finite
+const coatOutline: Schema.Codec<Outline> = /*#__PURE__*/ (() =>
+  Schema.Struct({
+    contours: list(Schema.Struct({ points: list(finite), closed: Schema.Boolean })),
+    fillRule: Schema.Literals(["nonzero", "evenodd"])
+  }))()
+
 const _coat = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** What its mark is called after the surface's own (`edge`: `cab#edge`); its place, where it has none. */
@@ -724,23 +732,23 @@ const _coat = /*#__PURE__*/ (() =>
     /** The colour of its line. */
     stroke: opt(str),
     /** Its line's width, in px (1 unless given). */
-    strokeWidth: opt(num),
+    strokeWidth: opt(finite),
     /** Its line's dashes and gaps, in px. */
-    dash: opt(list(num)),
+    dash: opt(list(finite)),
     /** How its line's open ends are drawn. */
     cap: opt(Schema.Literals(["butt", "round", "square"])),
     /** How much of it shows, 0 to 1 (1 unless given). */
-    opacity: opt(num),
+    opacity: opt(finite),
     /** How it mixes with what is under it. */
     blend: opt(blendMode),
     /** Effects by name, of the finish's defs or the look's. */
     effect: opt(effectNames),
     /** How far it lands from the surface, in px across and down: a second ink out of register. */
-    shift: opt(pair),
+    shift: opt(Schema.Tuple([finite, finite])),
     /** Laid along the surface's edge as a line, which a reveal that draws draws from its start. */
     open: opt(Schema.Boolean),
     /** What a sheet's or a frame's coat covers, in the drawing's px: all of the drawing unless given. */
-    outline: opt(outline)
+    outline: opt(coatOutline)
   }))()
 
 /** One coat of a surface: a mark of the surface's own outline, painted so. */
@@ -780,7 +788,7 @@ const _finish = /*#__PURE__*/ (() =>
     /** Gradients, patterns and effects by name, for its paints. */
     defs: opt(defs),
     /** How big its lines, dots and hatching are drawn: 1 unless given. */
-    scale: opt(num),
+    scale: opt(finite),
     /**
      * What each surface becomes, by what it is made of: an app's words, or the look's colour names (`accent`,
      * `subtle`). `surface` is every surface that has no row of its own.
@@ -795,13 +803,13 @@ const _finish = /*#__PURE__*/ (() =>
       /** Their colour. */
       stroke: str,
       /** How wide a fine, a plain and a bold one is drawn, in px; as drawn unless given. */
-      widths: opt(Schema.Tuple([num, num, num])),
+      widths: opt(Schema.Tuple([finite, finite, finite])),
       /** How their open ends are drawn. */
       cap: opt(Schema.Literals(["butt", "round", "square"])),
       /** Their colour where they are made of something, or of a colour of the look's (`accent`, `grid`). */
       of: opt(Schema.Record(str, str)),
       /** The look's categories as lines (`categorical.0` the first), going round: a line chart's. */
-      series: opt(list(Schema.Struct({ stroke: str, dash: opt(list(num)) })))
+      series: opt(list(Schema.Struct({ stroke: str, dash: opt(list(finite)) })))
     }),
     /** Words: the first colour that reads on what is behind them, else a plate under them. As lines are unless given. */
     words: opt(Schema.Struct({

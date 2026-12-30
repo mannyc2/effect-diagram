@@ -12,6 +12,8 @@ dist/Pen.d.ts
 dist/Pen.js
 dist/Scene.d.ts
 dist/Scene.js
+dist/Shape.d.ts
+dist/Shape.js
 dist/Units.d.ts
 dist/Units.js
 dist/Viewport.d.ts
@@ -50,6 +52,8 @@ dist/internal/look/style.d.ts
 dist/internal/look/style.js
 dist/internal/scene/color.d.ts
 dist/internal/scene/color.js
+dist/internal/scene/finish.d.ts
+dist/internal/scene/finish.js
 dist/internal/scene/ground.d.ts
 dist/internal/scene/ground.js
 dist/internal/scene/guards.d.ts

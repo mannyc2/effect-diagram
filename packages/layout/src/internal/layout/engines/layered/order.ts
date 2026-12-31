@@ -73,7 +73,8 @@ const copy = (layers: ReadonlyArray<ReadonlyArray<number>>) => Array.map(layers,
 
 /** Sweeps down and up until four in turn better nothing, twelve at most, and keeps the best order under `least`. */
 export const sweeps = function*(st: State, least: number): Generator<number> {
-  let best = copy(st.layers)
+  // With no score to better, the first sweep's order is the best so far: the one before it is not needed again.
+  let best = least === Infinity ? st.layers : copy(st.layers)
   let round = 0
   let stale = 0
   do {

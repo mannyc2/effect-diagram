@@ -43,21 +43,34 @@ const mergeSpans = (spans: ReadonlyArray<Span>): Array<Span> => {
   return out
 }
 
-/** How many steps up from `center` first reach what no span covers, `spans` going up; none when that is past `maxDist`. */
-const stepsUp = (center: number, maxDist: number, spans: ReadonlyArray<Span>, step: number): number | undefined => {
+/**
+ * How many steps from `center`, up (`way` 1) or down (-1), first reach what no span covers, `spans` going up and read
+ * from the one at `i` on; none when that is past `maxDist`. Down is up with every number negated, which is exact.
+ */
+const stepsTo = (
+  center: number,
+  maxDist: number,
+  spans: ReadonlyArray<Span>,
+  i: number,
+  step: number,
+  way: 1 | -1
+): number | undefined => {
+  const from = center * way
   let k = 0
-  let p = center
-  for (const [near, far] of spans) {
+  let p = from
+  for (let s = spans[i]; s !== undefined; s = spans[i += way]) {
+    const near = way > 0 ? s[0] : -s[1]
+    const far = way > 0 ? s[1] : -s[0]
     while (far > p) {
       if (near >= p) return k
       if (!Number.isFinite(far)) return undefined
-      let nextK = Math.max(k + 1, Math.ceil((far - center) / step))
+      let nextK = Math.max(k + 1, Math.ceil((far - from) / step))
       if (!Number.isFinite(nextK)) return undefined
-      while (nextK > k + 1 && center + (nextK - 1) * step >= far) nextK--
+      while (nextK > k + 1 && from + (nextK - 1) * step >= far) nextK--
       const d = nextK * step
-      if (!(d <= maxDist) || center + d <= p) return undefined
+      if (!(d <= maxDist) || from + d <= p) return undefined
       k = nextK
-      p = center + d
+      p = from + d
     }
   }
   return k
@@ -71,14 +84,8 @@ const steppedClear = (
   coverIdx: number,
   step: number
 ): number | undefined => {
-  // Down is up with every number negated, which is exact.
-  const below: Array<Span> = []
-  for (let i = coverIdx; i >= 0; i--) {
-    const [lo, hi] = merged[i] ?? [0, 0]
-    below.push([-hi, -lo])
-  }
-  const up = stepsUp(center, maxDist, merged.slice(coverIdx), step)
-  const down = stepsUp(-center, maxDist, below, step)
+  const up = stepsTo(center, maxDist, merged, coverIdx, step, 1)
+  const down = stepsTo(center, maxDist, merged, coverIdx, step, -1)
   if (up !== undefined && (down === undefined || up <= down)) return center + up * step
   return down === undefined ? undefined : center - down * step
 }
@@ -197,26 +204,9 @@ interface SpatialGrid {
   readonly some: (x0: number, y0: number, x1: number, y1: number, test: (i: number) => boolean) => boolean
 }
 
-/** Calls `visit` with each cell's key of a box until it says so: whether it did. None for a box of more than `most`. */
-const inCells = (
-  cell: number,
-  most: number,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  visit: (key: number) => boolean
-): boolean | undefined => {
-  const cx0 = Math.floor(x0 / cell)
-  const cx1 = Math.floor(x1 / cell)
-  const cy0 = Math.floor(y0 / cell)
-  const cy1 = Math.floor(y1 / cell)
-  if (!((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= most)) return undefined
-  for (let cx = cx0; cx <= cx1; cx++) {
-    for (let cy = cy0; cy <= cy1; cy++) if (visit(cellKey(cx, cy))) return true
-  }
-  return false
-}
+/** How many cells a box covers. */
+const cellCount = (cell: number, x0: number, y0: number, x1: number, y1: number): number =>
+  (Math.floor(x1 / cell) - Math.floor(x0 / cell) + 1) * (Math.floor(y1 / cell) - Math.floor(y0 / cell) + 1)
 
 /** Whether `test` takes one of the first `count` indexes. */
 const someOf = (count: number, test: (i: number) => boolean): boolean => {
@@ -230,13 +220,18 @@ const cellsOf = (boxes: ReadonlyArray<Box4>, cell: number, most: number) => {
   const wide = new Array<number>()
   for (let i = 0; i < boxes.length; i++) {
     const [x0, y0, x1, y1] = boxes[i] ?? NO_BOX
-    const kept = inCells(cell, most, x0, y0, x1, y1, (key) => {
-      const list = cells.get(key)
-      if (list === undefined) cells.set(key, [i])
-      else list.push(i)
-      return false
-    })
-    if (kept === undefined) wide.push(i)
+    if (!(cellCount(cell, x0, y0, x1, y1) <= most)) {
+      wide.push(i)
+      continue
+    }
+    for (let cx = Math.floor(x0 / cell); cx <= x1 / cell; cx++) {
+      for (let cy = Math.floor(y0 / cell); cy <= y1 / cell; cy++) {
+        const key = cellKey(cx, cy)
+        const list = cells.get(key)
+        if (list === undefined) cells.set(key, [i])
+        else list.push(i)
+      }
+    }
   }
   return { cells, wide }
 }
@@ -252,16 +247,17 @@ export const spatialGrid = (boxes: ReadonlyArray<Box4>, cell = 128, minCount = 4
     cell,
     some(x0, y0, x1, y1, test) {
       const t = ++tick
-      const found = inCells(cell, maxCells * 16, x0, y0, x1, y1, (key) => {
-        const list = cells.get(key)
-        for (let j = 0; list !== undefined && j < list.length; j++) {
-          const i = at(list, j)
-          if (stamp[i] !== t && ((stamp[i] = t), test(i))) return true
+      if (!(cellCount(cell, x0, y0, x1, y1) <= maxCells * 16)) return someOf(count, test)
+      for (let cx = Math.floor(x0 / cell); cx <= x1 / cell; cx++) {
+        for (let cy = Math.floor(y0 / cell); cy <= y1 / cell; cy++) {
+          const list = cells.get(cellKey(cx, cy))
+          for (let j = 0; list !== undefined && j < list.length; j++) {
+            const i = at(list, j)
+            if (stamp[i] !== t && ((stamp[i] = t), test(i))) return true
+          }
         }
-        return false
-      })
-      if (found === undefined) return someOf(count, test)
-      return found || someOf(wide.length, (j) => test(at(wide, j)))
+      }
+      return someOf(wide.length, (j) => test(at(wide, j)))
     }
   }
 }

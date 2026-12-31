@@ -129,8 +129,9 @@ const boxAt = (w: number, h: number, x: number, y: number): G.Box4 => [x - w / 2
 
 const indexBoxes = (k: DetourCtx, out: DetourOut) => {
   const boxes: Array<G.Box4> = []
-  const meta: Array<readonly [id: string, kind: number]> = []
-  const add = (b: G.Box4, id: string, kind: number) => (boxes.push(b), meta.push([id, kind]))
+  const ids: Array<string> = []
+  const kinds: Array<number> = []
+  const add = (b: G.Box4, id: string, kind: number) => (boxes.push(b), ids.push(id), kinds.push(kind))
   Array.forEach(
     k.graph.nodes,
     (nd, i) => add(boxAt(P.clampSize(nd.width), P.clampSize(nd.height), P.v(out.X, i), P.v(out.Y, i)), nd.id, 0)
@@ -144,7 +145,7 @@ const indexBoxes = (k: DetourCtx, out: DetourOut) => {
     add([x, y, x + w, y + P.v(out.G, i * 4 + 3)], g.id, 1)
     if (g.label) add([x + p - 4, y + p - 2, x + p + g.label.width + 6, y + p + g.label.height + 2], g.id, 2)
   })
-  return { boxes, meta, grid: G.spatialGrid(boxes) }
+  return { boxes, ids, kinds, grid: G.spatialGrid(boxes) }
 }
 type Boxes = ReturnType<typeof indexBoxes>
 
@@ -153,9 +154,9 @@ const obstaclesFor = (k: DetourCtx, ix: Boxes, a: string, b: string, groups: boo
   const cb = k.chainOf(b)
   const holds = (id: string) => id === a || id === b || ca.includes(id) || cb.includes(id)
   const boxIf = (i: number): G.Box4 | undefined => {
-    const m = ix.meta[i]
-    if (m === undefined) return undefined
-    const skip = m[1] === 0 ? m[0] === a || m[0] === b : m[1] === 1 ? !groups || holds(m[0]) : !holds(m[0])
+    const id = ix.ids[i] ?? ""
+    const kind = ix.kinds[i]
+    const skip = kind === 0 ? id === a || id === b : kind === 1 ? !groups || holds(id) : !holds(id)
     return skip ? undefined : ix.boxes[i]
   }
   return {
@@ -197,10 +198,11 @@ const throughBoxes = (route: Float64Array, query: Obstacles): boolean => {
 const seenBy =
   (query: Obstacles, tb: boolean, tally?: Tally) =>
   (across0: number, across1: number, along0: number, along1: number): ReadonlyArray<G.Box4> => {
+    const left = Math.min(across0, across1)
+    const right = Math.max(across0, across1)
     const near = Math.min(along0, along1)
     const far = Math.max(along0, along1)
-    const [x0, y0, x1, y1] = turned([Math.min(across0, across1), near, Math.max(across0, across1), far], tb)
-    const found = query.rect(x0, y0, x1, y1)
+    const found = tb ? query.rect(left, near, right, far) : query.rect(near, left, far, right)
     if (tally !== undefined) { for (const box of found) tally.weighed.add(box) }
     return tb ? found : Array.map(found, (box) => turned(box, tb))
   }
@@ -217,8 +219,9 @@ const spansOf = (parts: ReadonlyArray<G.Box4>): ReadonlyArray<G.Span> => {
  * Where along a box's side a leg from it (at `from` across the flow) to the lane at `lane` runs clear: its middle, or
  * the nearest place within 35% of the side's length either way; none when every one is blocked.
  */
-const clearLeg = ([, middle, , length]: P.Box, seen: Seen, from: number, lane: number): number | undefined => {
-  const most = length * 0.35
+const clearLeg = (box: P.Box, seen: Seen, from: number, lane: number): number | undefined => {
+  const middle = box[1]
+  const most = box[3] * 0.35
   return G.nearestClear(middle, most, spansOf(seen(from, lane, middle - most - 1, middle + most + 1)), 4)
 }
 
@@ -487,12 +490,12 @@ export const reroute = (k: DetourCtx, out: DetourOut, sink?: Observe.Sink): void
     const b = boxOf(k, out, e.to)
     if (a === undefined || b === undefined) return
     const { sign, tb } = P.dirTransform(k.directionOf(lv))
-    const [au, av, , al] = turned(a, tb)
-    const [bu, bv, , bl] = turned(b, tb)
-    const down = bv * sign - bl / 2 >= av * sign + al / 2
+    const from = turned(a, tb)
+    const to = turned(b, tb)
+    const down = to[1] * sign - to[3] / 2 >= from[1] * sign + from[3] / 2
     const r = P.link(
-      down ? turned([au, av + (sign * al) / 2, 0, sign], tb) : P.facing(a, b[0], b[1]),
-      down ? turned([bu, bv + (-sign * bl) / 2, 0, -sign], tb) : P.facing(b, a[0], a[1])
+      down ? turned([from[0], from[1] + (sign * from[3]) / 2, 0, sign], tb) : P.facing(a, b[0], b[1]),
+      down ? turned([to[0], to[1] + (-sign * to[3]) / 2, 0, -sign], tb) : P.facing(b, a[0], a[1])
     )
     const boxes = ix ??= indexBoxes(k, out)
     const d = throughBoxes(r, obstaclesFor(k, boxes, e.from, e.to, false))
@@ -526,7 +529,7 @@ const labelSpans = (parts: ReadonlyArray<G.Box4>, lane: number, [across, along]:
 /** Each detour's label put on its lane, clear of the parts and the other labels, and of the other lanes if it can be. */
 const placeDetourLabels = (k: DetourCtx, out: DetourOut, ix: Boxes, laid: ReadonlyArray<Laid>): void => {
   const moved = new Set(Array.map(laid, (t) => t.i))
-  const blocked: Array<G.Box4> = Array.filter(ix.boxes, (_, i) => ix.meta[i]?.[1] !== 1)
+  const blocked: Array<G.Box4> = Array.filter(ix.boxes, (_, i) => ix.kinds[i] !== 1)
   Array.forEach(k.graph.edges, ({ label }, i) => {
     const r = out.routes[i] ?? P.NONE
     if (moved.has(i) || label === undefined) return
@@ -618,9 +621,10 @@ export const waysOut = ([x, y, w, h]: P.Box, wall: P.Box, leaves: boolean) =>
 export const outward = (k: DetourCtx, out: DetourOut): void => {
   let ix: Boxes | undefined
   Array.forEach(k.graph.edges, ({ from, to }, i) => {
+    if (k.levelOfEdge[i] !== undefined) return
     const leaves = k.chainOf(from).includes(to)
     const [part, group] = leaves ? [from, to] : [to, from]
-    if (k.levelOfEdge[i] !== undefined || !k.chainOf(part).includes(group)) return
+    if (!k.chainOf(part).includes(group)) return
     const box = boxOf(k, out, part)
     const wall = boxOf(k, out, group)
     if (box === undefined || wall === undefined) return

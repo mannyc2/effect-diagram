@@ -84,8 +84,11 @@ export const moveFlat = (a: Float64Array, dx: number, dy: number, stride = 2): v
 export const targetIds = (t: Layout.Targets): ReadonlyArray<string> => ("length" in t ? t : t.ids ?? [])
 
 /** Node index by id. */
-export const indexOf = (graph: Graph): Map<string, number> =>
-  new Map(Array.map(graph.nodes, (node, i) => [node.id, i] as const))
+export const indexOf = (graph: Graph): Map<string, number> => {
+  const out = new Map<string, number>()
+  Array.forEach(graph.nodes, (node, i) => out.set(node.id, i))
+  return out
+}
 
 /** A rule's targets as node indexes, in the rule's order, each once; ids that name no node are left out. */
 export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): Array<number> => {
@@ -132,7 +135,9 @@ export const groupTree = (graph: Graph, nodeIx: ReadonlyMap<string, number>) => 
     return g !== undefined && groupIx.has(g) ? g : ""
   }
   const outward = (g: string): ReadonlyArray<string> => g === "" ? [g] : [g, ...outward(parentOf.get(g) ?? "")]
-  const chainOf = (id: string): ReadonlyArray<string> => outward(containerOf(id))
+  // Asked for several times a line: each group's worked out once.
+  const chains = new Map(Array.map(["", ...groupIx.keys()], (g) => [g, outward(g)] as const))
+  const chainOf = (id: string): ReadonlyArray<string> => chains.get(containerOf(id)) ?? [""]
   const directionOf = (g: string): Layout.Direction =>
     g === "" ? graph.direction : groupRules.get(g)?.direction ?? directionOf(parentOf.get(g) ?? "")
   return { groupIx, parentOf, groupRules, containerOf, chainOf, directionOf }
@@ -207,8 +212,12 @@ export const resize = (rule: SizeRule, size: Size): Size => {
 
 /** Each node's size with `Size` rules applied in turn (`resize`), each kept within 0..65,536 px. */
 export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Float64Array; h: Float64Array } => {
-  const w = Float64Array.from(graph.nodes, (node) => clampSize(node.width))
-  const h = Float64Array.from(graph.nodes, (node) => clampSize(node.height))
+  const w = new Float64Array(graph.nodes.length)
+  const h = new Float64Array(graph.nodes.length)
+  Array.forEach(graph.nodes, (node, i) => {
+    w[i] = clampSize(node.width)
+    h[i] = clampSize(node.height)
+  })
   for (const r of graph.rules) {
     if (!isSize(r)) continue
     for (const i of members(r.targets, index)) {

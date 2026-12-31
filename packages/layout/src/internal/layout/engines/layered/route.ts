@@ -3,135 +3,149 @@
  * spread along the side), each line a run of cubics through its dummies, and the whole turned for the direction.
  */
 import * as Array from "effect/Array"
+import * as G from "../../graphOps.ts"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
-import { along } from "./coords.ts"
+import { along, unset } from "./coords.ts"
 import type { State } from "./state.ts"
 
 const { v } = P
 
-/** A line's end: its point, and its way out of the box, both across and along the flow. */
-interface End {
-  x: number
-  y: number
-  readonly dx: number
-  readonly dy: number
-  readonly order: number
-  readonly toward: number
-}
-
-/** Each line's two ends, spread along each node side by asked `Port` order, then toward where each line goes. */
-const ends = (st: State): ReadonlyArray<readonly [End, End] | undefined> => {
-  const { first, from, g, H, to, W, x, y } = st
-  const { sign, tb } = P.dirTransform(g.direction)
-  const asked = P.portsOf(g)
-  const sides = new Map<number, Array<End>>()
-  const end = (k: number, node: number, other: number, flow: 1 | -1, which: "from" | "to"): End => {
-    const port = asked(g.edges[k]?.id ?? "", which)
-    let dx = 0
-    let dy: number = flow
-    if (port !== undefined) {
-      const [vx, vy] = P.sideVector(port.side, g.direction)
-      dx = tb ? vx : vy
-      dy = (tb ? vy : vx) * sign
-    }
-    const toward = (dy !== 0 ? x : y)[other] ?? 0
-    const out = { x: x[node] ?? 0, y: y[node] ?? 0, dx, dy, order: port?.order ?? Infinity, toward }
-    P.pushMap(sides, node * 9 + dx * 3 + dy, out)
-    return out
-  }
-  const out = Array.map(g.edges, (_, k) => {
-    const a = from[k] ?? -1
-    if (a < 0) return undefined
-    const b = to[k] ?? 0
-    const lo = first[k] ?? 0
-    const hi = first[k + 1] ?? 0
-    const back = st.rev[k] === 1
-    return [
-      end(k, a, hi > lo ? lo : b, 1, back ? "to" : "from"),
-      end(k, b, hi > lo ? hi - 1 : a, -1, back ? "from" : "to")
-    ] as const
-  })
-  for (const [key, side] of sides) {
-    const u = Math.round(key / 9)
-    const w = W[u] ?? 0
-    const h = H[u] ?? 0
-    const steps = side.length - 1
-    if (steps > 0) side.sort((p, q) => p.order - q.order || p.toward - q.toward)
-    let i = 0
-    for (const e of side) {
-      const t = steps === 0 ? 0 : (i++ / steps - 0.5) * Math.min((e.dy !== 0 ? w : h) * 0.6, steps * 16)
-      e.x += e.dx !== 0 ? (e.dx * w) / 2 : t
-      e.y += e.dy !== 0 ? (e.dy * h) / 2 : t
-    }
-  }
-  return out
-}
-
-/** Writes a point, across and along the flow, as its x and y at `i` of `out`. */
-type Put = (out: Float64Array, i: number, across: number, along: number) => void
+/** The way out of each of a node's four sides, across the flow and along it. */
+const DX = [-1, 1, 0, 0]
+const DY = [0, 0, -1, 1]
 
 /**
- * A line's route through its dummies: from its first end's port, a cubic to each dummy on the way (crossing the dummy's
- * rank band straight down where the rank has one), into its last end's port; each cubic's handles leave and enter along
- * the sides' directions, half the gap long (at least 12 px). Last point first for a line drawn against the flow.
+ * Each line's two ends, the first at `k * 2` and the last after it: its node's side (`node * 4` and its place in `DX`,
+ * -1 for a line that has none) and its point there, across and along the flow. The ends on a side are spread along it by
+ * asked `Port` order, then toward where each line goes.
  */
-const through = (st: State, deep: Float64Array, k: number, [start, stop]: readonly [End, End], put: Put) => {
-  const first = st.first[k] ?? 0
-  const last = st.first[k + 1] ?? 0
-  const band = (d: number) => deep[st.rank[d] ?? 0] ?? 0
+const ends = (st: State) => {
+  const { first, from, g, H, n, to, W } = st
+  const { sign, tb } = P.dirTransform(g.direction)
+  const asked = P.portsOf(g)
+  const count = g.edges.length * 2
+  const side = new Int32Array(count).fill(-1)
+  const order = new Float64Array(count)
+  const toward = new Float64Array(count)
+  const end = (e: number, node: number, other: number, flow: number, which: "from" | "to") => {
+    const port = asked(g.edges[e >> 1]?.id ?? "", which)
+    let s = flow
+    if (port !== undefined) {
+      const [vx, vy] = P.sideVector(port.side, g.direction)
+      const across = tb ? vx : vy
+      s = across !== 0 ? (across + 1) / 2 : ((tb ? vy : vx) * sign + 5) / 2
+    }
+    side[e] = node * 4 + s
+    order[e] = port?.order ?? Infinity
+    toward[e] = v(s < 2 ? st.y : st.x, other)
+  }
+  for (const k of st.es) {
+    const lo = v(first, k)
+    const hi = v(first, k + 1)
+    const back = st.rev[k] === 1
+    end(k * 2, v(from, k), hi > lo ? lo : v(to, k), 3, back ? "to" : "from")
+    end(k * 2 + 1, v(to, k), hi > lo ? hi - 1 : v(from, k), 2, back ? "from" : "to")
+  }
+  const x = new Float64Array(count)
+  const y = new Float64Array(count)
+  const { start, to: on } = G.csr(n * 4, side, P.indices(count))
+  for (let s = 0; s < n * 4; s++) {
+    const lo = v(start, s)
+    const steps = v(start, s + 1) - lo - 1
+    const u = s >> 2
+    const dx = v(DX, s & 3)
+    const dy = v(DY, s & 3)
+    if (steps > 0) {
+      on.subarray(lo, lo + steps + 1).sort((p, q) => v(order, p) - v(order, q) || v(toward, p) - v(toward, q))
+    }
+    for (let i = 0; i <= steps; i++) {
+      const e = v(on, lo + i)
+      const t = steps === 0 ? 0 : (i / steps - 0.5) * Math.min(v(dy !== 0 ? W : H, u) * 0.6, steps * 16)
+      x[e] = v(st.x, u) + (dx !== 0 ? (dx * v(W, u)) / 2 : t)
+      y[e] = v(st.y, u) + (dy !== 0 ? (dy * v(H, u)) / 2 : t)
+    }
+  }
+  return { side, x, y }
+}
+
+/**
+ * A line's route through its dummies, across and along the flow: from its first end, a cubic to each dummy on the way
+ * (crossing the dummy's rank band straight down where the rank has one), into its last end; each cubic's handles leave
+ * and enter along the sides' directions, half the gap long (at least 12 px). Last point first for a line drawn against
+ * the flow.
+ */
+const through = (st: State, deep: Float64Array, at: ReturnType<typeof ends>, k: number) => {
+  const first = v(st.first, k)
+  const last = v(st.first, k + 1)
+  const band = (d: number) => d < last ? v(deep, v(st.rank, d)) : 0
   let length = 8
   for (let d = first; d < last; d++) length += band(d) > 0 ? 12 : 6
   const out = new Float64Array(length)
-  const back = st.rev[k] === 1
-  let i = 0
-  const point = (x: number, y: number) => {
-    put(out, back ? length - 2 - i : i, x, y)
-    i += 2
-  }
-  let { dx: ax, dy: ay, x: px, y: py } = start
-  point(px, py)
-  const to = (x: number, y: number, dx: number, dy: number, h: number) => {
+  const step = st.rev[k] === 1 ? -2 : 2
+  let i = step > 0 ? 0 : length - 2
+  let px = v(at.x, k * 2)
+  let py = v(at.y, k * 2)
+  let ax = v(DX, v(at.side, k * 2) & 3)
+  let ay = v(DY, v(at.side, k * 2) & 3)
+  const ex = v(DX, v(at.side, k * 2 + 1) & 3)
+  const ey = v(DY, v(at.side, k * 2 + 1) & 3)
+  out[i] = px
+  out[i + 1] = py
+  for (let d = first; d <= last; d++) {
+    const h = band(d)
+    const x = d < last ? v(st.x, d) : v(at.x, k * 2 + 1)
+    const y = d < last ? v(st.y, d) - h / 2 : v(at.y, k * 2 + 1)
+    const dx = d < last ? 0 : -ex
+    const dy = d < last ? 1 : -ey
     const r0 = Math.max(12, Math.abs(ay !== 0 ? y - py : x - px) / 2)
     const r1 = Math.max(12, Math.abs(dy !== 0 ? y - py : x - px) / 2)
-    point(px + ax * r0, py + ay * r0)
-    point(x - dx * r1, y - dy * r1)
-    for (let third = 0; third <= (h > 0 ? 3 : 0); third++) point(x, y + (third * h) / 3)
+    out[i += step] = px + ax * r0
+    out[i + 1] = py + ay * r0
+    out[i += step] = x - dx * r1
+    out[i + 1] = y - dy * r1
+    for (let third = 0; third <= (h > 0 ? 3 : 0); third++) {
+      out[i += step] = x
+      out[i + 1] = y + (third * h) / 3
+    }
     px = x
     py = y + h
     ax = dx
     ay = dy
   }
-  for (let d = first; d < last; d++) to(st.x[d] ?? 0, (st.y[d] ?? 0) - band(d) / 2, 0, 1, band(d))
-  to(stop.x, stop.y, -stop.dx, -stop.dy, 0)
   return out
 }
 
 /** The placement: positioned along the flow, lines routed, all turned for the direction. */
 export const finish = (st: State): Layout.Placed => {
-  const { es, g, index, n, x, y } = st
+  const { es, from, g, index, n, x, y } = st
   const { deep, low, right } = along(st)
   const { flip, tb } = P.dirTransform(g.direction)
   // A reversed flow turns about its far end; about zero when a part is pinned along it, a pin being in px from there.
-  const far = st.pinV.every(Number.isNaN) ? low : 0
+  const far = unset(st.pinV) ? low : 0
   const turn = (q: number): number => flip ? far - q : q
-  const put: Put = (out, i, across, along) => {
-    out[tb ? i : i + 1] = across
-    out[tb ? i + 1 : i] = turn(along)
+  /** Points across and along the flow made the page's, in place. */
+  const onPage = (points: Float64Array): Float64Array => {
+    for (let i = 0; i < points.length; i += 2) {
+      const across = v(points, i)
+      const down = turn(v(points, i + 1))
+      points[i] = tb ? across : down
+      points[i + 1] = tb ? down : across
+    }
+    return points
   }
   const at = ends(st)
   const routes = Array.map(g.edges, (e, k) => {
-    const pair = at[k]
-    if (pair !== undefined) return through(st, deep, k, pair, put)
+    if (v(from, k) >= 0) return onPage(through(st, deep, at, k))
     // A line from a node to itself; none for a line that lacks an end.
     const u = e.from === e.to ? index.get(e.from) : undefined
-    if (u === undefined) return P.NONE
-    const loop = P.loop([v(x, u), v(y, u), v(st.W, u), v(st.H, u)])
-    for (let i = 0; i < loop.length; i += 2) put(loop, i, v(loop, i), v(loop, i + 1))
-    return loop
+    return u === undefined ? P.NONE : onPage(P.loop([v(x, u), v(y, u), v(st.W, u), v(st.H, u)]))
   })
   const labels = new Float64Array(g.edges.length * 2).fill(NaN)
-  for (const k of es) if (v(st.labelAt, k) >= 0) put(labels, k * 2, v(x, v(st.labelAt, k)), v(y, v(st.labelAt, k)))
+  for (const k of es) {
+    const d = v(st.labelAt, k)
+    if (d >= 0) labels.set([v(x, d), v(y, d)], k * 2)
+  }
   const across = x.slice(0, n)
   const down = y.slice(0, n).map(turn)
   return {
@@ -142,6 +156,6 @@ export const finish = (st: State): Layout.Placed => {
     routes,
     groups: P.NONE,
     unmet: [],
-    labels
+    labels: onPage(labels)
   }
 }

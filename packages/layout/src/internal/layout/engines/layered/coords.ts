@@ -56,17 +56,22 @@ const place = (st: State, layer: ReadonlyArray<number>): void => {
 /** How hard a node pulls a neighbour: a line's own dummies hold it straight. */
 const pull = (n: number, u: number, o: number): number => (u >= n && o >= n ? 8 : u >= n || o >= n ? 2 : 1)
 
-/** One positioning pass over every rank, pulling each node toward its neighbours (mode 0 up, 1 down, 2 both). */
+/**
+ * One positioning pass over every rank, pulling each node toward its neighbours (mode 0 up, 1 down, 2 both). By index:
+ * iterators here are a sixth of what a layout of 20 nodes allocates in Node (bench: 0.91 MB with them, 0.75 without).
+ */
 const pass = (st: State, mode: number): number => {
   const { anchor, down, layers, n, pinU, up, want, weight, x } = st
   const sides = mode === 0 ? [up] : mode === 1 ? [down] : [up, down]
   let work = 0
   for (let step = 0; step < layers.length; step++) {
     const layer = layers[mode === 1 ? layers.length - 1 - step : step] ?? []
-    for (const u of layer) {
+    for (let j = 0; j < layer.length; j++) {
+      const u = v(layer, j)
       let sum = 0
       let all = 0
-      for (const { start, to } of sides) {
+      for (let side = 0; side < sides.length; side++) {
+        const { start, to } = sides[side] ?? up
         for (let i = start[u] ?? 0, end = start[u + 1] ?? 0; i < end; i++) {
           const o = to[i] ?? 0
           const w = pull(n, u, o)
@@ -189,9 +194,15 @@ export const alignAcross = (st: State): void => {
   }
 }
 
+/** Whether every number is NaN: no node is pinned there. */
+export const unset = (pins: Float64Array): boolean => {
+  for (let u = 0; u < pins.length; u++) if (!globalThis.Number.isNaN(pins[u])) return false
+  return true
+}
+
 /** With no pin across, moves everything so that the leftmost edge is at zero. */
 const shiftLeft = ({ N, pinU, W, x }: State): void => {
-  if (!pinU.every(globalThis.Number.isNaN)) return
+  if (!unset(pinU)) return
   let left = Infinity
   for (let u = 0; u < N; u++) left = Math.min(left, v(x, u) - v(W, u) / 2)
   for (let u = 0; u < N; u++) x[u] = v(x, u) - left
@@ -210,26 +221,31 @@ export const along = (st: State) => {
   const side = new Float64Array(N)
   for (const { s, t } of aligns(st, tb ? "y" : "x")) if (t.length > 1) { for (const u of t) side[u] = sign * s }
   const apart = half(st.g) ? st.s.rank / 2 : st.s.rank
-  const deep = Float64Array.from(layers, (layer) => Array.reduce(layer, 0, (h, u) => Math.max(h, v(H, u))))
+  const deep = new Float64Array(layers.length)
   let top = 0
   let ahead = 0
-  Array.forEach(layers, (layer, l) => {
-    for (const u of layer) {
+  for (let l = 0; l < layers.length; l++) {
+    const layer = layers[l] ?? []
+    for (let i = 0; i < layer.length; i++) {
+      const u = v(layer, i)
+      deep[l] = Math.max(v(deep, l), v(H, u))
       if (!globalThis.Number.isNaN(v(pinV, u))) top = Math.min(top, v(pinV, u) - v(H, u) / 2 - ahead)
     }
     if (layer.length > 0) ahead += v(deep, l) + apart
-  })
-  Array.forEach(layers, (layer, l) => {
-    if (layer.length === 0) return
+  }
+  for (let l = 0; l < layers.length; l++) {
+    const layer = layers[l] ?? []
+    if (layer.length === 0) continue
     const h = v(deep, l)
     let bottom = top + h
-    for (const u of layer) {
+    for (let i = 0; i < layer.length; i++) {
+      const u = v(layer, i)
       const held = v(pinV, u) - v(H, u) / 2 >= top - 0.5
       y[u] = held ? v(pinV, u) : top + h / 2 + v(side, u) * (h - v(H, u))
       if (held) bottom = Math.max(bottom, v(pinV, u) + v(H, u) / 2)
     }
     top = bottom + apart
-  })
+  }
   let right = 0
   let low = 0
   for (let u = 0; u < N; u++) {

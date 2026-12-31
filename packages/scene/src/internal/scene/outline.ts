@@ -83,9 +83,15 @@ export const textBox = (m: Scene.Text): Box => {
   return { ...box, y: box.y - (over[0] ?? 0), height: box.height + Number.sumAll(over) }
 }
 
-/** The box of a mark drawn as one: a rectangle, an image, a text or an icon. */
-const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
-  isBoxed(m) ? m : isText(m) ? textBox(m) : { ...m, width: m.size, height: m.size }
+/**
+ * The box of a mark drawn as one: a rectangle, an image, a text or an icon. A plain box, never the mark, whose fields
+ * differ from one to the next: what reads many boxes is several times slower when they are not alike.
+ */
+const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box => {
+  if (isText(m)) return textBox(m)
+  const { x, y } = m
+  return isBoxed(m) ? { x, y, width: m.width, height: m.height } : { x, y, width: m.size, height: m.size }
+}
 
 /** An ellipse's outline, clockwise from its right, a cubic per quarter. */
 const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<number> => {

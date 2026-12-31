@@ -62,18 +62,19 @@ export const boundsOf = (scene: Scene.Scene, names?: ReadonlyArray<string>, padd
   return inflate(union(held) ?? { x: 0, y: 0, width: 0, height: 0 }, padding)
 }
 
-/** How many boxes one a level up is drawn round. */
+/** How many boxes one a level up is drawn round, and how many are looked through one by one, with no level over them. */
 const FAN = 16
+const FEW = 64
 
 /** Past any drawing: the box of a mark whose own is not a number, so that no search misses it. */
 const FAR = 1e150
 const EVERYWHERE: Box = { x: -FAR, y: -FAR, width: 2 * FAR, height: 2 * FAR }
 
-/** The marks' boxes, the box round each run of `FAN` of them, round each run of those, and so on up to one. */
+/** The marks' boxes, the box round each run of `FAN` of them, round each run of those, and so on up to a few. */
 const runsOf = /*#__PURE__*/ memoize((drawn: Scene.Scene): ReadonlyArray<ReadonlyArray<Box>> => {
   let top: ReadonlyArray<Box> = Array.map(boxedIn(drawn).boxes, (b) => (finite(b) ? b : EVERYWHERE))
   const out = [top]
-  while (top.length > 1) {
+  while (top.length > FEW) {
     top = Array.map(Array.chunksOf(top, FAN), (run) => union(run) ?? EVERYWHERE)
     out.push(top)
   }
@@ -96,7 +97,7 @@ export const search = (scene: Scene.Scene, box: Box, before = Infinity): Readonl
       else walk(level - 1, i * FAN, (i + 1) * FAN)
     }
   }
-  walk(runs.length - 1, 0, 1)
+  walk(runs.length - 1, 0, Infinity)
   return out
 }
 

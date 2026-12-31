@@ -116,12 +116,28 @@ export interface Pen {
 /** The name of a mark that goes with another of its part's: `label#back`. */
 export const under = (name: string, what: string): string => (name === "" ? what : `${name}#${what}`)
 
-/** A mark's id (its part's key, then what it is of the part), its role, what it draws and what it says. */
-const named = (of: Of, name: string, plain: Scene.Role, { label, made, role = plain }: Options = {}) => {
-  const tags = Predicate.isString(of) ? { part: of } : of
-  const own = tags?.id ?? tags?.part
-  const id = own === undefined ? name : name === "" ? own : `${own}#${name}`
-  return { ...tags, ...(label === undefined ? {} : { label }), ...(made === undefined ? {} : { made }), role, id }
+/**
+ * A mark: its kind, what it draws, what it says and is made of, its role, its id (its part's key, then what it is of the
+ * part) and its kind's own fields. Every mark of every drawing is made here, in two objects and not one a field: a
+ * literal that starts with a spread is copied whole (bench: 298 ns a mark in Node with a spread a field, 116 so).
+ */
+const marked = <Tag extends Scene.Mark["_tag"], Own>(
+  _tag: Tag,
+  of: Of,
+  name: string,
+  plain: Scene.Role,
+  own: Own,
+  { label, made, role = plain }: Options = {}
+) => {
+  const mark: Exclude<Of, string | undefined> & { _tag: Tag; label?: string; made?: Scene.Made } =
+    Predicate.isString(of)
+      ? { _tag, part: of }
+      : { _tag, ...of }
+  const key = mark.id ?? mark.part
+  const id = key === undefined ? name : name === "" ? key : `${key}#${name}`
+  if (label !== undefined) mark.label = label
+  if (made !== undefined) mark.made = made
+  return { ...mark, role, id, ...own }
 }
 
 /** What some options say, those left undefined not among them, so what is drawn equals the same drawn without. */
@@ -178,21 +194,23 @@ export const make = (names = ""): Pen => {
       )
     const path: Pen["path"] = (of, name, shape, paint, o) =>
       "contours" in shape
-        ? put({ _tag: "Path", ...named(of, name, "edge", o), outline: shape, paint })
+        ? put(marked("Path", of, name, "edge", { outline: shape, paint }, o))
         : paths(of, name, [shape], paint, o)
     const rect: Pen["rect"] = (of, name, [x, y, width, height], paint, o) => {
       const { radius = 0 } = o ?? {}
-      const base = { ...named(of, name, "node", o), ...(paint && { paint }) }
-      if (Predicate.isNumber(radius)) return put({ _tag: "Rect", ...base, x, y, width, height, radius })
+      const painted = paint && { paint }
+      if (Predicate.isNumber(radius)) {
+        return put(marked("Rect", of, name, "node", { ...painted, x, y, width, height, radius }, o))
+      }
       const points = Geometry.boxOutline(x, y, width, height, radius)
-      put({ _tag: "Path", ...base, outline: Scene.cubicOutline([{ points, closed: true }]) })
+      put(marked("Path", of, name, "node", { ...painted, outline: Scene.cubicOutline([{ points, closed: true }]) }, o))
     }
     return {
       rect,
       paths,
       path,
       circle: (of, name, [cx, cy, rx, ry = rx], paint, o) =>
-        put({ _tag: "Ellipse", ...named(of, name, "node", o), cx, cy, rx, ry, paint }),
+        put(marked("Ellipse", of, name, "node", { cx, cy, rx, ry, paint }, o)),
       text: (of, name, { box, fill, font }, [x, top], { anchor = "start", halo = false, on, paint, ...o } = {}) => {
         const { ascent, lines, pieces, widths } = box
         if (lines.length === 0) return
@@ -204,16 +222,11 @@ export const make = (names = ""): Pen => {
           rect(of, under(name, "back"), back, ink, { role: "label", radius: 3 })
         }
         const set = { x, y: top + ascent, lines, widths, ...(pieces && { pieces }), font, anchor }
-        put({
-          _tag: "Text",
-          ...named(of, name, "label", o),
-          ...set,
-          ...(on === undefined ? {} : { on }),
-          paint: { fill, ...paint }
-        })
+        const own = { ...set, ...(on !== undefined && { on }), paint: { fill, ...paint } }
+        put(marked("Text", of, name, "label", own, o))
       },
       image: (of, name, [x, y, width, height], picture) =>
-        put({ _tag: "Image", ...named(of, name, "node"), x, y, width, height, ...given(picture) }),
+        put(marked("Image", of, name, "node", { x, y, width, height, ...given(picture) })),
       group: (group = {}) => within({ group: given(group), parent: inside }),
       fill: (def) => {
         const name = `${names}paint-${fills.length}`

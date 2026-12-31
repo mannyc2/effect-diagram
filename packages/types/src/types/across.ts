@@ -27,7 +27,7 @@ const UNKNOWN: Fit.Need = { width: 0, smallestText: 0 }
 
 /**
  * `Sheet.wideNarrow`, the wide form asking `across` before it is drawn. Nothing is said, and so it is drawn, where the
- * author's rules may widen or move what it places, and within a pixel of its room, where rounding decides.
+ * author's rules may widen or move what it places, within a pixel of its room, where rounding decides, and of no number.
  */
 export const wideNarrow = <M>(
   across: (model: M, attempt: Diagram.DrawAttempt) => Across
@@ -36,7 +36,7 @@ export const wideNarrow = <M>(
     const { settings: { direction, rules = [] }, width: room = Infinity } = attempt
     if (rules.length > 0 || direction === "TB") return UNKNOWN
     const { sizes, width } = across(model, attempt)
-    if (width <= room + 1) return UNKNOWN
+    if (!(width > room + 1)) return UNKNOWN
     // Rounded up as the sheet rounds its scene.
     return {
       width: Math.ceil(width - 1e-6),

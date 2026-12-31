@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/grammar",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Line grammars in Effect: each line described once, as it looks, is read and written by that description, with blocks, sections, trees and problems that point at the text.",
   "license": "MIT",
   "repository": {

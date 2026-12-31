@@ -128,8 +128,9 @@ const cut = (text: string) => {
     Result.match(blockOf(name, yaml, span), { onFailure: (p) => problems.push(p), onSuccess: (b) => blocks.push(b) })
   const fences = fencesOf(lines)
   if (fences) {
-    const yaml = Array.join(lines.slice(fences[0] + 1, fences[1]), "\n")
-    add(FRONT, yaml, take(...fences)[1])
+    const [said, span] = take(...fences)
+    // The last line is looked for where a line starts, not at every letter.
+    add(FRONT, String.replace(said, /^.*\n?|\n?(?<=[\n\r\u2028\u2029]).*$/g, ""), span)
   }
   const directed = String.includes(text, "%%{")
   for (let i = 0; directed && i < lines.length; i++) {

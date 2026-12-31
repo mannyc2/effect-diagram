@@ -275,8 +275,8 @@ const strokeDef = (def: Element, m: Scene.Mark, width: number): Element => {
 }
 
 /**
- * A shape's attributes, and with them those of its line, its fade, its map and its face. Most marks have few: each one
- * named and unset would be passed over again for every mark written.
+ * A shape's attributes, and with them those of its line, its fade, its map and its face. Most marks have few, so each is
+ * set only where it is there; but the style always, as a board's view adds the colours to it, in its place.
  */
 const withLine = (
   d: Drawing,
@@ -286,7 +286,6 @@ const withLine = (
   width: number | undefined
 ): Element["attrs"] => {
   const all: Record<string, string | number | undefined> = { ...attrs }
-  const face = faceOf(d, m)
   if (width !== undefined) all["stroke-width"] = width
   if (p.dash !== undefined && p.dash.length > 0) all["stroke-dasharray"] = Array.join(Array.map(p.dash, num), " ")
   if (p.dashOffset !== undefined) all["stroke-dashoffset"] = p.dashOffset
@@ -294,7 +293,7 @@ const withLine = (
   if (p.strokeScaling === "fixed") all["vector-effect"] = "non-scaling-stroke"
   if (p.opacity !== undefined) all["opacity"] = p.opacity
   if (m.transform !== undefined) all["transform"] = matrix(m.transform)
-  if (face !== undefined) all["style"] = face
+  all["style"] = faceOf(d, m)
   return all
 }
 

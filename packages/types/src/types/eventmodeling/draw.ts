@@ -15,6 +15,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
+import * as Across from "../across.ts"
 import type { EventModeling, Frame, Kind, Specification } from "./model.ts"
 
 /** A kind's group of lanes, what it is called, and its stripe's colour. */
@@ -73,7 +74,9 @@ const indexOf = <A>(all: ReadonlyArray<A>, is: (a: A, i: number) => boolean) =>
   Option.getOrElse(Array.findFirstIndex(all, is), () => -1)
 
 /** What the frames are drawn from: the sheet, the lanes top down, and each frame's key and lane. */
-const boardOf = (s: S.Sheet, model: EventModeling, narrow: boolean) => {
+const boardOf = (model: EventModeling, attempt: Diagram.DrawAttempt) => {
+  const s = S.sheet("eventmodeling", model, attempt, { honors: ["Order", "Size", "Gap"], collections })
+  const narrow = attempt.settings.direction === "TB"
   const lanes = lanesOf(model)
   const keys = Part.keysOf(model.frames, collections[0])
   const laneOf = Array.map(model.frames, (f) => lanes.indexOf(lane(f).name))
@@ -145,6 +148,12 @@ const cardsOf = ({ keys, model, narrow, omit, s }: Board, width: number) => {
 }
 type Cards = ReturnType<typeof cardsOf>
 
+/** The lanes' names, and how wide the box they are in is. */
+const namesOf = ({ lanes, s }: Board, width: number) => {
+  const names = Array.map(lanes, (l) => s.words(l, "caption", { weight: 600, width, fill: "text2" }))
+  return [names, Array.reduce(names, 0, (most, n) => Math.max(most, n.width)) + 6 * s.g] as const
+}
+
 const after = (on: string) => ({ on, side: "after" as const })
 
 /** Narrow: the lanes' names in a box of a size, then a card to a row, its notes with it. */
@@ -210,18 +219,16 @@ const wayOf = ({ laneOf, narrow, s }: Board, [a, b]: Arrow, A = NONE, B = NONE, 
 }
 
 export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
-  const s = S.sheet("eventmodeling", model, attempt, { honors: ["Order", "Size", "Gap"], collections })
+  const board = boardOf(model, attempt)
+  const { keys, laneOf, lanes, narrow, s } = board
   const { g } = s
-  const board = boardOf(s, model, attempt.settings.direction === "TB")
-  const { keys, laneOf, lanes, narrow } = board
   const arrows = arrowsOf(board)
   const far = Array.filter(arrows, ([a, b]) => b - a > 1)
   const rails = D.packLanes1D(far, 1)
   const left = narrow && rails.count > 0 ? (rails.count + 1) * 2 * g : 0
   const { step, width } = widthOf(board, left)
   const cards = cardsOf(board, width)
-  const names = Array.map(lanes, (l) => s.words(l, "caption", { weight: 600, width, fill: "text2" }))
-  const lw = Array.reduce(names, 0, (most, n) => Math.max(most, n.width)) + 6 * g
+  const [names, lw] = namesOf(board, width)
   // Narrow, where each name starts under the ones before it, and last where they all end.
   const tops = Array.scan(names, 0, (y, n) => y + n.height)
   const at = narrow ? placeList(board, cards, [lw, Array.lastNonEmpty(tops)]) : placeLanes(board, cards, names, lw)
@@ -244,11 +251,29 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
   return s.done()
 }
 
+/** The lanes' names and the cards side by side, measured and not placed, or the title over them. */
+const across = (model: EventModeling, attempt: Diagram.DrawAttempt): Across.Across => {
+  const board = boardOf(model, attempt)
+  const { s } = board
+  const { width } = widthOf(board, 0)
+  const cards = cardsOf(board, width)
+  const [, names] = namesOf(board, width)
+  const lanes = cards.length === 0 ? 0 : names + Number.sumAll(Array.map(cards, (c) => c.w + 4 * s.g)) + 2 * s.g
+  return {
+    width: Math.max(lanes, s.titled) + s.frame[0],
+    sizes: [
+      ...Across.sizeOf([model.title], (t) => s.words(t || undefined, "title", { width: s.room })),
+      ...Across.sizeOf(model.frames, (f) => s.words(split(f.entity).name, "label", { width })),
+      ...(cards.length === 0 ? [] : [s.m.type.caption.size])
+    ]
+  }
+}
+
 export const drawable: Diagram.Drawable<EventModeling> = {
   name: "eventmodeling",
   describe,
   drawing,
-  forms: /*#__PURE__*/ S.wideNarrow(),
+  forms: /*#__PURE__*/ Across.wideNarrow(across),
   engines: [],
   collections
 }

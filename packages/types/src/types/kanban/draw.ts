@@ -12,6 +12,7 @@ import type * as Track from "@effect-diagram/layout/Track"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
+import * as Across from "../across.ts"
 import type { Card, Kanban } from "./model.ts"
 import { placesIn } from "./places.ts"
 
@@ -40,20 +41,24 @@ const boardOf = (model: Kanban, attempt: Diagram.DrawAttempt) => {
 }
 type Board = ReturnType<typeof boardOf>
 
+/** A card's ticket, assignee and priority on one line, or each on its own: a name is not broken at a dot. */
+const metaOf = ({ s, width }: Board, { assigned, priority, ticket }: Card) => {
+  const about = Array.filter([ticket ?? "", assigned ?? "", priority ?? ""], String.isNonEmpty)
+  const one = s.words(Array.join(about, " · ") || undefined, "caption", { fill: "text2" })
+  return one.width <= width ? one : s.words(Array.join(about, " ·\n"), "caption", { width, fill: "text2" })
+}
+
 /** A card, measured: its words, then what else is known of it. */
-const cardOf = ({ s, width }: Board, part: string, card: Card) => {
-  const { assigned = "", name, priority = "", ticket = "" } = card
+const cardOf = (b: Board, part: string, card: Card) => {
+  const { s, width } = b
+  const { name, priority = "" } = card
   const words = s.words(name, "body", { width })
   if (inked(Array.join(words.box.lines, "")) > inked(name)) {
     const message = `a word of ${name} is broken with a hyphen to fit ${Math.round(width)} px`
     s.say("wrapped", Part.pointer([...String.split(part, "/"), "name"]), message)
   }
-  // The ticket, the assignee and the priority on one line, or each on its own: a name is not broken at a dot.
-  const about = Array.filter([ticket, assigned, priority], String.isNonEmpty)
-  const one = s.words(Array.join(about, " · ") || undefined, "caption", { fill: "text2" })
-  const meta = one.width <= width ? one : s.words(Array.join(about, " ·\n"), "caption", { width, fill: "text2" })
   const stripe = /high/i.test(priority) ? "danger" : /low/i.test(priority) ? "accentLine" : undefined
-  return { part, stripe, ...s.card([["", words], ["meta", meta]]) }
+  return { part, stripe, ...s.card([["", words], ["meta", metaOf(b, card)]]) }
 }
 
 /** The columns with their cards, measured; a column's height is its cards', each with the room under it. */
@@ -123,11 +128,29 @@ export const drawing: Diagram.Drawing<Kanban> = (model, attempt) => {
   return s.done({ plot: [0, 0, right + 2 * s.g, bottom + 2 * s.g] })
 }
 
+/** The columns side by side, or the title over them: no card is measured but for the sizes it is set in. */
+const across = (model: Kanban, attempt: Diagram.DrawAttempt): Across.Across => {
+  const b = boardOf(model, attempt)
+  const { s, wide, width } = b
+  const lanes = Array.dedupe(Array.map(model.columns, (c) => c.id))
+  const cards = Array.filter(model.cards, (c) => lanes.includes(c.column))
+  // The first lane reaches a grid step into the margin, or past it.
+  const past = Math.max(0, s.g - s.frame[0] / 2)
+  return {
+    width: Math.max(lanes.length * (wide + 3 * s.g) - s.g + past, 2 * s.g, s.titled) + s.frame[0],
+    sizes: [
+      ...Across.sizeOf([model.title], (t) => s.words(t || undefined, "title", { width: s.room })),
+      ...Across.sizeOf([...model.columns, ...cards], (c) => s.words(c.name, "body", { width })),
+      ...Across.sizeOf(cards, (c) => metaOf(b, c))
+    ]
+  }
+}
+
 export const drawable: Diagram.Drawable<Kanban> = {
   name: "kanban",
   describe,
   drawing,
-  forms: /*#__PURE__*/ S.wideNarrow(),
+  forms: /*#__PURE__*/ Across.wideNarrow(across),
   engines: [],
   collections
 }

@@ -7,7 +7,15 @@ import * as Data from "effect/Data"
 import * as Predicate from "effect/Predicate"
 import type { ClipShape, EffectDef, FillDef, Icon, Image, Mark, Text } from "./sceneTypes.ts"
 
-const { $is: isMark, $match: markMatch } = /*#__PURE__*/ Data.taggedEnum<Mark>()
+const { $match: markMatch } = /*#__PURE__*/ Data.taggedEnum<Mark>()
+
+/** Whether a value can be asked for its tag: any can that is there. */
+const isThere = (u: unknown): u is { readonly _tag?: unknown } => u !== undefined && u !== null
+
+/** A guard of one kind of mark, by its tag. */
+// pattern-exception: PAT-04 — asked of every mark at each step of a draw and a write (bench: drawing the 33 types' fixtures through $is, 1.017x on Bun and 1.028x on Node; the fence in .oxlintrc.json)
+const isMark = <Tag extends Mark["_tag"]>(tag: Tag) => (u: unknown): u is Extract<Mark, { readonly _tag: Tag }> =>
+  isThere(u) && u._tag === tag
 
 /** A mark's matcher: one case per kind. Hoisted with module-level cases, it is one call that allocates nothing. */
 export const matchMark: Data.TaggedEnum.Constructor<Mark>["$match"] = markMatch

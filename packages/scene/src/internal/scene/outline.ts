@@ -13,7 +13,7 @@ import { bernstein, boxOutline, closeExplicitly, evalAt, KAPPA, lineTo, segments
 import { rayRings } from "../geometry/ray.ts"
 import { deg, type Vec } from "../geometry/vec.ts"
 import { isBoxed, isEllipse, isPath, isText, matchClip } from "./guards.ts"
-import { drawnBy, leading, numbersOf, overLeading } from "./kinds.ts"
+import { leading, overLeading } from "./kinds.ts"
 import type * as Scene from "./sceneTypes.ts"
 
 export { applyXY as apply, ID, times } from "../geometry/affine.ts"
@@ -83,9 +83,15 @@ export const textBox = (m: Scene.Text): Box => {
   return { ...box, y: box.y - (over[0] ?? 0), height: box.height + Number.sumAll(over) }
 }
 
-/** The box of a mark drawn as one: a rectangle, an image, a text or an icon. */
-const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
-  isBoxed(m) ? m : isText(m) ? textBox(m) : { ...m, width: m.size, height: m.size }
+/**
+ * The box of a mark drawn as one: a rectangle, an image, a text or an icon. A plain box, never the mark, whose fields
+ * differ from one to the next: what reads many boxes is several times slower when they are not alike.
+ */
+const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box => {
+  if (isText(m)) return textBox(m)
+  const { x, y } = m
+  return isBoxed(m) ? { x, y, width: m.width, height: m.height } : { x, y, width: m.size, height: m.size }
+}
 
 /** An ellipse's outline, clockwise from its right, a cubic per quarter. */
 const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<number> => {
@@ -526,12 +532,12 @@ const poseMoved = <A extends { readonly pose?: Scene.Pose | undefined }>(posed: 
  */
 export const move = (m: Mark, dx: number, dy: number): Mark => {
   const by = translation(dx, dy)
-  return poseMoved(
-    m.transform === undefined && m.clip === undefined
-      ? drawnBy(m, { places: Array.map(numbersOf(m).places, (p) => mapFlat(by, p)) })
-      : { ...m, transform: times(by, m.transform ?? ID) },
-    by
-  )
+  if (m.transform !== undefined || m.clip !== undefined) {
+    return poseMoved({ ...m, transform: times(by, m.transform ?? ID) }, by)
+  }
+  if (isPath(m)) return poseMoved({ ...m, outline: mapped(m.outline, by) }, by)
+  const { x, y } = isEllipse(m) ? applyXY(by, m.cx, m.cy) : applyXY(by, m.x, m.y)
+  return poseMoved(isEllipse(m) ? { ...m, cx: x, cy: y } : { ...m, x, y }, by)
 }
 
 /** A group moved by dx, dy with all it holds: its marks, its clip and the groups in it, all in its own coordinates. */

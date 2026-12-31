@@ -47,8 +47,9 @@ export interface FontStyle {
 /** The font at a step of the look's type scale, as a style sets it: its step, weight and face; every kit's. */
 export const fontOf = (m: Look.Metrics, step: Step, s: FontStyle = {}): Text.Font => {
   const t = m.type[s.size ?? step]
-  const font: Text.Font = { ...(s.font === "mono" ? m.mono : m.font), size: t.size, lineHeight: t.line / t.size }
-  return { ...font, weight: s.weight ?? t.weight, ...(s.italic === true ? { style: "italic" as const } : {}) }
+  const face = s.font === "mono" ? m.mono : m.font
+  const font = { ...face, size: t.size, lineHeight: t.line / t.size, weight: s.weight ?? t.weight }
+  return s.italic === true ? { ...font, style: "italic" } : font
 }
 
 /** Resolves a look rule's `strokeWidth` token or literal number against `m.stroke`, falling back to `fallback`. */

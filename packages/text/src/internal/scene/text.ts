@@ -255,7 +255,16 @@ const copyOf = (run: Text.Run, textWidth: TextWidth, tableOf: (family: string) =
   const { font, text: said } = run
   if (typeof said === "string" && font.fallback === undefined) {
     const text = breaks(said)
-    return { text, plain: true, along: (from, to, tail = "") => textWidth(font, text.slice(from, to) + tail) }
+    // Most are one line, asked for to see whether it fits and again as it is boxed.
+    let all: number | undefined
+    return {
+      text,
+      plain: true,
+      along: (from, to, tail = "") =>
+        from === 0 && to === text.length && tail === ""
+          ? (all ??= textWidth(font, text))
+          : textWidth(font, text.slice(from, to) + tail)
+    }
   }
   const stretches = stretchesOf(run, tableOf)
   return {
@@ -507,11 +516,12 @@ const linesOf = (c: Copy, run: Text.Run): readonly [lines: ReadonlyArray<Line>, 
   const out: Array<Line> = []
   let from = 0
   let to = 0
-  for (const paragraph of c.text.split("\n")) {
+  for (const paragraph of c.text.includes("\n") ? c.text.split("\n") : [c.text]) {
     if (out.length >= most) break
     to = from + paragraph.length
     const fits = max === Infinity || c.along(from, to) <= max + SLACK
-    out.push(...(fits ? [{ from, to, tail: "" }] : broken(c, run, from, to, max, most - out.length)))
+    if (fits) out.push({ from, to, tail: "" })
+    else out.push(...broken(c, run, from, to, max, most - out.length))
     from = to + 1
   }
   if (out.length <= most && to === c.text.length) {
@@ -551,6 +561,28 @@ const reachOf = (font: Text.Font): Reach => {
   return [half + middle, half - middle]
 }
 
+/** What a text of more than one font adds to its box: its pieces, and how much farther its lines reach for them. */
+interface Pieced {
+  /** Over the first line. */
+  readonly over: number
+  readonly height: number
+  readonly own: Pick<Text.Box, "pieces">
+}
+const PLAIN: Pieced = { over: 0, height: 0, own: {} }
+
+const pieced = (run: Text.Run, pieces: ReadonlyArray<ReadonlyArray<Text.Piece>>): Pieced => {
+  const [above, below] = reachOf(run.font)
+  /** How much farther than the label's own words each line reaches, for what is set larger in it. */
+  const more = Array.map(pieces, (own) =>
+    Array.reduce(own, LEVEL, ([over, under], { font }): Reach => {
+      const [a, b] = reachOf({ ...run.font, ...font })
+      return [Math.max(over, a - above), Math.max(under, b - below)]
+    }))
+  const oneWay = Predicate.isString(run.text) &&
+    Array.every(pieces, (own) => Array.every(own, ({ font }) => font === undefined))
+  return { over: more[0]?.[0] ?? 0, height: Number.sumAll(Array.flatten(more)), own: oneWay ? {} : { pieces } }
+}
+
 /** A `Measure` from a width function: wraps, cuts to `maxLines` with an ellipsis, and boxes the lines. */
 const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Table): Text.Measure => (run) => {
   const c = copyOf(run, textWidth, tableOf)
@@ -565,23 +597,15 @@ const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Tab
     pieces.push(own)
     return c.along(from, to, tail, (piece) => void own.push(piece))
   })
-  const [above, below] = reachOf(run.font)
-  /** How much farther than the label's own words each line reaches, for what is set larger in it. */
-  const more = Array.map(pieces, (own) =>
-    Array.reduce(own, LEVEL, ([over, under], { font }): Reach => {
-      const [a, b] = reachOf({ ...run.font, ...font })
-      return [Math.max(over, a - above), Math.max(under, b - below)]
-    }))
-  const oneWay = Predicate.isString(run.text) &&
-    Array.every(pieces, (own) => Array.every(own, ({ font }) => font === undefined))
+  const { height, over, own } = c.plain ? PLAIN : pieced(run, pieces)
   const content = ((t.ascent - t.descent) * size) / t.unitsPerEm
   return {
     width: Math.max(0, Number.ReducerMax.combineAll(widths)),
-    height: lines.length * lh + Number.sumAll(Array.flatten(more)),
-    ascent: (lh - content) / 2 + (t.ascent * size) / t.unitsPerEm + (more[0]?.[0] ?? 0),
+    height: lines.length * lh + height,
+    ascent: (lh - content) / 2 + (t.ascent * size) / t.unitsPerEm + over,
     lines: Array.map(lines, (line) => said(c, line)),
     widths,
-    ...(oneWay ? {} : { pieces }),
+    ...own,
     truncated
   }
 }
@@ -591,7 +615,14 @@ const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Tab
  * name, with a monospaced face's.
  */
 export const fromTables = (tables: ReadonlyMap<string, Text.Table>): Text.Measure => {
-  const tableOf = (family: string) => tables.get(family) ?? standIn(family)
+  // The last family that came with no table, told by its name once: a drawing's labels are of one or two.
+  let last = { family: "", table: builtin }
+  const tableOf = (family: string) => {
+    const table = tables.get(family)
+    if (table !== undefined) return table
+    if (last.family !== family) last = { family, table: standIn(family) }
+    return last.table
+  }
   return measureWith((font, text) => widthOf(tableOf(font.family), text, font), tableOf)
 }
 

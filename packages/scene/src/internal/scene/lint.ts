@@ -138,7 +138,7 @@ const overlapsIn = (authored: Scene.Scene) => {
   for (const [i, m] of marks.entries()) {
     const b = boxes[i]
     if (!isText(m) || b === undefined || !finite(b)) continue
-    const behind = Array.filter(search(authored, b), (j) => j < i)
+    const behind = search(authored, b, i)
     pairs += behind.length
     for (const j of behind) {
       const o = marks[j]

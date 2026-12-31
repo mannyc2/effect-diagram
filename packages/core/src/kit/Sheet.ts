@@ -125,8 +125,9 @@ const answered = (
 ) => {
   const rules = Layout.asked(given)
   const { engines = [], honors = [], names = [] } = own
+  // Only a rule names a part, and most drawings have none.
   const parts = Array.flatMap(
-    own.collections,
+    rules.length === 0 ? [] : own.collections,
     (c) => Array.map(Part.keyed(model, c), ([id, e]) => [c.key, id, e, Part.key({ collection: c.key, id })] as const)
   )
   const known = new Set([type, "title", ...names, ...Array.map(parts, (p) => p[3])])
@@ -442,8 +443,8 @@ export const sheet = <M extends { readonly title?: string }>(
         const [dx, dy] = answers.nudge("title")
         head.text(undefined, "title", title, [margin + dx, margin + dy], { role: "title" })
         const { fills, groups, marks } = laid()
-        const drawn = boxOf(Array.filter(marks, counts), groups)
         const all = boxOf(marks, groups)
+        const drawn = Array.every(marks, counts) ? all : boxOf(Array.filter(marks, counts), groups)
         const across = least > 0 ? [0, least] as const : [drawn.x, drawn.width] as const
         const [px, py, pw, ph] = o.plot ?? [across[0], drawn.y, across[1], drawn.height]
         const x = Math.min(px, all.x + margin)

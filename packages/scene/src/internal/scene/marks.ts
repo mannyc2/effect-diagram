@@ -62,35 +62,42 @@ export const boundsOf = (scene: Scene.Scene, names?: ReadonlyArray<string>, padd
   return inflate(union(held) ?? { x: 0, y: 0, width: 0, height: 0 }, padding)
 }
 
-/** How many boxes one a level up is drawn round. */
+/** How many boxes one a level up is drawn round, and how many are looked through one by one, with no level over them. */
 const FAN = 16
+const FEW = 64
 
 /** Past any drawing: the box of a mark whose own is not a number, so that no search misses it. */
 const FAR = 1e150
 const EVERYWHERE: Box = { x: -FAR, y: -FAR, width: 2 * FAR, height: 2 * FAR }
 
-/** The marks' boxes, the box round each run of `FAN` of them, round each run of those, and so on up to one. */
+/** The marks' boxes, the box round each run of `FAN` of them, round each run of those, and so on up to a few. */
 const runsOf = /*#__PURE__*/ memoize((drawn: Scene.Scene): ReadonlyArray<ReadonlyArray<Box>> => {
   let top: ReadonlyArray<Box> = Array.map(boxedIn(drawn).boxes, (b) => (finite(b) ? b : EVERYWHERE))
   const out = [top]
-  while (top.length > 1) {
+  while (top.length > FEW) {
     top = Array.map(Array.chunksOf(top, FAN), (run) => union(run) ?? EVERYWHERE)
     out.push(top)
   }
   return out
 })
 
-/** The marks whose boxes meet a box, edges touching too, in the scene's order, with those whose own are not numbers. */
-export const search = (scene: Scene.Scene, box: Box): ReadonlyArray<number> => {
+/**
+ * The marks whose boxes meet a box, edges touching too, in the scene's order, with those whose own are not numbers: all
+ * of them, or those behind the mark at `before`.
+ */
+export const search = (scene: Scene.Scene, box: Box, before = Infinity): ReadonlyArray<number> => {
   const runs = runsOf(placed(scene))
   const out: Array<number> = []
-  const walk = (level: number, i: number): void => {
-    const run = runs[level]?.[i]
-    if (run === undefined || !overlaps(run, box, -1e-9)) return
-    if (level === 0) out.push(i)
-    else for (let k = i * FAN; k < (i + 1) * FAN; k++) walk(level - 1, k)
+  const walk = (level: number, from: number, to: number): void => {
+    const run = runs[level] ?? []
+    const end = Math.min(to, run.length, level === 0 ? before : to)
+    for (let i = from; i < end; i++) {
+      if (!overlaps(run[i] ?? EVERYWHERE, box, -1e-9)) continue
+      if (level === 0) out.push(i)
+      else walk(level - 1, i * FAN, (i + 1) * FAN)
+    }
   }
-  walk(runs.length - 1, 0)
+  walk(runs.length - 1, 0, Infinity)
   return out
 }
 

@@ -163,7 +163,8 @@ export type Drag = (graph: Graph, part: Part) => DragSubject
 
 /**
  * 9. heap: three workloads a page repeats, each made fresh (setup untimed) and run `warm` + `times` times by the
- * runner between two readings of the heap after a full collection (bench/heap.ts's method; Bun only).
+ * runner between two readings of the heap after a full collection (bench/heap.ts's method; Bun only). With
+ * `littleDrags`, the runner also counts what a thousand more drags keep, in cells of data (lib/runner/heap.ts).
  */
 export interface HeapWork {
   /** "a thousand diagrams read and drawn on a board": the flow made anew, drawn before the board has a room, then checked and drawn fitted to a room. */
@@ -175,6 +176,8 @@ export interface HeapWork {
    * its drop kept. A drag whose renders run on the event loop returns a promise, and the runner waits for it.
    */
   readonly drags: () => (index: number) => void | Promise<void>
+  /** The same drags on three nodes: what runs between the readings of what drags keep. */
+  readonly littleDrags?: () => (index: number) => void | Promise<void>
 }
 
 export type Heap = (fixture: HeapFixture) => HeapWork

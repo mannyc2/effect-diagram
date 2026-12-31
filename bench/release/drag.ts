@@ -19,12 +19,18 @@ const SIZES = [100, 500] as const
 const failedOf = (runs: ReadonlyArray<Ran>): string | undefined =>
   Option.getOrUndefined(Option.map(Array.findFirst(runs, (r) => r.code !== 0), (r) => `${r.cmd} exited ${r.code}`))
 
-/** The heap rows of the 100-node run: a hundred drags held, and the rows no probe measures on the rewrite. */
+/**
+ * The heap rows of the 100-node run: the data a thousand drags keep, the kB a first hundred add (nearly all of it code
+ * the engine compiles once, so it has no limit), and the rows no probe measures on the rewrite.
+ */
 const heapRows = (B: any, M: any): Array<Row> => {
   const heap = (key: string) => first(M?.heap?.rows, (x) => x.key === key)
   return [
-    judge("heap: a hundred drags, kB held (first pass)", heap("drags")?.moreKB, "kB", B.heap.kB.drags, {
+    judge("heap: a thousand drags, cells of data kept", M?.heap?.kept?.moreCells, "cells", B.heap.cells.drags, {
       kind: kindOf(B.heap.kinds?.drags)
+    }),
+    judge("heap: a hundred drags, kB held (first pass)", heap("drags")?.moreKB, "kB", undefined, {
+      note: "compiled code, nearly all of it"
     }),
     ...Array.map(["diagrams", "measures"], (key) =>
       unheld(
@@ -33,7 +39,7 @@ const heapRows = (B: any, M: any): Array<Row> => {
         B.heap.kB[key],
         "no probe measures it on the rewrite: the drag probe runs drags only, and probes/rewrite.ts reports heap unsupported"
       )),
-    ...Array.map(["diagrams", "measures", "drags"], (key) =>
+    ...Array.map(["diagrams", "measures"], (key) =>
       unheld(
         `heap: ${key}, kB held (steady, second pass)`,
         "kB",

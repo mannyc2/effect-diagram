@@ -142,7 +142,7 @@ export class MinHeap {
 /** A topological order of `fwd` (Kahn's), the least `priority` first among those free; what a cycle holds comes last. */
 export const topoSort = (n: number, fwd: Csr, priority: (u: number) => number = (u) => u): Array<number> => {
   const into = new Int32Array(n)
-  for (const t of fwd.to) into[t] = (into[t] ?? 0) + 1
+  for (let j = 0; j < fwd.to.length; j++) into[fwd.to[j] ?? 0] = (into[fwd.to[j] ?? 0] ?? 0) + 1
   const out: Array<number> = []
   const heap = new MinHeap()
   for (let u = 0; u < n; u++) if (into[u] === 0) heap.push(priority(u), u)

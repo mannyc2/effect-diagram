@@ -14,8 +14,8 @@ export const half = (g: Layout.Graph): boolean => Array.some(g.edges, (e) => (e.
 
 /** What must come before what along the flow, and how far; and the sets of nodes to be in one rank. */
 const rankGraph = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.Dag, unit: number, tb: boolean) => {
-  const from = [...dag.from]
-  const to = [...dag.to]
+  const from = Array.map(g.edges, (_, k) => v(dag.from, k))
+  const to = Array.map(g.edges, (_, k) => v(dag.to, k))
   const len = Array.map(g.edges, (e) => unit * Math.max(1, e.minlen ?? 1))
   const same: Array<ReadonlyArray<number>> = []
   for (const r of g.rules) {
@@ -114,21 +114,22 @@ export const chains = (
   W.set(tb ? size.w : size.h)
   H.set(tb ? size.h : size.w)
   rank.set(ranked)
-  const src: Array<number> = []
-  const dst: Array<number> = []
+  const src = new Int32Array(N - g.nodes.length + es.length)
+  const dst = new Int32Array(src.length)
+  let step = 0
   const labelAt = new Int32Array(g.edges.length).fill(-1)
   for (const k of es) {
     const lo = first[k] ?? 0
     const hi = first[k + 1] ?? 0
     const a = v(from, k)
     const above = v(ranked, a) + 1
-    src.push(a)
+    src[step] = a
     for (let d = lo; d < hi; d++) {
       rank[d] = above + d - lo
-      dst.push(d)
-      src.push(d)
+      dst[step++] = d
+      src[step] = d
     }
-    dst.push(v(to, k))
+    dst[step++] = v(to, k)
     const label = g.edges[k]?.label
     if (label === undefined || !(label.width > 0) || hi === lo) continue
     const mid = labelAt[k] = lo + Math.max(1, (hi - lo + 1) >> 1) - 1

@@ -103,13 +103,13 @@ export const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing,
     return i < 0 ? undefined : i === 0 ? id : c[i - 1]
   }
   const known = (id: string): boolean => nodeIx.has(id) || gt.groupIx.has(id)
-  const lines = new Set(Array.map(graph.edges, (e) => e.id))
+  const named = new Set(Array.map(graph.edges, (e) => e.id))
   const problems = [
     ...(recursive || whole
       ? []
       : Array.map([...gt.groupRules.values()], (r) => unhonored(r, pointer(r), engine, pool))),
     ...Array.flatMap(rules, (r) =>
-      Array.some(R.namesOf(r), (id) => known(id) || lines.has(id))
+      Array.some(R.namesOf(r), (id) => known(id) || named.has(id))
         ? []
         : [R.refused("unmet", pointer(r), `the ${r._tag} rule names no part`)])
   ]
@@ -123,6 +123,9 @@ export const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing,
     // A line between a part and a group around it lies in no level: `outward` draws it once the group has its box.
     return ra !== undefined && rb !== undefined && (ra !== rb || e.from === e.to) ? lca : undefined
   })
+  /** The lines each level lays out, as they come. */
+  const lines = new Map<string, Array<number>>()
+  Array.forEach(levelOfEdge, (level, i) => level === undefined ? undefined : P.pushMap(lines, level, i))
   const children = new Map<string, Array<string>>()
   for (const g of graph.groups) P.pushMap(children, gt.parentOf.get(g.id) ?? "", g.id)
   /** A group after every group inside it. */
@@ -139,6 +142,7 @@ export const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing,
     nodeIx,
     recursive,
     levelOfEdge,
+    lines,
     children,
     order: recursive ? innerFirst("") : [""],
     levels: new Map<string, Level>(),
@@ -202,8 +206,9 @@ export const build = (k: K, id: string): Level => {
       : groupIx.has(x)
       ? Option.getOrUndefined(Array.findFirst(graph.nodes, (n) => k.chainOf(n.id).includes(x)))?.id
       : x
-  const lines = Array.flatMap(graph.edges, (e, i) => {
-    if (k.levelOfEdge[i] !== id) return []
+  const lines = Array.flatMap(k.lines.get(id) ?? [], (i) => {
+    const e = graph.edges[i]
+    if (e === undefined) return []
     const from = end(e.from)
     const to = end(e.to)
     if (from === undefined || to === undefined) return []

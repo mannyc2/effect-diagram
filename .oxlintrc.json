@@ -361,6 +361,8 @@
       //   Through $is the layered engine alone, in a steady loop on seeded graphs with rules, ran 1.09x at 8 nodes,
       //   1.06x at 20, 1.08x at 50 and 1.03x at 200 (median of 8 interleaved pairs against 9b1db375; data-first
       //   Predicate.isTagged 1.02x to 1.05x); with the tags compared here, 0.98x to 1.03x. Without rules, level.
+      // - scene/guards.ts: what kind a mark is, asked of every mark at each step of a draw. Through $is, drawing the 33
+      //   types' fixtures ran 1.017x on Bun and 1.028x on Node (both load orders, two runs, against 7026c9597).
       // - scene/visual/emit.ts: Stage 2's switch per laid leaf and node, run for every frame Visual.evaluate draws.
       //   Through hoisted $is guard chains, Visual.evaluate on the corpus's prepared visuals ran 1.044x (median, both
       //   load orders, against 9b1db375); with this file's switches, 1.017x.
@@ -373,6 +375,7 @@
         "packages/drag/src/internal/drag/match.ts",
         "packages/drag/src/internal/drag/tags.ts",
         "packages/layout/src/internal/layout/place.ts",
+        "packages/scene/src/internal/scene/guards.ts",
         "packages/scene/src/internal/visual/cache.ts",
         "packages/scene/src/internal/visual/emit.ts",
         "packages/scene/src/internal/visual/ids.ts"

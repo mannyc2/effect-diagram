@@ -125,8 +125,9 @@ const answered = (
 ) => {
   const rules = Layout.asked(given)
   const { engines = [], honors = [], names = [] } = own
+  // Only a rule names a part, and most drawings have none.
   const parts = Array.flatMap(
-    own.collections,
+    rules.length === 0 ? [] : own.collections,
     (c) => Array.map(Part.keyed(model, c), ([id, e]) => [c.key, id, e, Part.key({ collection: c.key, id })] as const)
   )
   const known = new Set([type, "title", ...names, ...Array.map(parts, (p) => p[3])])

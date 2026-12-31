@@ -83,6 +83,9 @@ export const className = (written = /^\w+$/): F.Piece<unknown> => ({
 const TEXT =
   /^\s*(?:acc(?:Title|Descr)\s*:|pie\s+(?:showData\s+)?title\s|title\s(?!\s*"|.*(?:[[({>|:@]|--|==|-\.)\s*["{]))/
 
+/** A text whose quotes and braces are each closed plainly, as most are: `isOpen` need not count them. */
+const CLOSED = /^(?:[^"{]|(?<![\p{L}\p{N}])"[^"\\]*"|\{[^{}"%]*\})*$/u
+
 /**
  * Whether a quote or a brace is open in `t`, less what `closed` finds: the texts in quotes, the comments, and the quotes
  * straight after a letter or a digit, which are marks of its text (`5" disc`). Each counts as a letter, for a quote
@@ -101,7 +104,7 @@ export const lines = (text: string, plain = false): ReadonlyArray<F.Line> =>
   joinLines(
     text,
     (t) =>
-      /["{]/.test(t) && !TEXT.test(t) && isOpen(t, /[\p{L}\p{N}]"+|"(?:[^"\\]|\\.)*"|%%[^\n]*/gsu) &&
+      /["{]/.test(t) && !CLOSED.test(t) && !TEXT.test(t) && isOpen(t, /[\p{L}\p{N}]"+|"(?:[^"\\]|\\.)*"|%%[^\n]*/gsu) &&
       (!plain || isOpen(t, /[\p{L}\p{N}]"+|"[^"]*"|%%[^\n]*/gu)) && String.split(t, "\n").length <= 50
   )
 

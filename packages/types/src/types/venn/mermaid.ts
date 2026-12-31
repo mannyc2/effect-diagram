@@ -63,11 +63,11 @@ const region = (s: F.Statement, coll: string, setsOf: (part: F.Fields) => Readon
   ...s,
   read: (got, cx) => {
     s.read(got, cx)
-    const all = [...cx.parts(coll)]
-    const made = all.at(-1) ?? {}
+    const before = [...cx.parts(coll)]
+    const made = before.pop() ?? {}
     const key = keyOf(cx.model["region"] = setsOf(made))
-    const [first = made] = Array.filter(all, (p) => keyOf(setsOf(p)) === key)
-    if (first === made) return
+    const [first] = Array.filter(before, (p) => keyOf(setsOf(p)) === key)
+    if (first === undefined) return
     cx.drop(coll, (p) => p === made)
     for (const k of Record.keys(first)) delete first[k]
     Object.assign(first, made)

@@ -282,7 +282,12 @@ const paintShape = (p: Measured, n: Node, [left, top, w, h]: Box, pen: Pen.Pen) 
     if (shape === "dbl-circ") pen.circle(of, "inner", [cx, cy, r - 4], detail, PART)
   } else if (n.figure === undefined && Look.NATIVE_SHAPES.includes(shape)) {
     const bare = { fill: "canvas", stroke: "none" }
-    pen.rect(of, "", [left, top, w, h], shape === "text" ? bare : paint, { radius: cornerOf(n, p.look.metrics) })
+    // Words with no box: the rectangle clears what is under them, and is no surface.
+    const made = shape === "text" ? { made: { of: "none" } } : {}
+    pen.rect(of, "", [left, top, w, h], shape === "text" ? bare : paint, {
+      radius: cornerOf(n, p.look.metrics),
+      ...made
+    })
   } else {
     const [sw, sh] = n.figure ?? (dot ? [18, 18] : [w, h])
     const y = n.figure === undefined && dot ? top + 1 : top

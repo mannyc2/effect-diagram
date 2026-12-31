@@ -180,7 +180,10 @@ const drawn = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, t: num
   let scene = Scene.empty(film.width, film.height)
   for (const member of film.cast) {
     const transform: Scene.Matrix = member.fixed === true ? Geometry.ID : [1, 0, 0, 1, 0, -scroll]
-    scene = Scene.place(scene, yield* member.scene(t), { id: member.name, transform })
+    const own = yield* member.scene(t)
+    // The film is finished as one picture, as the first of its cast that has a finish is.
+    const finish = scene.finish ?? own.finish
+    scene = { ...Scene.place(scene, own, { id: member.name, transform }), ...(finish !== undefined && { finish }) }
   }
   const picture: Scene.Scene = { ...scene, camera }
   return { scene: picture, scroll }

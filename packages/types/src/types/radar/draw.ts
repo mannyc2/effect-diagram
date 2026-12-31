@@ -88,7 +88,7 @@ const paintCurves = (
   const n = model.axes.length
   const { max: maximum, min: minimum } = scaleOf(model)
   const past: Array<string> = []
-  for (const { colour, curve, dash, of } of curves) {
+  for (const { colour, curve, dash, made, of } of curves) {
     const { id, values } = curve
     const at = `/curves/${JsonPointer.escapeToken(id)}`
     if (values.length !== n || n === 0) {
@@ -112,8 +112,8 @@ const paintCurves = (
     const outline = closed(points, model.graticule !== "polygon" && n > 2)
     const line = { stroke: colour, strokeWidth: s.m.stroke.edge, ...(dash && { dash }) }
     const label = `${name(curve)}: ${valued(model, curve, 0)}`
-    s.path(of, "", outline, { fill: colour, opacity: 0.1 }, { role: "series", closed: true })
-    s.path(of, "outline", outline, line, { role: "series", closed: true, label })
+    s.path(of, "", outline, { fill: colour, opacity: 0.1 }, { role: "series", closed: true, ...made })
+    s.path(of, "outline", outline, line, { role: "series", closed: true, label, ...made })
   }
   if (past.length > 0) s.say("radar/range", "/curves", `past the scale, drawn at its end: ${Array.join(past, ", ")}`)
 }
@@ -125,12 +125,9 @@ const curvesOf = ({ ink }: S.Sheet, { curves }: Radar, { style }: Diagram.DrawAt
     const of = { part: `curves/${curve.id}`, key: curve.id, row }
     const own = style(of.part, "series")
     if (own.hidden === true) return []
-    return [{
-      curve,
-      of,
-      colour: Chart.colourOf("line", own, undefined, series[row]?.colour),
-      dash: own.dash ?? series[row]?.dash
-    }]
+    const { colour: usual, dash } = series[row] ?? {}
+    const colour = Chart.colourOf("line", own, undefined, usual)
+    return [{ curve, of, colour, dash: own.dash ?? dash, made: Chart.madeOf(row, colour, usual) }]
   })
 }
 
@@ -146,9 +143,9 @@ export const drawing: Diagram.Drawing<Radar> = (model, attempt) => {
   const curves = curvesOf(s, model, attempt)
   const legend = (across: number) =>
     s.legend(
-      Array.map(curves, ({ colour, curve, dash, of }) => {
+      Array.map(curves, ({ colour, curve, dash, made, of }) => {
         const paint = dash ? { stroke: colour, strokeWidth: m.stroke.emphasis, dash } : { fill: colour }
-        return { of, text: name(curve), paint }
+        return { of, text: name(curve), paint, ...made }
       }),
       across
     )

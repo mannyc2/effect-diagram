@@ -65,6 +65,13 @@
         "effect-diagram": "workspace:*",
       },
     },
+    "examples/styles": {
+      "name": "@effect-diagram/example-styles",
+      "dependencies": {
+        "effect": "4.2.2",
+        "effect-diagram": "workspace:*",
+      },
+    },
     "packages/agent": {
       "name": "@effect-diagram/agent",
       "version": "4.0.0",
@@ -371,6 +378,8 @@
     "@effect-diagram/drag": ["@effect-diagram/drag@workspace:packages/drag"],
 
     "@effect-diagram/example-parcel": ["@effect-diagram/example-parcel@workspace:examples/parcel"],
+
+    "@effect-diagram/example-styles": ["@effect-diagram/example-styles@workspace:examples/styles"],
 
     "@effect-diagram/grammar": ["@effect-diagram/grammar@workspace:packages/grammar"],
 

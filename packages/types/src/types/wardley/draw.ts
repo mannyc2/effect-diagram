@@ -316,7 +316,8 @@ const drawAnnotations = ({ at, edge, h, model, place, s, tight, w }: Plot, foot:
   const [x, y] = asked ? [D.clamp(asked[0], 0, w - list.width), D.clamp(asked[1], 0, h - list.height)] : [0, foot]
   list.draw({ id: "annotations" }, [x, y, list.width, list.height], { fill: "canvas", stroke: "border" }, {
     role: "legend",
-    radius: 6
+    radius: 6,
+    made: { of: "surface" }
   })
 }
 

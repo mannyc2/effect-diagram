@@ -93,6 +93,7 @@ Each has a guide with code the tests run, under `apps/docs/guides` (the docs sit
 leaves its services open, and its entry point, which provides them, is `apps/docs/examples/code/guide-<guide>.ts`.
 The release notes, with every breaking change in one place, open [docs/MIGRATING.md](docs/MIGRATING.md);
 [CHANGELOG.md](CHANGELOG.md) is their short form.
+Styles that go over any drawing, and shapes of your own: [docs/styles.md](docs/styles.md).
 
 ## Entries
 
@@ -105,6 +106,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Visual`            | graphics with no model: rows, columns, grids, text and boxes, refs and anchors, lines and callouts between them, `compile` and `prepare`                                        |
 | `effect-diagram/Scene`             | what every type draws to: a flat list of marks with ids, roles and part keys, groups that move as one, a camera                                                                 |
 | `effect-diagram/Pen`               | marks put down in the order they are painted, for a drawing that is no type: boxes, paths, words, pictures, groups                                                              |
+| `effect-diagram/Shape`             | things drawn once and used anywhere, by a style's materials: `make`, `scene`, and a cast swapped by a service (unstable)                                                        |
 | `effect-diagram/Units`             | units told apart when compiling: screen and world px, milliseconds, frames; `millis` reads a duration, and `millisUnsafe` throws `InvalidDuration`                              |
 | `effect-diagram/Viewport`          | the page a scene is shown on: vertical, landscape, square, slide and og sizes, how it fits, its backdrop and the safe box text stays in                                         |
 | `effect-diagram/Camera`            | how one space shows in another: a view's centre, zoom and turn, zoom about the pointer, fit a box, fly between views; where a drawing is placed                                 |

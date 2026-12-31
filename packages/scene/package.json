@@ -54,6 +54,11 @@
       "types": "./dist/Scene.d.ts",
       "default": "./dist/Scene.js"
     },
+    "./Shape": {
+      "@effect-diagram/source": "./src/Shape.ts",
+      "types": "./dist/Shape.d.ts",
+      "default": "./dist/Shape.js"
+    },
     "./Units": {
       "@effect-diagram/source": "./src/Units.ts",
       "types": "./dist/Units.d.ts",

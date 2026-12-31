@@ -385,6 +385,7 @@ export const sheet = <M extends { readonly title?: string }>(
         readonly text: string
         readonly paint: Scene.Paint
         readonly line?: boolean
+        readonly made?: Scene.Made | undefined
       }>,
       width: number
     ) => {
@@ -395,16 +396,17 @@ export const sheet = <M extends { readonly title?: string }>(
         return { ...item, set, x, y }
       })
       const draw = ([left, top]: At) =>
-        Array.forEach(placed, ({ line, of, paint, set, x, y }) => {
+        Array.forEach(placed, ({ line, made, of, paint, set, x, y }) => {
           const [dx, dy] = answers.nudge(of.part)
           const at = left + x + dx
           const to = top + y + dy
           const mid = to + m.type.caption.line / 2
           const look = { role: "legend", radius: 2 } as const
+          const said = made === undefined ? look : { ...look, made }
           if (line === true) {
             const stroke = { ...paint, strokeWidth: m.stroke.emphasis }
-            pen.path(of, "swatch", D.poly([at, mid, at + 3 * g, mid]), stroke, look)
-          } else pen.rect(of, "swatch", [at, mid - g, 3 * g, 2 * g], paint, look)
+            pen.path(of, "swatch", D.poly([at, mid, at + 3 * g, mid]), stroke, said)
+          } else pen.rect(of, "swatch", [at, mid - g, 3 * g, 2 * g], paint, said)
           pen.text(of, "text", set, [at + 5 * g, to], look)
         })
       return { height: flow.bottom(), draw }

@@ -234,7 +234,9 @@ const todayLine = ({ axis, model, p, s, start }: Chart, bottom: number) => {
 /** A task's bar, `h` high from `y` down; a milestone's is a diamond. */
 const drawBar = ({ m, path, rect }: S.Sheet, of: S.Of, t: Task, [x0, x1]: Span, [y, h]: Tall) => {
   if (t.milestone !== true) {
-    return rect(of, "bar", [x0, y, x1 - x0, h], paintOf(t, m), { role: "series", radius: m.radius.bar })
+    // A done bar has the grey of a border, and is no line.
+    const made = t.done === true && t.crit !== true ? { made: { of: "muted" } } : {}
+    return rect(of, "bar", [x0, y, x1 - x0, h], paintOf(t, m), { role: "series", radius: m.radius.bar, ...made })
   }
   const c = (x0 + x1) / 2
   const r = h / 2

@@ -38,6 +38,23 @@ const FULL = {
 } as const
 const drawn = { fill: "surface", stroke: "border", strokeWidth: 1 }
 
+describe("what a mark is made of", () => {
+  const made = (set: Look.Style, mark: Scene.Mark) => paintBy(every(set), [mark])[0]?.made
+  const of = { of: "categorical.0" }
+
+  it("is what its type says until a rule gives it a colour, which says more", () => {
+    const card = { ...box("a", [0, 0, 9, 9], { ...A, paint: drawn }), made: of }
+    expect(made({ stroke: "danger", strokeWidth: 3 }, card)).toEqual(of)
+    expect(made({ fill: "danger" }, card)).toBeUndefined()
+    const edge = { ...line("a", [0, 5], [9, 5], { ...A, paint: { stroke: "edge" } }), made: of }
+    expect(made({ fill: "danger", strokeWidth: 3 }, edge)).toEqual(of)
+    expect(made({ stroke: "danger" }, edge)).toBeUndefined()
+    const ring = { ...box("a", [0, 0, 9, 9], { ...A, paint: { fill: "none", stroke: "edge" } }), made: of }
+    expect(made({ fill: "danger" }, ring)).toEqual(of)
+    expect(made({ stroke: "danger" }, ring)).toBeUndefined()
+  })
+})
+
 describe("a shape a rule picks", () => {
   it("takes its fill, outline, width, dash, effect, blend and opacity, and keeps the rest of its paint", () => {
     const mark = box("a", [0, 0, 9, 9], { ...A, paint: { ...drawn, cap: "round" } })

@@ -110,6 +110,8 @@ dist/Script.d.ts
 dist/Script.js
 dist/ScriptTesting.d.ts
 dist/ScriptTesting.js
+dist/Shape.d.ts
+dist/Shape.js
 dist/Signal.d.ts
 dist/Signal.js
 dist/Solver.d.ts

@@ -14,8 +14,18 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Struct from "effect/Struct"
 import { type Holding, holdingOf, type TransformOptions } from "./held.ts"
-import { type Geometry, geometryOf, identity, piecesOf, refilled, sameCounts, type Shape, tidy } from "./marks.ts"
-import { meanAt, type Means, meansOf } from "./mean.ts"
+import {
+  defined,
+  type Geometry,
+  geometryOf,
+  identity,
+  piecesOf,
+  refilled,
+  sameCounts,
+  type Shape,
+  tidy
+} from "./marks.ts"
+import { meanAt, type Means, meansOf, mostOf } from "./mean.ts"
 import { alignMany, fitsAsWritten, turnedTo } from "./outline.ts"
 import {
   BLACK,
@@ -105,6 +115,11 @@ export interface Reading {
   /** What each state's texts can stand on, where the contrast guard will ask. */
   readonly grounds: ReadonlyArray<ReadonlyArray<Ground>>
   readonly colours: Map<string, Colour>
+  /**
+   * Whether a state's look has a finish, which paints a mark by the names it gives and knows none for a mix: what a mark
+   * is painted with and made of is then the nearer state's, and changes once, half way.
+   */
+  readonly finished: boolean
 }
 
 /** Whether an ink reads in every one of `states` as in the blend's palette, black in one that lacks it. */
@@ -122,7 +137,7 @@ const colourOf = (
   named: ReadonlyArray<string | undefined>,
   states: ReadonlyArray<number>,
   ink: string | undefined,
-  { colours, paints }: Reading
+  { colours, finished, paints }: Reading
 ): Colour => {
   // A text no state names a fill for is its ink's own wherever the states' palettes read that ink alike.
   const values = ink === undefined || (Array.every(named, (v) => v === undefined) && inkAlike(ink, states, paints))
@@ -130,7 +145,8 @@ const colourOf = (
     : Array.map(named, (v, j) => v ?? inkIn(ink, states[j] ?? -1, paints))
   // Most colours never change and read alike everywhere: they need no name to be found by again.
   const same = Array.every(values, (v) => v === own)
-  if (same && (own === undefined || !paints.isToken(own))) return { own }
+  if (same && (finished || own === undefined || !paints.isToken(own))) return { own }
+  if (finished) return { own, mix: (frame) => values[mostOf(heldBy(states, frame))] ?? "none" }
   // One every state reads alike is drawn as the first reads it, whatever the blend's palette makes of its name.
   const asRead = (value = own, state = states[0] ?? -1): Colour =>
     value === undefined || drawnAs(paints, state, value) === (own ?? ink)
@@ -278,6 +294,40 @@ const shownBy = (opacity: ReadonlyArray<number>) => (weights: ReadonlyArray<numb
   return Number.clamp(total > 1 ? sum / total : sum, { minimum: 0, maximum: 1 })
 }
 
+/**
+ * What a finish reads of a mark beside its paint, across a key's marks: what it is made of and what it stands on, the
+ * nearer state's, and the numbers those that give one mix to: the one it tells, how much of it is drawn, and how much of
+ * what is not its line shows. None where no finish reads them, or the marks say the same.
+ */
+const readAs = (
+  marks: ReadonlyArray<Mark>,
+  { finished }: Reading
+): ((m: Mark, weights: ReadonlyArray<number>) => Mark) | undefined => {
+  const says = ({ drawn, made, on, shown }: Mark) => [drawn, made, on, shown]
+  if (!finished || Array.every(marks, (m) => Patch.same(says(m), says(marks[0] ?? m)))) return undefined
+  const number = (get: (m: Mark) => number | undefined) =>
+    Option.map(
+      Option.all(Array.map(marks, (m) => Option.fromUndefinedOr(get(m)))),
+      (all) => meansOf(Array.map(all, (v) => [v]))
+    )
+  const tone = number((m) => m.made?.tone)
+  const drawn = Array.some(marks, (m) => m.drawn !== undefined) ? number((m) => m.drawn ?? 1) : Option.none()
+  const shown = Array.some(marks, (m) => m.shown !== undefined) ? number((m) => m.shown ?? m.drawn ?? 1) : Option.none()
+  return (m, weights) => {
+    // A curve past its end draws and tells no more than that end does.
+    const ws = Array.map(weights, (w) => Math.max(0, w))
+    const at = (means: Option.Option<Means>) => Option.getOrUndefined(Option.map(means, (n) => meanAt(n, ws)[0]))
+    const { made, on } = marks[mostOf(ws)] ?? m
+    return defined({
+      ...m,
+      on,
+      drawn: at(drawn),
+      shown: at(shown),
+      made: made && defined({ ...made, tone: at(tone) ?? made.tone })
+    })
+  }
+}
+
 // ── shapes ───────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -389,6 +439,8 @@ export interface Slot {
   readonly paint: PaintSlot
   /** The colours of its text's pieces (`pieceColours`), for a key of one kind. */
   readonly pieces: ReadonlyArray<Colour> | undefined
+  /** A mark as a finish reads it at any weights (`readAs`); none where nothing of that changes. */
+  readonly read: ReturnType<typeof readAs>
   /** A key's kinds (`kindsOf`) where it has more than one, and its texts' boxes where their words differ. */
   readonly kinds: ReadonlyArray<Slot>
   readonly boxes: Means | undefined
@@ -459,6 +511,7 @@ const slotOf = (present: ReadonlyArray<Held>, reading: Reading): Slot | undefine
     held: holdingOf(drawn, base, anchor),
     paint: paintSlot(drawn, states, base, reading),
     pieces: crosses ? undefined : pieceColours(drawn, states, base, reading),
+    read: readAs(drawn, reading),
     kinds: crosses ? Array.map(slotsIn(kinds, reading), standing) : [],
     boxes: words ? boxesOf(present) : undefined,
     mixes,
@@ -510,8 +563,9 @@ export const weightsOf = ({ states }: Slot, { ws }: Frame): ReadonlyArray<number
   states.length === ws.length ? ws : Array.map(states, (i) => ws[i] ?? 0)
 
 /** What a key's mark draws at a frame's weights, before its paint: its geometry, its text's pieces in their colours. */
-const drawnAt = ({ geometry, pieces }: Slot, weights: ReadonlyArray<number>, frame: Frame): Mark => {
-  const m = geometry(weights)
+const drawnAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Frame): Mark => {
+  const { geometry, pieces, read } = slot
+  const m = read === undefined ? geometry(weights) : read(geometry(weights), weightsOf(slot, frame))
   if (pieces === undefined) return m
   return refilled(m, (named, k) => {
     const colour = pieces[k]

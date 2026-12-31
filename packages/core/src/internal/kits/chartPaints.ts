@@ -22,6 +22,17 @@ export const cssColor = (c: string | undefined): string | undefined =>
 export const colourOf = (kind: "bar" | "line", st: Look.Style, own?: string, fallback = "accent"): string =>
   (kind === "bar" ? st.fill ?? st.stroke : st.stroke ?? st.fill) ?? cssColor(own) ?? fallback
 
+/**
+ * What the marks of a chart's `nth` series are made of, for a look's finish: that category, whatever colour the look's
+ * series has there; nothing where the mark is in another colour (`own`), which an author gave it.
+ */
+export const madeOf = (
+  nth: number,
+  colour: string | undefined,
+  own: string | undefined
+): { readonly made?: Scene.Made } =>
+  colour !== undefined && colour === own ? { made: { of: `categorical.${nth % 8}` } } : {}
+
 /** Series colours in order: the accent, the strong neutral, then Okabe-Ito hues apart from the accent's blue. */
 // dprint-ignore: a list of tokens
 const SERIES = ["accent", "strong", "categorical.5", "categorical.2", "categorical.6", "categorical.0", "categorical.1", "categorical.3"]

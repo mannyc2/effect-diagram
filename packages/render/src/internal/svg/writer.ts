@@ -64,7 +64,8 @@ const styleOf = (
 }
 
 /** The scene as SVG, `suffix` after its default id prefix; `at` is where a renderer that draws in layers writes it. */
-export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string, at?: Place): string => {
+export const writeSvg = (given: Scene.Scene, options: Options, suffix: string, at?: Place): string => {
+  const scene = Scene.finished(given, { sheet: (options.background ?? "canvas") === "canvas" })
   const w = writerOf(scene.palette, options.colorMode === "literal", options.scheme === "dark")
   const { backing, nodes } = elementsAt(scene, options, at)
   const body = Array.join(Array.map(backing === undefined ? nodes : [backing, ...nodes], (n) => write(w, n)), "")

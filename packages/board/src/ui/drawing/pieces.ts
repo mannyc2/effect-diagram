@@ -93,31 +93,35 @@ const wordsOf = (scene: Scene.Scene, { label, part }: { readonly label: string; 
   return /\S/.test(label) && Array.some(Scene.ofPart(scene, part), says) ? label : undefined
 }
 
-/** A line's clear shape, along it and mapped as it is; none for one as wide or on its own part's shape (`inside`). */
-const clearOf = (n: Svg.Element, width: number, inside: ReadonlySet<string>): ReadonlyArray<Shape> => {
+/** The thin lines of a scene by id, and whether each lies on its own part's shape. */
+type Lines = ReadonlyMap<string, boolean>
+
+/** A line's clear shape, along it and mapped as it is; none for one as wide or on its own part's shape. */
+const clearOf = (n: Svg.Element, width: number, lines: Lines): ReadonlyArray<Shape> => {
   const { d, transform } = n.attrs
   const map = transform === undefined ? {} : { transform: `${transform}` }
   if (n.mark !== undefined) {
-    return isThinLine(n.mark) && widthOf(n.mark) < width && !inside.has(n.mark.id)
+    return lines.get(n.mark.id) === false && widthOf(n.mark) < width
       ? [clearAlong(`${d ?? ""}`, width, map)]
       : []
   }
-  const held = Array.flatMap(n.children ?? [], (c) => typeof c === "string" ? [] : clearOf(c, width, inside))
+  const held = Array.flatMap(n.children ?? [], (c) => typeof c === "string" ? [] : clearOf(c, width, lines))
   return held.length === 0 || transform === undefined ? held : [{ tag: "g", attrs: map, children: held }]
 }
 
 /**
- * An element as data. Of a part that is pressed (its lines that lie on it in `inside`), a link gives way to the press,
- * and a line takes one along it and none in its bend.
+ * An element as data. Of a part that is pressed (`lines` given), a link gives way to the press, and a line takes one
+ * along it and none in its bend; one on the part's own shape leaves it to that. The edge a look's finish draws round a
+ * surface is no line of the scene's, and takes a press as the surface does.
  */
 const shapesOf = (
   p: Paints,
   n: Svg.Element | string,
-  inside: ReadonlySet<string> | undefined
+  lines: Lines | undefined
 ): ReadonlyArray<Shape | string> => {
   if (typeof n === "string") return [Svg.safeText(n)]
-  const children = Array.flatMap(n.children ?? [], (c) => shapesOf(p, c, inside))
-  if (n.tag === "a" && inside !== undefined) return children
+  const children = Array.flatMap(n.children ?? [], (c) => shapesOf(p, c, lines))
+  if (n.tag === "a" && lines !== undefined) return children
   const attrs = Record.filter(attributes(p, n), Predicate.isNotUndefined)
   const shape = (more: Readonly<Record<string, string>> = {}): Shape => ({
     tag: n.tag,
@@ -126,8 +130,8 @@ const shapesOf = (
   })
   // A part that isn't pressed lets a press through to what is under it, but for its link.
   if (n.tag === "a") return [shape({ "pointer-events": "auto" })]
-  if (inside === undefined || n.mark === undefined || !isThinLine(n.mark)) return [shape()]
-  return [shape({ "pointer-events": inside.has(n.mark.id) ? "none" : "stroke" })]
+  const isOnShape = n.mark && lines?.get(n.mark.id)
+  return [isOnShape === undefined ? shape() : shape({ "pointer-events": isOnShape ? "none" : "stroke" })]
 }
 
 const isShape = (s: Shape | string): s is Shape => typeof s !== "string"
@@ -223,6 +227,7 @@ const inOrder = (pieces: ReadonlyArray<Gathered>): ReadonlyArray<Piece> => {
  * - A thin line and a small shape take a press from beside them too, as a finger is wide.
  * - A link on a part that is pressed gives way to the press (`Pressed.link`).
  * - Parts drawn together through one fade, blend or effect are one picture, and none of them is pressed.
+ * - A look's finish is painted, and changes nothing of what is pressed, tied and said.
  *
  * ```ts
  * const drawing = partsOf(scene, { tied: GraphView.tied(Flowchart)(model) })
@@ -235,31 +240,31 @@ export const partsOf: {
   (scene: Scene.Scene, options?: PartsOptions): Parts
 } = /*#__PURE__*/ dual(
   (args) => Scene.isScene(args[0]),
-  (scene: Scene.Scene, { label, press, scheme, tied }: PartsOptions = {}): Parts => {
-    const all = Scene.parts(scene)
+  (given: Scene.Scene, { label, press, scheme, tied }: PartsOptions = {}): Parts => {
+    const all = Scene.parts(given)
     const keys = new Set(Array.map(all, (a) => a.part))
-    const links = new Map(Array.flatMap(scene.marks, ({ link, part }) =>
+    const links = new Map(Array.flatMap(given.marks, ({ link, part }) =>
       part === undefined || link === undefined
         ? []
         : Array.map(Option.toArray(Svg.safeHref(link)), (href) => [part, href] as const)))
     const named: Record<string, Pressed> = Record.fromEntries(Array.flatMap(all, (a) => {
-      const own = wordsOf(scene, a)
+      const own = wordsOf(given, a)
       const name = press === undefined ? own : press(a.part, own)
       if (name === undefined || !/\S/.test(name)) return []
-      const near = new Set([...(tied?.(a.part) ?? []), ...drawnWith(scene, a.part)])
+      const near = new Set([...(tied?.(a.part) ?? []), ...drawnWith(given, a.part)])
       const kept = Array.filter([...near], (key) => key !== a.part && keys.has(key))
       const link = links.get(a.part)
       return [[a.part, { name: Svg.safeText(name), tied: kept, ...(link === undefined ? {} : { link }) }]]
     }))
 
+    const scene = Scene.finished(given)
     const p: Paints = { palette: scene.palette, scheme: scheme ?? "light", defined: new Map() }
-    const placed = Scene.placed(scene).marks
+    const placed = Scene.placed(given).marks
     const bodies = bodiesOf(placed)
-    const isInside = (m: Scene.Mark) =>
-      m.part !== undefined && isThinLine(m) &&
-      Array.some(bodies.get(m.part) ?? [], (b) => Geometry.contains(b, Scene.bounds([m]), 1))
-    const inside = new Set(Array.map(Array.filter(placed, isInside), (m) => m.id))
-    const painted = new Map(Array.map(placed, (m) => [m.id, paintedBy(m)]))
+    const isOnShape = (m: Scene.Mark) =>
+      m.part !== undefined && Array.some(bodies.get(m.part) ?? [], (b) => Geometry.contains(b, Scene.bounds([m]), 1))
+    const lines: Lines = new Map(Array.map(Array.filter(placed, isThinLine), (m) => [m.id, isOnShape(m)]))
+    const painted = new Map(Array.map(Scene.placed(scene).marks, (m) => [m.id, paintedBy(m)]))
     const boxOf = (n: Svg.Element) =>
       isPlain(n) ? Geometry.union(Array.map(marksOf(n), (m) => painted.get(m.id) ?? paintedBy(m))) : undefined
 
@@ -270,9 +275,9 @@ export const partsOf: {
       const parts = partsIn(n)
       const part = parts.length === 1 ? parts[0] : undefined
       const isPressed = part !== undefined && Record.has(named, part)
-      const shapes = Array.filter(shapesOf(p, n, isPressed ? inside : undefined), isShape)
-      const clear = isPressed ? clearOf(n, FINGER, inside) : []
-      const own = isPressed ? clearOf(n, OWN, inside) : []
+      const shapes = Array.filter(shapesOf(p, n, isPressed ? lines : undefined), isShape)
+      const clear = isPressed ? clearOf(n, FINGER, lines) : []
+      const own = isPressed ? clearOf(n, OWN, lines) : []
       const box = boxOf(n)
       const at = last.get(part)
       const before = at === undefined ? undefined : pieces[at]
@@ -285,17 +290,17 @@ export const partsOf: {
         continue
       }
       const small = isPressed && at === undefined
-        ? clearRound(bodies.get(part) ?? [], FINGER / (scene.fit.scale || 1))
+        ? clearRound(bodies.get(part) ?? [], FINGER / (given.fit.scale || 1))
         : []
       last.set(part, pieces.length)
       pieces.push({ part, isPressed, clear: [...small, ...clear], own: [...own], shapes: [...shapes], boxes: [box] })
     }
 
-    const attrs = Record.filter({ ...rootOf(scene, { label, scheme }), role: "group" }, Predicate.isNotUndefined)
+    const attrs = Record.filter({ ...rootOf(given, { label, scheme }), role: "group" }, Predicate.isNotUndefined)
     return {
       attrs,
       ...(scheme === "attribute" ? { css: ATTR_DARK_CSS } : {}),
-      description: Svg.safeText(scene.description),
+      description: Svg.safeText(given.description),
       defs: Array.map([...p.defined.values()], ({ attrs, element }) => ({
         tag: element.tag,
         attrs: Record.filter(attrs, Predicate.isNotUndefined),

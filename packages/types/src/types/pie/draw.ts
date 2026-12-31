@@ -76,11 +76,27 @@ const slotsOf = (s: S.Sheet, model: Pie, attempt: Diagram.DrawAttempt, natural: 
     turn += share * TAU
     const percent = Chart.percent(share)
     const written = Chart.formatNumber(value)
-    const fill = Chart.colourOf("bar", style, undefined, Chart.SLICES[row % Chart.SLICES.length])
+    const usual = Chart.SLICES[row % Chart.SLICES.length]
+    const fill = Chart.colourOf("bar", style, undefined, usual)
+    const made = Chart.madeOf(row, fill, usual)
     const scale = s.size(part, [natural, natural], [0, 4 * natural])[0] / natural
     const of = { part, key: label, row }
     const pull = Math.min(10 * s.m.type.body.size, Math.hypot(...s.nudge(part)))
-    return { label, percent, written, style, share, from, to: turn, mid: (from + turn) / 2, fill, scale, of, pull }
+    return {
+      label,
+      percent,
+      written,
+      style,
+      share,
+      from,
+      to: turn,
+      mid: (from + turn) / 2,
+      fill,
+      made,
+      scale,
+      of,
+      pull
+    }
   })
 }
 
@@ -177,11 +193,12 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
       ? [across, tall + gap + frame / 2, 0, 0]
       : [across, frame / 2, held ? across - wide / 2 : 0, held ? frame / 2 - tall / 2 : frame + gap]
     let y = ly
-    Array.forEach(slots, ({ fill, of }, i) => {
+    Array.forEach(slots, ({ fill, made, of }, i) => {
       const swatch = [lx, y + (m.type.body.line - 3 * g) / 2, 3 * g, 3 * g] as const
       s.over.rect(of, "swatch", swatch, ink.outline(fill), {
         role: "legend",
-        radius: m.radius.bar
+        radius: m.radius.bar,
+        ...made
       })
       const cell = (name: string, words: S.Words | undefined, x: number, anchor: "start" | "end") =>
         words && s.over.text(of, name, words, [x, y], { role: "legend", anchor })
@@ -203,12 +220,12 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
     const paint = { fill: "none", stroke: "border", strokeWidth: m.stroke.border, dash: [4, 3] }
     s.circle(undefined, "empty", [cx, cy, d / 2], paint, { role: "decoration" })
   }
-  for (const { fill, from, label, mid, of, percent, pull, scale, style, to, written } of drawn) {
+  for (const { fill, from, label, made, mid, of, percent, pull, scale, style, to, written } of drawn) {
     const r = (d / 2) * scale
     const hole = (ring * d) / 2
     const [x, y] = at(cx, cy, pull, mid)
     const end = Math.min(to, from + TAU - 1e-6)
-    const said = { role: "series", closed: true, label: `${label}: ${written} (${percent})` } as const
+    const said = { role: "series", closed: true, label: `${label}: ${written} (${percent})`, ...made } as const
     s.path(of, "", wedge(x, y, r, hole, from, end), { fill, stroke: "canvas", strokeWidth: m.stroke.edge }, said)
     // Every slice has its rim, drawn where the slice is under 3:1 on the canvas: a palette changes paint, not marks.
     const stroke = ink.ratio(fill, "canvas") < 3 ? "edge" : "none"

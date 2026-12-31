@@ -11,6 +11,7 @@ import { apply, similarity, translation } from "../geometry/affine.ts"
 import { union } from "../geometry/box.ts"
 import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
+import { coloursIn, wearing } from "./finish.ts"
 import { isPattern, isText, matchEffect } from "./guards.ts"
 import { boxesOf, lookupOf } from "./marks.ts"
 import { bounds, finite, flat, ID, move, moveGroup, rad, times } from "./outline.ts"
@@ -168,6 +169,16 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
     wears(m.paint?.effect)
   })
   Array.forEach(scene.groups ?? [], (g) => wears(g.effect))
+  // A finish may name the look's own colours too, which no mark need name, and paints what a mark says it is made of.
+  if (look.finish !== undefined) {
+    Array.forEach(scene.marks, (m) => add(m.made?.of))
+    // With no tones of the finish's own, a number is drawn in the look's scale.
+    if ((look.finish.tones ?? []).length === 0 && Array.some(scene.marks, (m) => m.made?.tone !== undefined)) {
+      Array.forEach([1, 2, 3, 4, 5], (n) => add(`sequential.${n}`))
+    }
+    Array.forEach(coloursIn(look.finish), ([, colour]) => add(colour))
+    Array.forEach(coloursOf(look.finish.defs ?? {}), add)
+  }
   // The defs the scene names, the look's over its own: its fills' gradients and patterns, its marks' and groups' effects.
   const fills = named(tokens, scene.defs?.fills, look.defs?.fills)
   const worn = named(effects, scene.defs?.effects, look.defs?.effects)
@@ -178,7 +189,7 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
     if (swatch !== undefined) palette[token] = swatch
   }
   const out = { ...scene, look: look.name, palette }
-  return defs === undefined && scene.defs === undefined ? out : { ...out, defs }
+  return wearing(defs === undefined && scene.defs === undefined ? out : { ...out, defs }, look)
 }
 
 export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.Scene => ({

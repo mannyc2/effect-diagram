@@ -7,6 +7,7 @@
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
+import { finished } from "./finish.ts"
 import { isGrain, isImage, isText } from "./guards.ts"
 import type { Defs, EffectDef, Matrix, Scene, Text as Words } from "./sceneTypes.ts"
 import { worldMatrix } from "./space.ts"
@@ -112,12 +113,12 @@ const read = (needs: Needs, scene: Scene): void => {
   for (const g of scene.groups ?? []) grainsOf(needs, scene, g.effect)
 }
 
-/** What every frame of these scenes needs, each read once (a scene given again in a row is read once). */
+/** What every frame of these scenes needs, as written (`finished`), each read once: a scene given again in a row too. */
 export const manifestOf = (scenes: Iterable<Scene>, dynamic = false): Manifest => {
   const needs: Needs = { images: new Map(), fonts: new Map(), grains: new Map() }
   let last: Scene | undefined
   for (const scene of scenes) {
-    if (scene !== last) read(needs, scene)
+    if (scene !== last) read(needs, finished(scene))
     last = scene
   }
   return { fonts: facesIn(needs.fonts), images: needs.images, grains: [...needs.grains.values()], dynamic }

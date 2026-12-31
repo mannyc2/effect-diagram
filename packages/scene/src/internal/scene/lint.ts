@@ -12,10 +12,12 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Color from "../../Color.ts"
 import { center, contains, overlaps, spot, union } from "../geometry/box.ts"
+import { coloursIn, finished } from "./finish.ts"
 import { covers, filled, groundAt, reading, schemesOf, shade, shown } from "./ground.ts"
 import { isImage, isPath, isText } from "./guards.ts"
 import { safeImageHref } from "./image.ts"
@@ -267,7 +269,7 @@ const PASSED =
  * Says each colour named that no writer draws, with the name nearest it: a shape filled with one is black, and a line of
  * one is not drawn. First those of the scene's defs, then of each mark it is given.
  */
-const coloursLint = ({ drawn: { defs, palette }, out }: Checked) => {
+const coloursLint = ({ drawn: { defs, finish, palette }, out }: Checked) => {
   const say = (at: string, whose: string, colour: string, names: Readonly<Record<string, unknown>>) => {
     if (Record.has(names, colour) || PASSED.test(colour) || Option.isSome(Color.rgba(colour))) return
     const near = Option.toArray(Problem.suggest(colour, [...Record.keys(names), ...Color.names()]))
@@ -278,13 +280,22 @@ const coloursLint = ({ drawn: { defs, palette }, out }: Checked) => {
       ...(near.length > 0 && { expected: near })
     }))
   }
-  for (const [name, def] of Record.toEntries(defs?.fills ?? {})) {
-    for (const colour of Array.dedupe(fillColours(def))) say("", `the fill ${name}'s colour`, colour, palette)
+  const defined = ({ effects = {}, fills = {} }: Scene.Defs, names: Scene.Scene["palette"]) => {
+    for (const [name, def] of Record.toEntries(fills)) {
+      for (const colour of Array.dedupe(fillColours(def))) say("", `the fill ${name}'s colour`, colour, names)
+    }
+    for (const [name, def] of Record.toEntries(effects)) {
+      for (const colour of Array.dedupe(effectColours(def))) say("", `the effect ${name}'s colour`, colour, names)
+    }
   }
-  for (const [name, def] of Record.toEntries(defs?.effects ?? {})) {
-    for (const colour of Array.dedupe(effectColours(def))) say("", `the effect ${name}'s colour`, colour, palette)
-  }
+  defined(defs ?? {}, palette)
   const names = { ...palette, ...defs?.fills }
+  if (finish !== undefined) {
+    const own = { ...palette, ...finish.colors }
+    defined(finish.defs ?? {}, own)
+    const all = { ...own, ...names, ...finish.defs?.fills }
+    for (const [where, colour] of coloursIn(finish)) say("", `the finish's ${where}`, colour, all)
+  }
   return (m: Mark) => {
     for (const property of ["fill", "stroke"] as const) {
       const colour = m.paint?.[property]
@@ -294,6 +305,30 @@ const coloursLint = ({ drawn: { defs, palette }, out }: Checked) => {
     for (const colour of Array.dedupe(Array.flatMap(pieces, (piece) => Array.fromNullishOr(piece.fill)))) {
       if (colour !== m.paint?.fill) say(placeOf(m), `${m.id}'s fill`, colour, names)
     }
+  }
+}
+
+/**
+ * Says each material the look's finish has no row for, of a mark or of what its words are said to stand on: it is
+ * painted as any other surface, or its line as any other.
+ */
+const materialsLint = ({ drawn: { finish, palette }, out }: Checked) => {
+  const rows = { ...finish?.surfaces, ...finish?.line.of }
+  const say = (m: Mark, says: string, of: string | undefined, known: Readonly<Record<string, unknown>>) => {
+    if (finish === undefined || of === undefined || !filled(of)) return
+    if (Record.has(known, of) || Record.has(palette, of)) return
+    const near = Option.toArray(Problem.suggest(of, Record.keys(known)))
+    const guess = Array.join(Array.map(near, (name) => `; the nearest is ${name}`), "")
+    report(out, "wrong-value", m, `${m.id} ${says} ${of}, which the look's finish has no row for${guess}`, {
+      severity: "warning",
+      ...(near.length > 0 && { expected: near })
+    })
+  }
+  return (m: Mark) => {
+    say(m, "is made of", m.made?.of, rows)
+    const on = Predicate.isString(m.on) ? { of: m.on } : m.on
+    // What a repaint found is a surface of the drawing's, which says it itself.
+    if (on?.found !== true) say(m, "stands on", on?.of, { ...rows, ...finish?.words?.on })
   }
 }
 
@@ -310,6 +345,7 @@ const OF_MARKS = {
   names: (checked: Checked) => {
     const { drawn, out } = checked
     const colours = coloursLint(checked)
+    const unmade = materialsLint(checked)
     return (m: Mark) => {
       if (isImage(m) && safeImageHref(m.href) === undefined) {
         report(out, "missing-image", m, `image ${m.id} has an address no writer loads; it draws as a placeholder`)
@@ -318,6 +354,7 @@ const OF_MARKS = {
         report(out, "unknown-effect", m, `${m.id} names the effect ${e}, which the scene does not define`)
       }
       colours(m)
+      unmade(m)
     }
   },
   /** A mark that is not all numbers, or runs outside the scene where no camera frames it. */
@@ -384,7 +421,10 @@ const OF_TEXTS = {
 } as const
 
 const lintIn = (authored: Scene.Scene, o: LintOptions): Found => {
-  const asked = (name: string) => o.checks === undefined || Array.contains<string>(o.checks, name)
+  // Words are read as they will be written: in a finish's own colours, on what it makes of what is behind them.
+  const last = authored.finish !== undefined
+  const wanted = (name: string) => o.checks === undefined || Array.contains<string>(o.checks, name)
+  const asked = (name: string) => wanted(name) && !(last && name === "contrast")
   const { boxes, drawn } = boxesOf(authored)
   const out = asked("groups") ? groupsLint(authored) : []
   const checked: Checked = { authored, drawn, boxes, out, minText: o.minText ?? 11, safeArea: o.safeArea }
@@ -397,6 +437,7 @@ const lintIn = (authored: Scene.Scene, o: LintOptions): Found => {
     if (!isText(m) || !finite(b) || (o.inFrame === true && !overlaps(frame, b))) continue
     for (const check of ofTexts) check(m, b, i)
   }
+  if (last && wanted("contrast")) out.push(...lintIn(finished(authored), { ...o, checks: ["contrast"] }))
   return asked("overlaps") ? [...out, ...overlapsIn(authored).problems] : out
 }
 

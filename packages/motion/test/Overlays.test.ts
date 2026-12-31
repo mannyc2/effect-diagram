@@ -113,6 +113,15 @@ describe("a scene drawn over another", () => {
     expect(drawn.defs?.effects).toEqual({ soft: { _tag: "Blur", radius: 2 }, hard: { _tag: "Blur", radius: 1 } })
   })
 
+  it("brings its look's finish where the host has none; one both have is the host's", () => {
+    const paper: Scene.Finish = { surfaces: { surface: "#fffdf6" }, line: { stroke: "#2b2a28" } }
+    const blueprint: Scene.Finish = { surfaces: { surface: [{ stroke: "#e8f1fa" }] }, line: { stroke: "#e8f1fa" } }
+    const over = (base: Motion.Timeline) =>
+      Motion.add(base, Motion.overlay({ at: () => ({ ...guest, finish: paper }), duration: 100 })).sample(50).finish
+    expect(over(Motion.empty)).toBe(paper)
+    expect(over(Motion.add(Motion.empty, Motion.show({ ...host, finish: blueprint })))).toBe(blueprint)
+  })
+
   it("is drawn as it is where the host has no groups and no effects", () => {
     const plain = Motion.add(shown, Motion.overlay({ at: () => guest, duration: 100 })).sample(50)
     expect(plain.groups).toEqual(guest.groups)

@@ -4,6 +4,30 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
+## Next — unreleased
+
+### Added
+
+- **A style runs last.** A look may hold a finish (`Look.finish`): what each surface becomes by what it is made of, and
+  lines, words, the sheet and the frame, as plain data. A scene in that look carries it, and what writes the scene lays it
+  on (`Scene.finished`), so one drawing goes in any style with nothing laid out again, and dragging, morphing, hit tests
+  and motion work on marks no style has touched. Words take the first of a finish's colours that reads on what is behind
+  them, in light and in dark, or a plate ([docs/styles.md](docs/styles.md)).
+- A mark says what it is made of and how it is lit (`made`), and words what they stand on (`on`). Every diagram type says
+  what its surfaces are, by its colour's name or, where that is not what the thing is, by `made`: a chart's first series
+  is its first category, though the look draws it in `accent`, and a timeline's period is of its section's. A colour a rule
+  gives a thing says more than either.
+- A style keeps a border that says something: one in a category's colour, in `accent` or `danger`, a heavy one, or one an
+  author picked. A row of `line.of` may give a dash and a width beside its colour.
+- `effect-diagram/Shape`, unstable: a truck or a counter drawn once and used anywhere. It names its points, so another
+  shape with the same points takes its place by a service. `Testing.shapeSound` holds one to its size, its points and its
+  names.
+- A motion that draws a thing draws the line round it, where its finish has one, and fades the rest in under it.
+- `Scene.lint` says a colour that a finish names and nothing has, and a material that a finish has no row for, of a mark or
+  of what words are said to stand on (`wrong-value`, a warning), with the name nearest it.
+- A look's motion says two things more, for a film to read: the curve of going from one place to another
+  (`motion.travel`), and how many pictures a second it is drawn at (`motion.cadence`).
+
 ## 4.0.0 — 2026-12-30
 
 A smaller library: the same diagrams, looks, films and boards from less code. What went, and what to write instead, is

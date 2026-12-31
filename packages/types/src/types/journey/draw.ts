@@ -63,14 +63,15 @@ export const drawing: Diagram.Drawing<Journey> = (model, attempt) => {
     const past = stacked ? [band, 0] as const : [wide, band] as const
     return { part: `tasks/${keys[i]}`, section: t.section, name, actors, height, past }
   })
-  const { at, ink, tall } = sectioned(s, items, sections, { gap, stacked, width: wide })
+  const { at, ink, made, tall } = sectioned(s, items, sections, { gap, stacked, width: wide })
   const line = Array.flatMap(items, ({ actors, name, part, section }, i) => {
     const [x, y] = at(part)
     const [bx, by] = at(`${part}/past`)
     const cx = x + wide / 2
     const foot = y + tall - 2 * g
     const ring = { fill: "surface", strokeWidth: m.stroke.emphasis }
-    s.rect(part, "box", [x, y, wide, tall], { ...ring, stroke: ink(section, i) }, { radius: m.radius.node })
+    const look = { radius: m.radius.node, made: made(section, i) }
+    s.rect(part, "box", [x, y, wide, tall], { ...ring, stroke: ink(section, i) }, look)
     s.text(part, "", name, [cx, y + 2 * g], { anchor: "middle" })
     s.text(part, "actors", actors, [cx, foot - actors.height], { anchor: "middle" })
     const score = Number.clamp(tasks[i]?.score ?? 3, { minimum: 1, maximum: 5 })

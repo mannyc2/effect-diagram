@@ -4,7 +4,7 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
-## 4.0.0 — unreleased
+## 4.0.0 — 2026-12-30
 
 A smaller library: the same diagrams, looks, films and boards from less code. What went, and what to write instead, is
 in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-library).
@@ -14,9 +14,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **Effect 4.2.2 is the lowest version:** the peer range is `~4.2.2`. A film's kept layers are written with Effect's own
   checksum, in half the time.
 - **A type's text is written once and read both ways:** `Grammar.of(Schema)` with `line`, `text` and the pieces beside
-  them, for `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says what the
-  text does not keep (`lossy`), and what Mermaid would refuse is an error. In 17 types it lays the text out otherwise, so
-  a file written again differs in most of its lines the first time.
+  them, in place of `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says
+  what the text does not keep (`lossy`), and what Mermaid would refuse is an error. In 17 types it lays the text out
+  otherwise, so a file written again differs in most of its lines the first time.
 - **A type and its model go by one name:** `import { Kanban } from "effect-diagram/types/kanban"` gives the diagram type
   and the type of its model, `Board.Board<Kanban>`. `Model_` is gone, and each part's type has its Schema's name
   ([docs/MIGRATING.md, "Names"](docs/MIGRATING.md#names)).
@@ -44,26 +44,26 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   to the board, so Effect UI's log and a replay of it no longer hold them. `Board.makeRecorded` keeps what a board was
   told and showed.
 - **A layout solver is handed the graph an engine gets, and answers as an engine does.** `Solver.Request` is a
-  `Layout.Graph` with a `kind` and its `spacing`, and `Solver.Placed` is `Layout.Placed`, for `LayoutRequest`, `LayoutNode`,
-  `LayoutEdge`, `LayoutRule`, `PortSpec`, `PlacedNode` and `PlacedEdge`. `effect-diagram/Solver` is
-  `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours,
-  and no longer of one that the solver honours where only the built-in engine of that name does not.
-  An answer with no place for a part, or with a place, a size or a line that is not whole, fails the draw by that part's
-  name, and one that lacks a list (`{ error: "busy" }`) by that list's, so a plan goes on to its next solver.
-  Drawings under ELK change.
+  `Layout.Graph` with a `kind` and its `spacing`, and `Solver.Placed` is `Layout.Placed`, in place of `LayoutRequest`,
+  `LayoutNode`, `LayoutEdge`, `LayoutRule`, `PortSpec`, `PlacedNode` and `PlacedEdge`. `effect-diagram/Solver` is
+  `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it
+  honours, and no longer of one that the solver honours where only the built-in engine of that name does not. An answer
+  with no place for a part, or with a place, a size or a line that is not whole, fails the draw by that part's name, and
+  one that lacks a list (`{ error: "busy" }`) by that list's, so a plan goes on to its next solver. Drawings under ELK
+  change.
 - **A drag's target and a script's actor are entries of their own**, `effect-diagram/DragTarget` (`make`, `generate`,
-  `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), for the six names they had on `Diagram`. A page
-  that only draws loads no drag, motion or morph. `Diagram.Generated` has a new member, `valueSpec`, which one made whole
-  by hand needs.
-- `Svg.elements(scene)` is the drawing as a tree of SVG elements, for `Svg.describeMark`, `writeNode` and eight names
-  beside them.
-- The command's failures are one, `CliFailure { code, message, cause }`, for `Cli.ConfigFileError`, `Cli.RenderError`
-  and their twelve reasons.
+  `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), in place of the six names they had on `Diagram`.
+  A page that only draws loads no drag, motion or morph. `Diagram.Generated` has a new member, `valueSpec`, which one
+  made whole by hand needs.
+- `Svg.elements(scene)` is the drawing as a tree of SVG elements, in place of `Svg.describeMark`, `writeNode` and eight
+  names beside them.
+- The command's failures are one, `CliFailure { code, message, cause }`, in place of `Cli.ConfigFileError`,
+  `Cli.RenderError` and their twelve reasons.
 - **A timeline has one language, its steps.** A clip is a step made by a constructor, and `Motion.Spec` is
-  `{ steps: [...] }`, for `{ clips: [{ clip, position }] }`. `easing` is `curve`, a position's tags are a step's `start`'s,
-  and `Along`'s `mark` is `targets`. Two steps that write one property of one mark at once replace each other, and the
-  timeline says so, unless told to add up; one after the other they add up, as before. `Motion.SpecSchema`
-  refuses a key no step has, so that a name of 3.0 left in a stored spec is refused, not left out.
+  `{ steps: [...] }`, in place of `{ clips: [{ clip, position }] }`. `easing` is `curve`, a position's tags are a step's
+  `start`'s, and `Along`'s `mark` is `targets`. Two steps that write one property of one mark at once replace each
+  other, and the timeline says so, unless told to add up; one after the other they add up, as before.
+  `Motion.SpecSchema` refuses a key no step has, so that a name of 3.0 left in a stored spec is refused, not left out.
 - `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 - **A range of `Diagram.responsive` is the drawing itself:** `range.scene`, where it was `range.drawn.scene`. The options
@@ -73,17 +73,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 
 ### Added & Changed
 
-- `effect-diagram/testing/text`: the text measures alone (`fixedText`, `TestTextMetrics`), for a test that needs no more
-  of `effect-diagram/testing`.
-- `kit/Sectioned`, `kit/Tree`'s `engines` and `spec`, `Layout.rounded`, `Svg.elements`, `Morph.poses`.
-- `EngineMeta.moves`: a layout engine that a type of your own lists says how its parts are moved by hand, `"free"`,
-  `"ranks"` or `"sequence"`. Parts could be put anywhere only under an engine named `manual`.
+#### Models, text and checks
+
 - `Patch.fromLines` turns edits in the line form into a patch: `ship "Ship"` puts a part in, `-ship` takes one away. Only
   an agent could apply such an edit.
 - `Data.partialJson` reads a JSON object while it streams in, and says how much of it is still open.
-- A keyframe of a stored spec (`Motion.SpecSchema`, an agent's `animate`) takes the whole pose, as code does: an
-  `origin`, so that a limb turns about its joint, a `skew`, and a `scale` across and down. It took `x`, `y`, `rotate`
-  and one `scale`.
 - `Diagram.prefixes` draws a text still being written as far as its last whole line, in a list too. It waited for the
   text's end.
 - Mermaid text is drawn while a model writes it, as JSON and the line form are.
@@ -91,44 +85,57 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   line. It was refused in eleven types, such as pie, class, git graph and C4. A `;` may end a line in most types.
 - Mermaid text of a flowchart may stand on one line, `graph TD; a --> b; b --> c`, and a directive (`%%{init: ...}%%`)
   after a line's words. Both were refused.
-- `Agent.read`, `Agent.mcpVerbs`, and the types `Agent.Read`, `Agent.VerbOf` and `Agent.Request`.
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, as in
   `: ; B`, in agent flow, architecture, C4, class, ER, event model, flowchart, git graph, Ishikawa, journey, mind map,
   requirement, state, swimlane, use case and xy chart.
-- A value that its field refuses is told what the field takes: `Expected a number from 0`, for
+- A value that its field refuses is told what the field takes: `Expected a number from 0`, where it said
   `Expected a valid value`.
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
+- `DiagramError.problems` says what went wrong as problems, whatever the reason: a passed limit is one `too-large`.
+  `Problem.invalid` makes the failure for a list of problems.
+- Reading a text takes about as long as in 3.0. Writing one takes about three times as long, under a millisecond for
+  each sample.
+- `Part.references`: every reference a document holds, with where it stands.
+
+#### Layout and drawing
+
+- `EngineMeta.moves`: a layout engine that a type of your own lists says how its parts are moved by hand, `"free"`,
+  `"ranks"` or `"sequence"`. Parts could be put anywhere only under an engine named `manual`.
 - **The words of a label can each be set their own way.** `Text.Run`'s `text` takes a list of spans, each with what it
   changes of the label's font, its colour and room beside it. A line is as tall as the tallest of its words, over their
   baseline and under it, a blend mixes each one's colour, and the lint reads each one's colour and size. A font's
   `fallback` names the families that draw what it has no glyph for, in the measure and in the SVG, and `FontFiles.layer`
   takes a file for each weight and slant of a family. `wrap: "fill"` breaks a paragraph as a browser does,
   `wrap: "none"` breaks no line and cuts each that is too wide, and `keep` says what is never cut.
-- **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
-  each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together.
-  `Scene.repaint` gives its scene a look's colours by name, and `Pen.make(names)` keeps apart what two pens name in one
-  scene. It has no look to take an arrowhead from, so a head is a path of its own. Beside it are `Geometry.arc`,
-  `Geometry.boxOutline`, `Scene.fontsOf`, `Scene.overLeading` and `Scene.piecesAt`.
-- `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
-  by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
+- `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
+  through their numbers. So a look's own shapes and line ends may use them.
+- **The `problems` a layout engine gives** with its places are among the drawing's, also when it places one group
+  alone. A draw left them out.
+
+#### Boards and drags
+
 - **A drag over state of your own goes on a page in one line:** `BoardView.make(stage)`. It is a board's view, so it
   takes the mouse, touch, the wheel and the keys, says each step to a screen reader, and has the same plugins. A plugin
   that reads no model needs no type argument
   ([docs/MIGRATING.md, "Boards and drags"](docs/MIGRATING.md#boards-and-drags)).
-- **What one part gives, the next takes.** A range of `Diagram.responsive` is a drawing with the width it starts from,
-  and goes straight into `Svg.responsive`, `Responsive` and `Figure`. `Mermaid.read` keeps its model's type, and gives
-  the diagram that draws it.
-  `FontFiles.layer` measures words in the fonts it draws them in, and `FontFiles.layerBytes` takes fonts that are no file.
-- **A type says its words once.** Every drawing carries its model's title and its words, so a type of your own no longer
-  writes them into each scene, and a drawing that had none gets the general ones
-  ([docs/MIGRATING.md, "Drawing a type of your own"](docs/MIGRATING.md#drawing-a-type-of-your-own)).
 - **`GraphView.tied(type)(model)(part)`** is what stays lit when a reader picks a part: what it names in the model and
   what names it, as a box's lines and the boxes they lead to, its group, its notes; and of a group, all that is in it. A
   board dims the rest by it, and a page with its own picks can.
 - **A drawing whose parts a reader presses, and none of the library on the page.** `partsOf(scene)` makes plain JSON of a
   drawing, and `PartsView` draws it with each part a button, the one pressed pinned and the rest faint
   ([the guide](apps/docs/guides/boards.ts)).
+- An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
+  draws are not lost.
+- `Drag.mainMarks` gives each mark as `Scene.placed` does: its groups' opacity is in its own, and no `group` is left.
+- A `Figure` asks the window of its own element for a `ResizeObserver`, not the global object. A browser has one; a test
+  that stubs it does so on `document.defaultView`.
+
+#### Films and transitions
+
+- A keyframe of a stored spec (`Motion.SpecSchema`, an agent's `animate`) takes the whole pose, as code does: an
+  `origin`, so that a limb turns about its joint, a `skew`, and a `scale` across and down. It took `x`, `y`, `rotate`
+  and one `scale`.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
@@ -137,28 +144,30 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   same in `Script.onWord` and a film's JSON; `nth` counts a word's uses whatever their case. `Motion.withNarration` takes
   the `line` a word is in. A word said more than once with nothing to say which is a problem that lists each use; the clip
   is on the first, as before.
-- `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
-  through their numbers. So a look's own shapes and line ends may use them.
 - **An animation that replaces another goes on from where that one has the mark,** as in CSS: `Motion.seq([to(90),
   to(120)])` turns from 90 to 120. It jumped back to how the mark is drawn and turned from there. A first keyframe at 0
   still says where it starts.
 - **`Motion.along` sends a group or a part as one thing,** its middle on the path. By a group's name it moved nothing, and
   by a part's key nothing or one mark of it, and said nothing of it. Marks named one by one each go there, as before. A
   path can go through a group by name too, and through what a posed group holds where it is drawn.
-- An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
-  draws are not lost.
-- `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
-  `wheel` and `scroll` turn at the view's point they are given, where they were off by as much as the page had scrolled.
 - `Color.mixOklab` blends colours already read. A frame that keeps its texts' contrast takes about a quarter as long on
   a drawing of 300 marks. A transition takes a little longer to make, and its less-motion form about three times as long:
   1 ms for such a drawing.
-- Text logs are in Effect's own formats, with the trace's ids after the line.
-- `Scene` says what a mark is: `isRect` and the other guards, `matchMark`, `placed`, `numbersOf`, `drawnBy`, `alike`,
-  `inkOf`, `fillOf`, `leading`.
-- `Drag.mainMarks` gives each mark as `Scene.placed` does: its groups' opacity is in its own, and no `group` is left.
 - `Transition.reduced` fades a text whose face changed also where its box did not. It showed the new one at once.
-- `DiagramError.problems` says what went wrong as problems, whatever the reason: a passed limit is one `too-large`.
-  `Problem.invalid` makes the failure for a list of problems.
+
+#### Agents, the command and pictures
+
+- `Agent.read`, `Agent.mcpVerbs`, and the types `Agent.Read`, `Agent.VerbOf` and `Agent.Request`.
+- `Png.layerNative` reads each font given to it once for a PNG, not twice, and not at all when it is given the same
+  arrays again. So a font's bytes must not be changed in place once a rasterizer has them: it draws with the first ones.
+
+#### Tests, laws and recordings
+
+- `effect-diagram/testing/text`: the text measures alone (`fixedText`, `TestTextMetrics`), for a test that needs no more
+  of `effect-diagram/testing`.
+- `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
+  `wheel` and `scroll` turn at the view's point they are given, where they were off by as much as the page had scrolled.
+- Text logs are in Effect's own formats, with the trace's ids after the line.
 - `Observe.taking` and `Observe.told` tell an observer of work, the first in plain code, the second around an Effect.
   `Observe.nowOf`, `Observe.linkOf` and the type `Observe.Said` go with them.
 - In a recording, the `ms` of a drawing and of a live line planned anew is by the fiber's clock, also where the
@@ -166,35 +175,36 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Observe.cache` makes an `effect/Cache` that tells an observer its hits and misses, by a name and a key you choose.
   The layout solvers' cache and the pictures' use it. A picture's hit is now told once its lookup ends, as a solver's
   was; it was told as the lookup began.
-- **The `problems` a layout engine gives** with its places are among the drawing's, also when it places one group
-  alone. A draw left them out.
-- `Png.layerNative` reads each font given to it once for a PNG, not twice, and not at all when it is given the same
-  arrays again. So a font's bytes must not be changed in place once a rasterizer has them: it draws with the first ones.
 - Developed and tested on Effect 4.2.2.
-- A `Figure` asks the window of its own element for a `ResizeObserver`, not the global object. A browser has one; a test
-  that stubs it does so on `document.defaultView`.
-- Reading a text takes about as long as in 3.0. Writing one takes about three times as long, under a millisecond for
-  each sample.
-- `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
-  `pointerOf` and `refused`.
-- `Part.references`: every reference a document holds, with where it stands.
 - The feel laws `blend` and `jitter` let a mark that a blend cross-fades (another dash, head, effect, gradient, clip or
   picture) fade as fast as that takes, as they let a text whose words change.
 
+#### For code of your own
+
+- `kit/Sectioned`, `kit/Tree`'s `engines` and `spec`, `Layout.rounded`, `Svg.elements`, `Morph.poses`.
+- **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
+  each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together.
+  `Scene.repaint` gives its scene a look's colours by name, and `Pen.make(names)` keeps apart what two pens name in one
+  scene. It has no look to take an arrowhead from, so a head is a path of its own. Beside it are `Geometry.arc`,
+  `Geometry.boxOutline`, `Scene.fontsOf`, `Scene.overLeading` and `Scene.piecesAt`.
+- `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
+  by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
+- **What one part gives, the next takes.** A range of `Diagram.responsive` is a drawing with the width it starts from,
+  and goes straight into `Svg.responsive`, `Responsive` and `Figure`. `Mermaid.read` keeps its model's type, and gives
+  the diagram that draws it.
+  `FontFiles.layer` measures words in the fonts it draws them in, and `FontFiles.layerBytes` takes fonts that are no file.
+- **A type says its words once.** Every drawing carries its model's title and its words, so a type of your own no longer
+  writes them into each scene, and a drawing that had none gets the general ones
+  ([docs/MIGRATING.md, "Drawing a type of your own"](docs/MIGRATING.md#drawing-a-type-of-your-own)).
+- `Scene` says what a mark is: `isRect` and the other guards, `matchMark`, `placed`, `numbersOf`, `drawnBy`, `alike`,
+  `inkOf`, `fillOf`, `leading`.
+- `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
+  `pointerOf` and `refused`.
+
 ### Fixed
 
-- A path with no segment draws nothing, and is reported now, `omitted` at its part. The guide to a type of your own and
-  the transit line example made theirs so: their lines are drawn, through `Scene.polyline`.
-- **A binding's patch lands whole.** A board left out an op that repeated another's kind and path. So a rule that takes a
-  box's lines away with it had the box's delete refused where two of them had one key, and one that adds twelve lines
-  got eight of them.
-- `Agent.draw` of a type whose `describe` throws gives the drawing without words, as `Diagram.draw` does. It died.
-- `Agent.animate` says what is wrong with the diagram it was sent, and is not `ok` where that is an error, as `check` is
-  not. It animated what could be kept of it and said nothing of the rest.
-- Facts told to a `Script.live` together that can't happen each fail with their own reason. They all gave the last one's.
-- **Every board of a page shows.** One mounted while the page was busy stayed empty, the second of two nearly always, and
-  the console said that no `AtomRegistry` was provided. `Layers.browser` holds one now; a page on layers of its own adds
-  `AtomRegistry.layer`.
+#### Models, text and checks
+
 - A `"` or a `{` in a Mermaid title, description or other text without quotes no longer swallows the lines after it,
   and a label may end in a backslash (`a["C:\"]`).
 - A graph's label with several emphasised words (`*n* and *m*`), or with two underscores (`__bold__`), is drawn without
@@ -206,56 +216,13 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   is named without a stray colon.
 - A number in the CSV of a Sankey, an XY chart or a radar loses its commas only where they part thousands. `1,5` was read
   as 15, and a cell of nothing but commas as 0; both are refused now, and so is `1,00,000`.
-- The words of a sequence's block stay inside its band, the details of a state inside its border in the narrow form,
-  and the name of a class or an entity made higher by a `Size` rule above its attributes.
-- A period named twice in one timeline has two places in each timeline that shares a scale with it, so the later ones
-  line up.
-- A shape of a look's own with `filled: false` is only stroked. A curve that comes back to where it began, or runs past
-  its ends, is drawn whole.
-- A frame drawn by `Visual.surround` is at least as wide as its label.
-- Pictures are not fetched from four more ranges of IPv6 addresses that are not public: `100:0:0:1::/64`, `3fff::/20`,
-  `5f00::/16` and `fe00::/9`.
-- A rasterizer of your own that opens no sessions is given a video's fonts with every frame.
-- `Motion.spotlight` dims the rest as far as `dimOpacity` says, down to nothing, and a player interrupted right after a
-  scene was shown at once leaves its parts where they are.
-- `Drag.withSnapRadius` snaps a part into its place in a `dropTarget`'s state too. A `vary` constraint that comes to
-  `NaN` is not met, and a `Drag.custom` that picks nothing is not given its old pick back.
-- A drag that goes on from a state (`Drag.withChaining`, `Drag.switchToStateAndFollow`) keeps that state's words in
-  `Preview.label`, so a board says where the part would land.
-- A board that syncs over an event log (`EventLog.sync`) loses no edit made while it was out of step, even where the sync
-  is stopped while they are written. One that syncs again after the log refused an edit, or after it was in step with
-  another document, hears the others' edits. The board is caught up as `sync` returns, also straight after an edit.
-- `Testing.snapshot` writes a mark's own pose, and a stroke that keeps its width when zoomed. A stored snapshot with
-  one gains it.
-- A law run on a type whose own Schema code throws says what was thrown. It said "Result adapter can only return schema
-  issues".
-- `Testing.geometry` at a tolerance of 0 takes a part that only touches its box or another part as inside or apart. The
-  rounding of a sum could make it "reaches 0 px outside".
-- A law given both `models` and a `replay` token checks the models. One that draws nothing else checked nothing, and
-  passed.
-- **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
-  colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
-  law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails
-  when no model it drew has two parts to give a rule, and `reducedCuts` when no edit it drew changed a drawing. Both are in
-  `Testing.laws`, and a type with no parts, or models given (`models`), is not asked for either.
-- **A model sees the picture it asked for.** Through `Agent.toolkit` and AG-UI a PNG reached it as base64 text in its
-  next prompt, tens of thousands of characters. It is an image now, as over MCP, and stays one in a chat's later runs
-  over AG-UI.
 - A diagram whose `model` a model writes before its `type` is drawn while it is written, by its own type and not by a
   part's.
 - **`Diagram.draw(type, model)` with a model typed `any`,** as `JSON.parse` gives it, was taken for the call that waits
   for its diagram, and gave a function by its type. So were `check`, `problems`, `salvage`, `drawTotal`, `drawUnknown`
   and `Board.make`.
-- **A tool says which keys of its request it does not know,** with the nearest name: they were dropped with no word. A
-  request that does not read is refused with a problem at each wrong place. An agent was told that `draw`'s `look` holds
-  a `palette`; it holds `light` and `dark`. `effect-diagram film` and `render` say it of a film's and a story's file.
 - **A layout rule says which of its names is no part here,** with the nearest there is (a `dangling-ref` warning), and
   is kept for the others. Where it is not kept for them, that is said beside it, with its fix.
-- **An `Align` across the flow of a layered drawing** follows the last of its parts' pins that is across the flow too. A
-  pin along the flow counted, so one could move the whole line to another part's place.
-- An architecture drawn with the layered engine, as a narrow one is, said "the engine could not meet a Order rule" where
-  no rule was written: the order is its own, for services with no line, and nothing is said of it now. Nor does a mind
-  map with the manual engine say that `Port` is not honoured: the sides of its lines are its own too.
 - **A field gone wrong no longer takes its part out of the drawing.** A node whose `shape` is none was left out, and
   every line that names it, so a flowchart of such nodes was drawn empty. The field is left out alone, and the part only
   where the field must be there. Nor does a message go that ends an activation nobody began: a type's own fix is taken
@@ -264,21 +231,37 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   a thousand such names were 10 MB of problems, and a minute's work where the ids are file paths. It lists the twenty
   nearest, in under a second. A `shape` that is none is told with eight of the 54 there are, as `expected` holds
   them all, and such a value by its first 80 letters.
-- **A tool and the command tell a mistake made at many places once,** at the first, with the others in `related` and
-  every fix in `fix`, one patch that applies whole. Fifty nodes with one shape that is none were 55,000 characters for a
-  model to read, and are 2,800. An MCP server's instructions say what `related` is.
 - **An ER attribute with a type and no name is said not to read,** at its line, as Mermaid says it. It was left out with
   no word, and `int "the age"` was read as an attribute `age` of the type `the`.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.
+- A field that other tools name otherwise has a fix, where one here says the same and is not set: `text` for `label`,
+  `source` and `target` for `from` and `to`. A choice too: `rectangle` is `box`, and `decision` is `diamond`.
+- A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
+  and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
+- A row of a table that is not as long as its header is evened out in the description a screen reader reads, as GitHub
+  and Effect's own Markdown do: a short row gains empty cells, and cells past the header's last are left out. Only a
+  description you write yourself can hold a table.
+- A name in `layout.forms` that the type doesn't have is an `unhonored` problem that lists the names there are.
+- `Scene.lint` says a colour that is neither the scene's nor CSS (`wrong-value`, a warning), with the name nearest it: a
+  misspelt one was drawn black, and nothing said so. It reads fills and lines, and what gradients, patterns and effects
+  are coloured with.
+
+#### Layout and drawing
+
+- The words of a sequence's block stay inside its band, the details of a state inside its border in the narrow form,
+  and the name of a class or an entity made higher by a `Size` rule above its attributes.
+- A period named twice in one timeline has two places in each timeline that shares a scale with it, so the later ones
+  line up.
+- A shape of a look's own with `filled: false` is only stroked. A curve that comes back to where it began, or runs past
+  its ends, is drawn whole.
+- **An `Align` across the flow of a layered drawing** follows the last of its parts' pins that is across the flow too. A
+  pin along the flow counted, so one could move the whole line to another part's place.
+- An architecture drawn with the layered engine, as a narrow one is, said "the engine could not meet a Order rule" where
+  no rule was written: the order is its own, for services with no line, and nothing is said of it now. Nor does a mind
+  map with the manual engine say that `Port` is not honoured: the sides of its lines are its own too.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
-- **A field over a board keeps every key.** An `<input>`, `<textarea>`, `<select>` or `contenteditable` that a plugin
-  drew, with no key handler of its own, lost Space, Enter, the arrows, `0`, `+`, `=` and `-` to the board, and Control
-  or Command with a key to a plugin's `chord`. A `<button>` there keeps Space and Enter, which press it.
-- **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
-- In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the
-  machine's time is set.
 - The layered engine put most parts beside their `Pin`, usually with no word.
 - **A pin for a form is held in that form** on the graph types, where it did nothing. Two pins on one part, one for each
   axis, are both held by every engine that keeps pins.
@@ -296,6 +279,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A Chinese or Japanese name in a pie, a quadrant, radar, Sankey, Venn or XY chart was kept on one line, and the chart
   was laid out round it. A word of half-width katakana was cut with hyphens.
 - An xychart's longest axis label was cut at the drawing's edge.
+- A column of an XY chart is never drawn with a width below 0, nor the columns from right to left: a gap an author asks
+  between two, or a label of the value axis, could be wider than the chart, and what was left for the columns was less
+  than nothing. The chart asks for the width it needs.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.
 - In `Layout.visualGraph` a label on a straight line, as the `grid`, `manual` and `stress` engines draw most, lay on the
@@ -306,15 +292,64 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - Under ELK the `width` and `height` that a solve of a tree gives reach as far as its groups do. They could end short of
   one. A draw took its size from what it drew, as it does now.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
-- **A picked line keeps its two boxes lit, an id of its own or not.** A board read a line's ends off its name, so a line
-  with an id was drawn beside two faint boxes, and a sequence's participant beside its own faint messages.
 - **A label beside a clipped shape keeps its colour.** The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground: `Scene.legible` painted white words on a white canvas, and `Scene.lint` said they
   did not read. `Scene.overlaps` reads a shape's own clip too: what it cuts away hides no line and lies under no words.
-- `Testing.snapshot` writes the gradient or pattern a line is drawn in. A stored snapshot with one gains its `def` line.
-- `Assets.layerHttp` says what is wrong with the last answer it may follow, where it said only that there were too many
-  redirects.
-- `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
+- Words in a look's own monospace font were measured in another face, and so were all words of a model whose own `look`
+  names a font.
+- Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
+  middle of a sentence. The room a narrow graph makes for a label still counts a sentence as one word.
+- A word of many thousand letters took time by the square of its length.
+- A word too long for its line is no longer cut inside a letter with its accents, an emoji of several code points or a
+  flag. Such an emoji (a family, one with a skin tone) is as wide as one, not as all it is made of, and marks over and
+  under letters take no room: Hebrew's points, and vowels in Thai and Hindi.
+- `Svg.responsive` and the live view never show a form larger than its size, and a font given is in the page once. A
+  phone's form grew with its room, words and all, until the next form starts.
+- A look's `metrics.label.wrap` counts in graphs that run down the page too, where labels wrapped at 10 em whatever it
+  said: one of 10 to 14 is 10 there, a wider one five sevenths of itself, and a narrower one is taken as it is.
+- Text in a monospaced face without a table is measured as monospaced, and a browser with another face changes the space
+  between its letters and not their shape. Drawings with code in them change by a few pixels.
+- A scene placed in another (`Scene.place`), and so each line of a film, keeps its own gradients, patterns and effects.
+  Where the host had another by the same name, the guest was painted with the host's, and where a gradient had the name
+  of a colour of the host's, the host's own marks were painted with it. A colour both palettes name is still the host's.
+
+#### Boards and drags
+
+- **A binding's patch lands whole.** A board left out an op that repeated another's kind and path. So a rule that takes a
+  box's lines away with it had the box's delete refused where two of them had one key, and one that adds twelve lines
+  got eight of them.
+- **Every board of a page shows.** One mounted while the page was busy stayed empty, the second of two nearly always, and
+  the console said that no `AtomRegistry` was provided. `Layers.browser` holds one now; a page on layers of its own adds
+  `AtomRegistry.layer`.
+- `Drag.withSnapRadius` snaps a part into its place in a `dropTarget`'s state too. A `vary` constraint that comes to
+  `NaN` is not met, and a `Drag.custom` that picks nothing is not given its old pick back.
+- A drag that goes on from a state (`Drag.withChaining`, `Drag.switchToStateAndFollow`) keeps that state's words in
+  `Preview.label`, so a board says where the part would land.
+- A board that syncs over an event log (`EventLog.sync`) loses no edit made while it was out of step, even where the sync
+  is stopped while they are written. One that syncs again after the log refused an edit, or after it was in step with
+  another document, hears the others' edits. The board is caught up as `sync` returns, also straight after an edit.
+- **A field over a board keeps every key.** An `<input>`, `<textarea>`, `<select>` or `contenteditable` that a plugin
+  drew, with no key handler of its own, lost Space, Enter, the arrows, `0`, `+`, `=` and `-` to the board, and Control
+  or Command with a key to a plugin's `chord`. A `<button>` there keeps Space and Enter, which press it.
+- **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
+- **A picked line keeps its two boxes lit, an id of its own or not.** A board read a line's ends off its name, so a line
+  with an id was drawn beside two faint boxes, and a sequence's participant beside its own faint messages.
+- A drag on a page leaves no words selected. A press on a part began a selection, which showed once the part was dropped.
+- A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
+- Where an edit from elsewhere changed the words of the part a drag holds, the old words faded out over the new ones.
+- A plugin's chord or a new size that died took the board's view down with it.
+- A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.
+- **A drag's modifier acts where it is written.** `Drag.onDrop`, `during`, `withFloating`, `withSnapRadius` and
+  `withChaining` round one choice of a `closest`, a `custom`, a `whenFar` or a `between` also acted on the others: a
+  drop could land on a value nobody chose. Round the spec of a `whenFar`, one no longer holds over its background. In a
+  `between` it holds while its state is the heaviest, with a `join` while the state weighs anything.
+- After a rebase that makes a new spec, `Session.spec` was still the old one.
+
+#### Films and transitions
+
+- Facts told to a `Script.live` together that can't happen each fail with their own reason. They all gave the last one's.
+- `Motion.spotlight` dims the rest as far as `dimOpacity` says, down to nothing, and a player interrupted right after a
+  scene was shown at once leaves its parts where they are.
 - A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once.
 - `Motion.frames` with a rate that is no rate threw. It falls back to 60 a second.
 - In a timeline, a clip with a position of its own inside `Motion.all` or `Motion.stagger` was placed as if it had none,
@@ -330,14 +365,6 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   the same mark. It jumped back to how the mark is drawn, or was added to the first where that one had started after the
   timeline did. A line half drawn is drawn on to its whole length, and a mark half hidden, then revealed, ends whole:
   both stayed as they were at the cut.
-- **A PNG and a film have the letters of Latin and Cyrillic writing.** `ä`, `ß`, `é`, `ł`, `Ж` and `€` were left out of
-  them without a word. The faces `Png.layerWasm` reads hold all 728 characters of Geist, 57 kB each where they were 18 kB.
-  A letter they lack, of another script or an emoji, still needs a font of your own (`FontFiles.layer`).
-- `guide` with a need matches a word's singular and plural, and a word that a type's two sentences share: "project plan
-  with dates" finds `gantt`.
-- A field that other tools name otherwise has a fix, where one here says the same and is not set: `text` for `label`,
-  `source` and `target` for `from` and `to`. A choice too: `rectangle` is `box`, and `decision` is `diamond`.
-- A drag on a page leaves no words selected. A press on a part began a selection, which showed once the part was dropped.
 - A camera's `reset` that cuts into a player goes home to the whole scene as the frame holds it, unturned. In a `viewport`
   it went to the scene's own size in the frame's corner, and a turned view stayed turned.
 - **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it
@@ -351,7 +378,6 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A timeline sampled at `NaN` gives its first frame; it showed what steps still hold back. Turns spread by a curve that
   goes below 0 start with their group at the soonest, where they started before it.
 - `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.
-- A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - In a transition a group's transform and opacity jumped to their end on the first frame, and `pinnedPoses` was ignored,
   under less motion too.
 - What leaves a picture fades where it was drawn, in front of what it covered. It went under all that stays on the first
@@ -365,65 +391,79 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   it.
 - `Morph.blend`, `blendInto` and `between` took `splits` and did nothing with it. A whole now turns into its pieces
   there, and they into it, as in a transition, among any number of drawings.
-- Where an edit from elsewhere changed the words of the part a drag holds, the old words faded out over the new ones.
 - In a blend, which drawing `anchor` named for the camera changed with the weights, and a mark only one drawing has took
   its colours from another's palette.
-- A plugin's chord or a new size that died took the board's view down with it.
-- A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.
-- A picture's request to another host carried trace headers.
-- **A drag's modifier acts where it is written.** `Drag.onDrop`, `during`, `withFloating`, `withSnapRadius` and
-  `withChaining` round one choice of a `closest`, a `custom`, a `whenFar` or a `between` also acted on the others: a
-  drop could land on a value nobody chose. Round the spec of a `whenFar`, one no longer holds over its background. In a
-  `between` it holds while its state is the heaviest, with a `join` while the state weighs anything.
-- After a rebase that makes a new spec, `Session.spec` was still the old one.
-- Words in a look's own monospace font were measured in another face, and so were all words of a model whose own `look`
-  names a font.
 - In a film, every scene after a camera move started zoomed in again.
 - A staggered `Motion.reveal` or `Motion.hide` says how long it plays: its `durationMs` left the stagger out. What is
   placed by that length moves with it: `Position.percent("self", ...)` and `Motion.stagger(clips, { lagRatio })`.
+- A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
+  same outline closed.
+
+#### Agents, the command and pictures
+
+- `Agent.draw` of a type whose `describe` throws gives the drawing without words, as `Diagram.draw` does. It died.
+- `Agent.animate` says what is wrong with the diagram it was sent, and is not `ok` where that is an error, as `check` is
+  not. It animated what could be kept of it and said nothing of the rest.
+- Pictures are not fetched from four more ranges of IPv6 addresses that are not public: `100:0:0:1::/64`, `3fff::/20`,
+  `5f00::/16` and `fe00::/9`.
+- A rasterizer of your own that opens no sessions is given a video's fonts with every frame.
+- **A model sees the picture it asked for.** Through `Agent.toolkit` and AG-UI a PNG reached it as base64 text in its
+  next prompt, tens of thousands of characters. It is an image now, as over MCP, and stays one in a chat's later runs
+  over AG-UI.
+- **A tool says which keys of its request it does not know,** with the nearest name: they were dropped with no word. A
+  request that does not read is refused with a problem at each wrong place. An agent was told that `draw`'s `look` holds
+  a `palette`; it holds `light` and `dark`. `effect-diagram film` and `render` say it of a film's and a story's file.
+- **A tool and the command tell a mistake made at many places once,** at the first, with the others in `related` and
+  every fix in `fix`, one patch that applies whole. Fifty nodes with one shape that is none were 55,000 characters for a
+  model to read, and are 2,800. An MCP server's instructions say what `related` is.
+- `Assets.layerHttp` says what is wrong with the last answer it may follow, where it said only that there were too many
+  redirects.
+- `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
+- **A PNG and a film have the letters of Latin and Cyrillic writing.** `ä`, `ß`, `é`, `ł`, `Ж` and `€` were left out of
+  them without a word. The faces `Png.layerWasm` reads hold all 728 characters of Geist, 57 kB each where they were 18 kB.
+  A letter they lack, of another script or an emoji, still needs a font of your own (`FontFiles.layer`).
+- `guide` with a need matches a word's singular and plural, and a word that a type's two sentences share: "project plan
+  with dates" finds `gantt`.
+- A picture's request to another host carried trace headers.
 - A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
   survive.
-- A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
-  and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
-- Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
-  middle of a sentence. The room a narrow graph makes for a label still counts a sentence as one word.
-- A word of many thousand letters took time by the square of its length.
-- A word too long for its line is no longer cut inside a letter with its accents, an emoji of several code points or a
-  flag. Such an emoji (a family, one with a skin tone) is as wide as one, not as all it is made of, and marks over and
-  under letters take no room: Hebrew's points, and vowels in Thai and Hindi.
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning.
-- A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.
-- A row of a table that is not as long as its header is evened out in the description a screen reader reads, as GitHub
-  and Effect's own Markdown do: a short row gains empty cells, and cells past the header's last are left out. Only a
-  description you write yourself can hold a table.
+- `guide` with a need lists what every type is for, those that share its words first, and leaves the choice to its
+  reader. It named a type, which was often the wrong one. A type's answer gives its example before its schema.
+- The command's answers keep on one line what fits on one line. The data is the same.
+
+#### Tests, laws and recordings
+
+- `Testing.snapshot` writes a mark's own pose, and a stroke that keeps its width when zoomed. A stored snapshot with
+  one gains it.
+- A law run on a type whose own Schema code throws says what was thrown. It said "Result adapter can only return schema
+  issues".
+- `Testing.geometry` at a tolerance of 0 takes a part that only touches its box or another part as inside or apart. The
+  rounding of a sum could make it "reaches 0 px outside".
+- A law given both `models` and a `replay` token checks the models. One that draws nothing else checked nothing, and
+  passed.
+- **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
+  colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
+  law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails
+  when no model it drew has two parts to give a rule, and `reducedCuts` when no edit it drew changed a drawing. Both are in
+  `Testing.laws`, and a type with no parts, or models given (`models`), is not asked for either.
+- In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the
+  machine's time is set.
+- `Testing.snapshot` writes the gradient or pattern a line is drawn in. A stored snapshot with one gains its `def` line.
+- A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, in place of `drag.link: "pointer"`.
+
+#### For code of your own
+
+- A path with no segment draws nothing, and is reported now, `omitted` at its part. The guide to a type of your own and
+  the transit line example made theirs so: their lines are drawn, through `Scene.polyline`.
+- A frame drawn by `Visual.surround` is at least as wide as its label.
 - A scene brought into a visual (`Visual.fromScene`) keeps its gradients, patterns and effects, and the colours it names
   itself, such as those an author gave a chart: laid beside anything else or given an id, it lost them, and what they
   filled was black. Two scenes that name different gradients or effects alike each keep their own.
 - Such a scene's groups are laid with what is in them: one that is scaled, turned about a point or cut to a clip drew its
   marks elsewhere, or not at all. `Scene.translate` and `Scene.move` move the point a pose turns about, and a mark's
   clip.
-- A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
-  same outline closed.
-- `guide` with a need lists what every type is for, those that share its words first, and leaves the choice to its
-  reader. It named a type, which was often the wrong one. A type's answer gives its example before its schema.
-- The command's answers keep on one line what fits on one line. The data is the same.
-- `Svg.responsive` and the live view never show a form larger than its size, and a font given is in the page once. A
-  phone's form grew with its room, words and all, until the next form starts.
-- A look's `metrics.label.wrap` counts in graphs that run down the page too, where labels wrapped at 10 em whatever it
-  said: one of 10 to 14 is 10 there, a wider one five sevenths of itself, and a narrower one is taken as it is.
-- Text in a monospaced face without a table is measured as monospaced, and a browser with another face changes the space
-  between its letters and not their shape. Drawings with code in them change by a few pixels.
-- A name in `layout.forms` that the type doesn't have is an `unhonored` problem that lists the names there are.
-- A scene placed in another (`Scene.place`), and so each line of a film, keeps its own gradients, patterns and effects.
-  Where the host had another by the same name, the guest was painted with the host's, and where a gradient had the name
-  of a colour of the host's, the host's own marks were painted with it. A colour both palettes name is still the host's.
-- `Scene.lint` says a colour that is neither the scene's nor CSS (`wrong-value`, a warning), with the name nearest it: a
-  misspelt one was drawn black, and nothing said so. It reads fills and lines, and what gradients, patterns and effects
-  are coloured with.
-- A column of an XY chart is never drawn with a width below 0, nor the columns from right to left: a gap an author asks
-  between two, or a label of the value axis, could be wider than the chart, and what was left for the columns was less
-  than nothing. The chart asks for the width it needs.
 
 ## 3.0.1 — 2026-12-26
 

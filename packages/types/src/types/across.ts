@@ -10,7 +10,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 
-/** What a drawing across comes to: its width, margins and all, and the sizes its words are set in. */
+/** What a drawing across comes to: its width with its margins, 0 where that can't be told, and its words' sizes. */
 export interface Across {
   readonly width: number
   readonly sizes: ReadonlyArray<number>

@@ -80,17 +80,23 @@ const runsOf = /*#__PURE__*/ memoize((drawn: Scene.Scene): ReadonlyArray<Readonl
   return out
 })
 
-/** The marks whose boxes meet a box, edges touching too, in the scene's order, with those whose own are not numbers. */
-export const search = (scene: Scene.Scene, box: Box): ReadonlyArray<number> => {
+/**
+ * The marks whose boxes meet a box, edges touching too, in the scene's order, with those whose own are not numbers: all
+ * of them, or those behind the mark at `before`.
+ */
+export const search = (scene: Scene.Scene, box: Box, before = Infinity): ReadonlyArray<number> => {
   const runs = runsOf(placed(scene))
   const out: Array<number> = []
-  const walk = (level: number, i: number): void => {
-    const run = runs[level]?.[i]
-    if (run === undefined || !overlaps(run, box, -1e-9)) return
-    if (level === 0) out.push(i)
-    else for (let k = i * FAN; k < (i + 1) * FAN; k++) walk(level - 1, k)
+  const walk = (level: number, from: number, to: number): void => {
+    const run = runs[level] ?? []
+    const end = Math.min(to, run.length, level === 0 ? before : to)
+    for (let i = from; i < end; i++) {
+      if (!overlaps(run[i] ?? EVERYWHERE, box, -1e-9)) continue
+      if (level === 0) out.push(i)
+      else walk(level - 1, i * FAN, (i + 1) * FAN)
+    }
   }
-  walk(runs.length - 1, 0)
+  walk(runs.length - 1, 0, 1)
   return out
 }
 

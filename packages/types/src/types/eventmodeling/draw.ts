@@ -254,7 +254,9 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
 /** The lanes' names and the cards side by side, measured and not placed, or the title over them. */
 const across = (model: EventModeling, attempt: Diagram.DrawAttempt): Across.Across => {
   const board = boardOf(model, attempt)
-  const { s } = board
+  const { keys, s } = board
+  // Frames of one id share a column, as wide as only placing them tells.
+  if (Array.dedupe(keys).length < keys.length) return { width: 0, sizes: [] }
   const { width } = widthOf(board, 0)
   const cards = cardsOf(board, width)
   const [, names] = namesOf(board, width)

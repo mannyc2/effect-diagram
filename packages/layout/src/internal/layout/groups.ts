@@ -103,7 +103,7 @@ export const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing,
     return i < 0 ? undefined : i === 0 ? id : c[i - 1]
   }
   const known = (id: string): boolean => nodeIx.has(id) || gt.groupIx.has(id)
-  const named = new Set(Array.map(graph.edges, (e) => e.id))
+  const named = new Set(Array.map(rules.length === 0 ? [] : graph.edges, (e) => e.id))
   const problems = [
     ...(recursive || whole
       ? []
@@ -170,17 +170,20 @@ const engineOf = (k: K, g: string): Engine => {
   })
 }
 
-/** A level's rules, each narrowed to what the level holds; one its engine does not honour is said once. */
+/** A level's rules, each narrowed to the parts and lines it holds; one its engine does not honour is said once. */
 const levelRules = (
   k: K,
   id: string,
   engine: Engine,
-  holds: (id: string) => boolean,
-  line: (id: string) => boolean
-) => {
+  nodes: Graph["nodes"],
+  edges: Graph["edges"]
+): ReadonlyArray<Rule> => {
+  if (k.graph.rules.length === 0) return []
+  const ids = new Set(Array.map(nodes, (n) => n.id))
+  const lineIds = new Set(Array.map(edges, (e) => e.id))
   const whole = !k.recursive && metaOf(engine).wholeGraph === true
   return Array.flatMap(k.graph.rules, (r) => {
-    const mine = whole && P.isGroup(r) ? r : narrow(r, holds, line)
+    const mine = whole && P.isGroup(r) ? r : narrow(r, (x) => ids.has(x), (x) => lineIds.has(x))
     if (mine === undefined) return []
     if (mine !== r) k.origOf.set(mine, r)
     const at = k.pointer(r)
@@ -219,24 +222,22 @@ export const build = (k: K, id: string): Level => {
     ...own,
     ...Array.map(inner, (g) => ({ id: g, width: k.levels.get(g)?.w ?? 0, height: k.levels.get(g)?.h ?? 0 }))
   ]
-  const ids = new Set(Array.map(nodes, (n) => n.id))
-  const lineIds = new Set(Array.map(lines, (l) => l.edge.id))
+  const edges = Array.map(lines, (l) => l.edge)
   const level: Graph = {
     ...graph,
     direction: k.directionOf(id),
     nodes,
-    edges: Array.map(lines, (l) => l.edge),
+    edges,
     groups: recursive ? [] : graph.groups,
-    rules: levelRules(k, id, engine, (x) => ids.has(x), (x) => lineIds.has(x))
+    rules: levelRules(k, id, engine, nodes, edges)
   }
   const gap = id === "" ? undefined : k.groupRules.get(id)?.gap
   const spacing = gap === undefined ? k.spacing : { ...k.spacing, node: gap }
-  const edges = Array.map(lines, (l) => l.i)
   return {
     id,
     graph: level,
     own: own.length,
-    edges,
+    edges: Array.map(lines, (l) => l.i),
     engine,
     spacing,
     placed: P.empty(level),

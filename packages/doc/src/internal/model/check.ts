@@ -381,9 +381,12 @@ const READ = 1.5e8
  * or `READ` a name is told with no ids and no fix, as a removal would be a guess: it gets them once those before it are
  * mended.
  */
-const dangling = (cat: Part.Catalog, doc: unknown, all: ReadonlyArray<Keyed>, decodes: Decodes, reach?: number) => {
+const dangling = (cat: Part.Catalog, doc: unknown, all: ReadonlyArray<Keyed>, schema: Schema.Top, reach?: number) => {
+  const refs = danglingIn(cat, doc, all)
+  if (refs.length === 0) return []
+  const decodes = elementTests(schema)
   const nearest = Keys.finder(LISTED, COMPARED, READ)
-  return Array.map(danglingIn(cat, doc, all), (ref): Problem.Problem => {
+  return Array.map(refs, (ref): Problem.Problem => {
     const { e, i, path, site, v } = ref
     const from = Option.getOrUndefined(Array.findFirst(all, (k) => k.coll.key === site.from))
     // A reference to its own collection does not retarget to the part that holds it.
@@ -481,7 +484,7 @@ export const inspect = <M>(schema: Codec<M>, input: unknown, reach?: number) => 
   const problems = [
     ...(Result.isFailure(strict) ? fromIssue(strict.failure.issue, doc, Keys.collsOf(cat), STRICT) : []),
     ...duplicates(cat, all),
-    ...dangling(cat, doc, all, elementTests(schema), reach)
+    ...dangling(cat, doc, all, schema, reach)
   ]
   if (Array.some(problems, Problem.isError)) return { model: undefined, problems }
   const model = Result.isSuccess(strict) ? strict : Schema.decodeUnknownResult(schema, ALL)(doc)

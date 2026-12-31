@@ -95,11 +95,12 @@ const fencesOf = (lines: ReadonlyArray<string>): readonly [number, number] | und
 }
 /** Reads a block's YAML, which refuses a quoted text whose later lines are not indented, so those are joined. */
 const blockOf = (name: string, yaml: string, span: Span): Result.Result<Block, Prob> => {
-  const joined = Array.map(
-    String.split(yaml, /((?<=^|\s)#[^\n]*|"(?:[^"\\]|\\.)*")/s),
-    (t, i) => (i % 2 === 0 ? t : String.replace(t, /\s*\n\s*/g, " "))
-  )
-  const read = Result.orElse(Yaml.parse(yaml), (e) => Result.mapError(Yaml.parse(Array.join(joined, "")), () => e))
+  const joined = () =>
+    Array.map(
+      String.split(yaml, /((?<=^|\s)#[^\n]*|"(?:[^"\\]|\\.)*")/s),
+      (t, i) => (i % 2 === 0 ? t : String.replace(t, /\s*\n\s*/g, " "))
+    )
+  const read = Result.orElse(Yaml.parse(yaml), (e) => Result.mapError(Yaml.parse(Array.join(joined(), "")), () => e))
   if (Result.isFailure(read)) return Result.fail(prob("syntax", `${name} does not read: ${read.failure.message}`, span))
   const said = read.success === null && name === FRONT ? {} : read.success
   if (!Predicate.isObject(said)) return Result.fail(prob("syntax", `${name} must be a YAML mapping`, span))
@@ -128,9 +129,11 @@ const cut = (text: string) => {
   const fences = fencesOf(lines)
   if (fences) {
     const [said, span] = take(...fences)
-    add(FRONT, String.replace(said, /^.*\n?|\n?.*$/g, ""), span)
+    // The last line is looked for where a line starts, not at every letter.
+    add(FRONT, String.replace(said, /^.*\n?|\n?(?<=[\n\r\u2028\u2029]).*$/g, ""), span)
   }
-  for (let i = 0; i < lines.length; i++) {
+  const directed = String.includes(text, "%%{")
+  for (let i = 0; directed && i < lines.length; i++) {
     const line = lines[i] ?? ""
     const [words = "", beside] = besideOf(line) ?? []
     if (beside === undefined && !/^\s*%%\{/.test(line)) continue

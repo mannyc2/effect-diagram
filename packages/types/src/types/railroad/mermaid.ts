@@ -27,26 +27,31 @@ interface Told {
   readonly atoms: ReadonlyArray<string>
   readonly before?: ReadonlyArray<string>
   readonly bar: string
-  /** The tokens, each named by its group or else by its text; `skip` is no token. */
+  /** The tokens, each named in `kinds` by its group or else by its text; `skip` is no token. */
   readonly tokens: RegExp
+  readonly kinds: ReadonlyArray<string>
 }
 // dprint-ignore: a table
 const NOTATIONS: Record<Notation, Told> = {
   railroad: {
     keyword: "railroad-beta", is: ["="], atoms: [], bar: "",
-    tokens: /(?<skip>\s+|%%[^\n]*|\/\*[^]*?\*\/)|(?<str>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(?<id>[A-Za-z_][\w-]*)|[=;(),]|(?<bad>[^])/g
+    tokens: /(\s+|%%[^\n]*|\/\*[^]*?\*\/)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|([A-Za-z_][\w-]*)|[=;(),]|([^])/g,
+    kinds: ["skip", "str", "id", "bad"]
   },
   ebnf: {
     keyword: "railroad-ebnf-beta", is: ["=", "::="], atoms: ["str", "id", "special", "(", "[", "{"], bar: "|",
-    tokens: /(?<skip>\s+|%%[^\n]*|\(\*[^]*?\*\)|\/\*[^]*?\*\/)|(?<special>\?(?=[^?;]*[^?\s;][^?;]*\?)[^?;]*\?)|(?<str>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(?<id>[A-Za-z_][\w-]*)|::=|[=;|,()[\]{}?*+-]|(?<bad>[^])/g
+    tokens: /(\s+|%%[^\n]*|\(\*[^]*?\*\)|\/\*[^]*?\*\/)|(\?(?=[^?;]*[^?\s;][^?;]*\?)[^?;]*\?)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|([A-Za-z_][\w-]*)|::=|[=;|,()[\]{}?*+-]|([^])/g,
+    kinds: ["skip", "special", "str", "id", "bad"]
   },
   abnf: {
     keyword: "railroad-abnf-beta", is: ["="], atoms: ["str", "num", "id", "(", "["], before: ["rep"], bar: "/",
-    tokens: /(?<skip>\s+|%%[^\n]*|;[ \t]*[^\s][^\n]*)|(?<str>"[^"\n]*")|(?<num>%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?)|(?<rep>\d*\*\d*|\d+)|(?<id>[A-Za-z][A-Za-z0-9-]*)|[=/()[\];]|(?<bad>[^])/g
+    tokens: /(\s+|%%[^\n]*|;[ \t]*[^\s][^\n]*)|("[^"\n]*")|(%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?)|(\d*\*\d*|\d+)|([A-Za-z][A-Za-z0-9-]*)|[=/()[\];]|([^])/g,
+    kinds: ["skip", "str", "num", "rep", "id", "bad"]
   },
   peg: {
     keyword: "railroad-peg-beta", is: ["<-"], atoms: ["str", "id", ".", "("], before: ["&", "!"], bar: "/",
-    tokens: /(?<skip>\s+|%%[^\n]*|#[^\n]*)|(?<str>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(?<id>[A-Za-z_][\w-]*)|<-|[;/&!?*+().]|(?<bad>[^])/g
+    tokens: /(\s+|%%[^\n]*|#[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|([A-Za-z_][\w-]*)|<-|[;/&!?*+().]|([^])/g,
+    kinds: ["skip", "str", "id", "bad"]
   }
 }
 const all: ReadonlyArray<Notation> = ["railroad", "ebnf", "abnf", "peg"]
@@ -60,11 +65,13 @@ interface Tok {
   readonly v: string
   readonly at: number
 }
-const scan = (text: string, notation: Notation): ReadonlyArray<Tok> =>
-  Array.flatMap([...String.matchAll(text, NOTATIONS[notation].tokens)], ({ 0: v, groups = {}, index: at = 0 }) => {
-    const [k = v] = Array.filter(Record.keys(groups), (name) => groups[name] !== undefined)
-    return k === "skip" ? [] : [{ k, v, at }]
+const scan = (text: string, notation: Notation): ReadonlyArray<Tok> => {
+  const { kinds, tokens } = NOTATIONS[notation]
+  return Array.flatMap([...String.matchAll(text, tokens)], (m) => {
+    const k = Option.getOrElse(Array.findFirst(kinds, (_, i) => m[i + 1] !== undefined), () => m[0])
+    return k === "skip" ? [] : [{ k, v: m[0], at: m.index ?? 0 }]
   })
+}
 
 const ESCAPES: Readonly<Record<string, string>> = { n: "\n", r: "\r", t: "\t" }
 const unescape = (q: string) => K.unescape(String.slice(q, 1, -1), ESCAPES, true)
@@ -200,7 +207,14 @@ const lines = (text: string): Array<F.Line> => {
     out.push({ line: start + 1, endLine: i + 1, text: s })
   }
   const rest = Array.join(raw.slice(i), "\n")
-  const lineAt = (at: number) => i + String.split(String.slice(rest, 0, at), "\n").length
+  let line = i + 1
+  let counted = 0
+  /** The line a place is on, which is past the one asked for before. */
+  const lineAt = (at: number) => {
+    line += String.split(String.slice(rest, counted, at), "\n").length - 1
+    counted = at
+    return line
+  }
   let from: number | undefined
   for (const tok of scan(rest, notationOf(String.trim(out[0]?.text ?? "")))) {
     from ??= tok.at

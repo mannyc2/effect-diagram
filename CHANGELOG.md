@@ -28,6 +28,11 @@ is in [docs/MIGRATING.md](docs/MIGRATING.md).
 - A look's motion says two things more, for a film to read: the curve of going from one place to another
   (`motion.travel`), and how many pictures a second it is drawn at (`motion.cadence`).
 
+### Faster
+
+- Reading and drawing take a fifth less time than in 4.0.0, writing a tenth, and a layout makes half the garbage. That is
+  a tenth more time than 3.0.0 took, and as much garbage. Every drawing is the same.
+
 ## 4.0.0 — 2026-12-30
 
 A smaller library: the same diagrams, looks, films and boards from less code. What went, and what to write instead, is

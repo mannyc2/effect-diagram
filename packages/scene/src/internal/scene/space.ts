@@ -293,18 +293,24 @@ const drawn = (m: Mark): Nested => {
 export const nested = (scene: Scene.Scene): ReadonlyArray<Nested> => {
   const root: Array<Nested> = []
   const open: Array<{ readonly level: Level; readonly children: Array<Nested> }> = []
+  let into = root
+  let last: Mark | undefined
   for (const m of scene.marks) {
-    const levels = levelsOf(scene, m)
-    let depth = 0
-    while (depth < open.length && open[depth]?.level === levels[depth]) depth++
-    open.length = depth
-    let into = open[depth - 1]?.children ?? root
-    for (const level of levels.slice(depth)) {
-      const children: Array<Nested> = []
-      into.push({ ...openOf(scene, level, groupsOf(scene, m)[0]), children })
-      open.push({ level, children })
-      into = children
+    // A mark in the same group and layer as the one before it goes where that went.
+    if (last === undefined || m.group !== last.group || m.layer !== last.layer) {
+      const levels = levelsOf(scene, m)
+      let depth = 0
+      while (depth < open.length && open[depth]?.level === levels[depth]) depth++
+      open.length = depth
+      into = open[depth - 1]?.children ?? root
+      for (const level of levels.slice(depth)) {
+        const children: Array<Nested> = []
+        into.push({ ...openOf(scene, level, groupsOf(scene, m)[0]), children })
+        open.push({ level, children })
+        into = children
+      }
     }
+    last = m
     into.push(drawn(m))
   }
   return root

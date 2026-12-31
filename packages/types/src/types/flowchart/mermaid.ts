@@ -106,11 +106,11 @@ const shape: F.Piece<{ readonly label?: string | undefined; readonly shape?: Sha
   read: (to, [bracket = "", props = ""], cx) => {
     const has = ([open, close]: readonly [string, string, string]) =>
       String.startsWith(bracket, open) && String.endsWith(bracket, close)
-    for (const [open, close, name] of Array.take(Array.filter(K.BRACKETS, has), 1)) {
+    for (const [open, close, name] of bracket === "" ? [] : Array.take(Array.filter(K.BRACKETS, has), 1)) {
       to["label"] = K.clean(String.slice(bracket, open.length, -close.length))
       to["shape"] = name
     }
-    for (const [, key = "", raw = ""] of String.matchAll(props, PAIR)) {
+    for (const [, key = "", raw = ""] of props === "" ? [] : String.matchAll(props, PAIR)) {
       const said = String.trim(raw)
       const [known] = Array.filter(SHAPES, ([, ...names]) => Array.contains(names, said))
       if (key === "label") to["label"] = K.clean(raw)
@@ -147,12 +147,14 @@ const link: F.Piece<Omit<Model["edges"][number], "from" | "to">> = {
     const dots = String.replace(run, /-/g, "").length
     const line = run[0] === "~" ? "invisible" : dots === 0 ? "solid" : run[0] === "=" ? "thick" : "dotted"
     const length = line === "invisible" ? dots - 2 : line === "dotted" ? dots : run.length - 1
+    const first = endOf(tail)
+    const last = endOf(head)
     Object.assign(to, {
       id,
       label: label === undefined ? undefined : K.clean(label),
       line: line === "solid" ? undefined : line,
-      head: line === "invisible" ? "none" : endOf(head) === "arrow" ? undefined : endOf(head),
-      tail: endOf(tail) === "none" ? undefined : endOf(tail),
+      head: line === "invisible" ? "none" : last === "arrow" ? undefined : last,
+      tail: first === "none" ? undefined : first,
       length: length > 1 ? length : undefined
     })
   },

@@ -53,11 +53,12 @@ const holdersOf = (kind: Kind, form: Form) => {
 
 const spanOf = (l: Line): Span => {
   const column = l.column ?? 1
+  const last = l.endLine === l.line ? l.text : Array.lastNonEmpty(String.split(l.text, "\n"))
   return {
     line: l.line,
     column: column + l.text.length - String.trimStart(l.text).length,
     endLine: l.endLine,
-    endColumn: column + Array.lastNonEmpty(String.split(l.text, "\n")).length
+    endColumn: column + last.length
   }
 }
 
@@ -98,6 +99,7 @@ const ordered = (
 const CODE = /(?:(?<!(?:fill|color|stroke|background)\s*:\s*)#|&)\w+;$/i
 /** A line without the `%%` comment that ends it, if one does outside quotes. */
 const unnoted = (t: string): string => {
+  if (!String.includes(t, "%%")) return t
   const [said = ""] = [...String.matchAll(t, /"[^"]*(?:"|$)|\s%%[^\n]*/g)].at(-1) ?? []
   const noted = !String.startsWith(said, "\"") && String.endsWith(t, said)
   return noted ? String.trimEnd(String.slice(t, 0, t.length - said.length)) : t
@@ -126,11 +128,12 @@ const prepared = (kind: Kind, form: Form) => {
     holderOf: holdersOf(kind, form),
     /** A line's regex, made once. */
     regex: (of: Body | Statement | Form, re: string): globalThis.RegExp => {
+      const known = compiled.get(of)
+      if (known) return known
       const many = "many" in of && of.many === true
-      const known = compiled.get(of) ??
-        new RegExp.RegExp(many ? `(?:${re})|(${PASSED})` : `^${re}$`, many ? `${flags}g` : flags)
-      compiled.set(of, known)
-      return known
+      const made = new RegExp.RegExp(many ? `(?:${re})|(${PASSED})` : `^${re}$`, many ? `${flags}g` : flags)
+      compiled.set(of, made)
+      return made
     },
     header: form.header ?? words("", [[undefined, form.keyword, ...(form.aliases ?? [])]]),
     /** The fields a model has also when they are empty. */
@@ -149,14 +152,14 @@ const prepared = (kind: Kind, form: Form) => {
 /** The parts read so far: each collection's in order, the first by each key, and where each was read. */
 const partsRead = ({ keyOf }: Prepared) => {
   const colls = new Map<string, Array<Fields>>()
-  const keyed = new Map<string, Fields>()
+  const keyed = new Map<string, Map<string, Fields>>()
   const spans = new Map<Fields, Span>()
   const of = (coll: string): Array<Fields> => {
     const known = colls.get(coll) ?? []
     colls.set(coll, known)
     return known
   }
-  const find = (coll: string, id: string) => keyed.get(`${coll}/${id}`)
+  const find = (coll: string, id: string) => keyed.get(coll)?.get(id)
   return {
     of,
     find,
@@ -164,12 +167,14 @@ const partsRead = ({ keyOf }: Prepared) => {
     add: (coll: string, part: Fields, at: Span): void => {
       of(coll).push(part)
       spans.set(part, at)
-      const key = `${coll}/${keyOf(coll, part)}`
-      if (!keyed.has(key)) keyed.set(key, part)
+      const key = keyOf(coll, part)
+      const known = keyed.get(coll) ?? new Map<string, Fields>()
+      keyed.set(coll, known)
+      if (!known.has(key)) known.set(key, part)
     },
     drop: (coll: string, is: (part: Fields) => boolean): void => {
       const [gone, kept] = Array.partition(of(coll), (p) => (is(p) ? Result.succeed(p) : Result.fail(p)))
-      for (const p of gone) if (find(coll, keyOf(coll, p)) === p) keyed.delete(`${coll}/${keyOf(coll, p)}`)
+      for (const p of gone) if (find(coll, keyOf(coll, p)) === p) keyed.get(coll)?.delete(keyOf(coll, p))
       colls.set(coll, kept)
     },
     /** Puts a collection's parts in the order of `all`. */
@@ -283,8 +288,9 @@ const inBody = ({ cx, open, ready }: Text, lineOf: (b: Body) => string): boolean
 const step = (text: Text, t: string, line = t): void => {
   const { cx, open, ready: { form, inTurn, regex } } = text
   const said = unended(t)
-  const lineOf = (s: { readonly whole?: boolean | undefined }) => (s.whole || form.whole?.test(t) ? t : said)
-  if (closes(text, said) || inBody(text, lineOf)) return
+  const own = form.whole?.test(t) ? t : said
+  const lineOf = (s: { readonly whole?: boolean | undefined }) => (s.whole ? t : own)
+  if (open.all.length > 0 && (closes(text, said) || inBody(text, lineOf))) return
   const { block } = open.all.at(-1) ?? {}
   for (const s of block?.body && !block.holds ? [] : inTurn) {
     const got = regex(s, s.line.re).exec(lineOf(s))

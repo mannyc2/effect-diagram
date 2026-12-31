@@ -28,17 +28,20 @@ export const descrLines = (text: string): Array<F.Line> => joinLines(text, opens
 const BRACED = /\}|((?:"(?:\\.?|[^"\\])*(?:"|$)|%(?!%)|[^{}"%])*)(\{|%%.*)?/g
 
 /** Lines cut after each `{` and round each `}` outside quotes; with `stripComments`, less what follows a `%%`. */
-export const braced = (text: string, stripComments = false): Array<F.Line> =>
-  Array.flatMap(
-    descrLines(text),
-    (l) =>
-      /^\s*accDescr\s*\{/.test(l.text) ?
-        [l] :
-        Array.flatMap([...String.matchAll(l.text, BRACED)], ({ 0: all, 1: before = "", 2: end = "", index = 0 }) => {
-          const text = stripComments && /^%%(?!\{)/.test(end) ? before : all
-          return String.trim(text) === "" ? [] : [{ ...l, column: index + 1, text }]
-        })
-  )
+export const braced = (text: string, stripComments = false): Array<F.Line> => {
+  const said = Array.filter(descrLines(text), (l) => String.hasNonWhitespace(l.text))
+  return Array.flatMap(said, (l) => {
+    if (/^\s*accDescr\s*\{/.test(l.text)) return [l]
+    if (!/[{}]|%%/.test(l.text)) return [{ ...l, column: 1 }]
+    return Array.flatMap(
+      [...String.matchAll(l.text, BRACED)],
+      ({ 0: all, 1: before = "", 2: end = "", index = 0 }) => {
+        const text = stripComments && /^%%(?!\{)/.test(end) ? before : all
+        return String.trim(text) === "" ? [] : [{ ...l, column: index + 1, text }]
+      }
+    )
+  })
+}
 
 const PAIRS = /(\w+)\s*:\s*("(?:[^"\\]|\\.)*"|[^,]*?)\s*(?:,|$)/g
 

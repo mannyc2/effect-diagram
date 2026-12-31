@@ -279,7 +279,7 @@ const NOTED: F.Names = /*#__PURE__*/ (() => ({ ...NAME, re: "[^,]+?" }))()
 /** Statements end at a line's end or at a `;`, and a `#` starts a comment, unless it starts an entity (`#59;`). */
 const split = (text: string): ReadonlyArray<F.Line> =>
   Array.flatMap(K.joinLines(text, K.opensDescr), (l) => {
-    if (String.includes(l.text, "\n") || /^\s*%%/.test(l.text)) return [l]
+    if (!/[#;]/.test(l.text) || String.includes(l.text, "\n") || /^\s*%%/.test(l.text)) return [l]
     const [said] = String.split(l.text, /#(?!(?:x[0-9a-f]+|\d+|[a-z]+);)/i)
     let next = 1
     return Array.map(String.split(said, /(?<!#(?:x[0-9a-f]+|\d+|[a-z]+));/i), (text) => {

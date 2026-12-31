@@ -119,7 +119,7 @@ const familyOf = (family: string, fallback?: ReadonlyArray<string>): string =>
  * line's ends; a tab is measured as four.
  */
 const spaced = (text: string, before = "", after = ""): string => {
-  if (!String.includes(text, "  ") && !String.includes(text, "\t") && String.trim(text) === text) return text
+  if (!/^\s|\s$| {2}|\t/.test(text)) return text
   const shown = String.replaceAll(text, "\t", "    ")
   const among = `${String.takeRight(before, 1) || " "}${shown}${String.takeLeft(after, 1) || " "}`
   return String.slice(1, -1)(String.replace(among, / (?=[ \t])|(?<=[ \t]) /g, "\u00a0"))
@@ -158,7 +158,8 @@ const linesOf = (d: Drawing, m: Scene.Text): Array<Element> => {
     const placed = (across: number, width: number): Element["attrs"] => ({
       x: across,
       y,
-      ...(width > 0 && { textLength: width, lengthAdjust })
+      textLength: width > 0 ? width : undefined,
+      lengthAdjust: width > 0 ? lengthAdjust : undefined
     })
     const own = pieces?.[i]
     // Words changed since they were measured are set one way.
@@ -273,6 +274,29 @@ const strokeDef = (def: Element, m: Scene.Mark, width: number): Element => {
   }
 }
 
+/**
+ * A shape's attributes, and with them those of its line, its fade, its map and its face. Most marks have few, so each is
+ * set only where it is there; but the style always, as a board's view adds the colours to it, in its place.
+ */
+const withLine = (
+  d: Drawing,
+  m: Scene.Mark,
+  attrs: Element["attrs"],
+  p: Scene.Paint,
+  width: number | undefined
+): Element["attrs"] => {
+  const all: Record<string, string | number | undefined> = { ...attrs }
+  if (width !== undefined) all["stroke-width"] = width
+  if (p.dash !== undefined && p.dash.length > 0) all["stroke-dasharray"] = Array.join(Array.map(p.dash, num), " ")
+  if (p.dashOffset !== undefined) all["stroke-dashoffset"] = p.dashOffset
+  if (p.cap !== undefined) all["stroke-linecap"] = p.cap
+  if (p.strokeScaling === "fixed") all["vector-effect"] = "non-scaling-stroke"
+  if (p.opacity !== undefined) all["opacity"] = p.opacity
+  if (m.transform !== undefined) all["transform"] = matrix(m.transform)
+  all["style"] = faceOf(d, m)
+  return all
+}
+
 /** A mark's own element: its shape, its colours and lines, its map. A stroke whose colour is refused has no width. */
 export const markOf = (d: Drawing, m: Scene.Mark): Element => {
   const { attrs, children, fill, paint: p = {}, refs, tag } = Scene.isImage(m)
@@ -291,17 +315,7 @@ export const markOf = (d: Drawing, m: Scene.Mark): Element => {
       ? paint.refs
       : { ...paint.refs, stroke: strokeDef(named, m, width) },
     tag,
-    attrs: {
-      ...attrs,
-      "stroke-width": width,
-      "stroke-dasharray": p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined,
-      "stroke-dashoffset": p.dashOffset,
-      "stroke-linecap": p.cap,
-      "vector-effect": p.strokeScaling === "fixed" ? "non-scaling-stroke" : undefined,
-      opacity: p.opacity,
-      transform: m.transform && matrix(m.transform),
-      style: faceOf(d, m)
-    },
+    attrs: withLine(d, m, attrs, p, width),
     children,
     mark: m,
     key: m.id

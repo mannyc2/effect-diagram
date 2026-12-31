@@ -118,8 +118,8 @@ export const under = (name: string, what: string): string => (name === "" ? what
 
 /**
  * A mark: its kind, what it draws, what it says and is made of, its role, its id (its part's key, then what it is of the
- * part) and its kind's own fields. Every mark of every drawing is made here, in two objects and not one a field: a
- * literal that starts with a spread is copied whole (bench: 298 ns a mark in Node with a spread a field, 116 so).
+ * part) and its kind's own fields. Every mark of every drawing is made here, its fields put on one object: a literal
+ * that starts with a spread is copied whole (bench, in Node: 138 ns a mark made by two spreads, 102 so).
  */
 const marked = <Tag extends Scene.Mark["_tag"], Own>(
   _tag: Tag,
@@ -137,7 +137,7 @@ const marked = <Tag extends Scene.Mark["_tag"], Own>(
   const id = key === undefined ? name : name === "" ? key : `${key}#${name}`
   if (label !== undefined) mark.label = label
   if (made !== undefined) mark.made = made
-  return { ...mark, role, id, ...own }
+  return Object.assign(mark, { role, id }, own)
 }
 
 /** What some options say, those left undefined not among them, so what is drawn equals the same drawn without. */

@@ -144,9 +144,10 @@ const coloursOf = (defs: Scene.Defs): ReadonlyArray<string> => [
 /** Of `names`, those `look` or `own` defines (the look first), in their order; none when it defines none of them. */
 const named = <D>(
   names: Iterable<string>,
-  own: Readonly<Record<string, D>> = {},
-  look: Readonly<Record<string, D>> = {}
+  own: Readonly<Record<string, D>> | undefined,
+  look: Readonly<Record<string, D>> | undefined
 ): Record<string, D> | undefined => {
+  if (own === undefined && look === undefined) return undefined
   const all = { ...own, ...look }
   const out = Record.fromEntries(Array.flatMap(Array.fromIterable(names), (n) => {
     const d = Record.has(all, n) ? all[n] : undefined

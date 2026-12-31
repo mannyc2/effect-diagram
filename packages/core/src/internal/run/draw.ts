@@ -95,10 +95,11 @@ export const lookOf = (name: string, model: unknown, given: Look.Look) => {
 
 /** The model's own look rules, by where a fix removes them. */
 const rulesOf = (name: string, mine: Look.Override | undefined) => {
+  if (mine === undefined) return []
   const type = `/look/types/${JsonPointer.escapeToken(name)}`
   return [
-    ...Array.map(mine?.rules ?? [], (r, i) => [r, `/look/rules/${i}`] as const),
-    ...Array.map(mine?.types?.[name]?.rules ?? [], (r, i) => [r, `${type}/rules/${i}`] as const)
+    ...Array.map(mine.rules ?? [], (r, i) => [r, `/look/rules/${i}`] as const),
+    ...Array.map(mine.types?.[name]?.rules ?? [], (r, i) => [r, `${type}/rules/${i}`] as const)
   ]
 }
 
@@ -354,8 +355,9 @@ const painted = <M>(
     // A drawing that says its own contrast (venn, radar, xychart) is not said twice.
     const said = new Set(Array.flatMap(problems, (q) => (q.code === "low-contrast" ? [q.at] : [])))
     const all = [...problems, ...Array.filter(legible, (q) => !said.has(q.at))]
-    const kept = scene.marks.length === fitted.marks.length && Array.every(scene.marks, (m, i) => m === fitted.marks[i])
-    if (from === undefined || !kept) {
+    const kept = () =>
+      scene.marks.length === fitted.marks.length && Array.every(scene.marks, (m, i) => m === fitted.marks[i])
+    if (from === undefined || !kept()) {
       return Effect.succeed<Painted<M>>({ drawn: drawnOf(model, scene, all), visual: undefined })
     }
     const visual = Visual.withBackdrop(Visual.fromScene({ ...scene, marks: [] }), from.visual)

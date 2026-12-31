@@ -2,6 +2,8 @@ LICENSE
 README.md
 dist/Types.d.ts
 dist/Types.js
+dist/types/across.d.ts
+dist/types/across.js
 dist/types/agentflow/draw.d.ts
 dist/types/agentflow/draw.js
 dist/types/agentflow/index.d.ts

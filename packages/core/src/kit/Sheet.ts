@@ -442,8 +442,8 @@ export const sheet = <M extends { readonly title?: string }>(
         const [dx, dy] = answers.nudge("title")
         head.text(undefined, "title", title, [margin + dx, margin + dy], { role: "title" })
         const { fills, groups, marks } = laid()
-        const drawn = boxOf(Array.filter(marks, counts), groups)
         const all = boxOf(marks, groups)
+        const drawn = Array.every(marks, counts) ? all : boxOf(Array.filter(marks, counts), groups)
         const across = least > 0 ? [0, least] as const : [drawn.x, drawn.width] as const
         const [px, py, pw, ph] = o.plot ?? [across[0], drawn.y, across[1], drawn.height]
         const x = Math.min(px, all.x + margin)

@@ -234,6 +234,8 @@ export const make = (names = ""): Pen => {
         return name
       },
       drawn: () => {
+        const defs = { fills: Record.fromEntries(fills) }
+        if (groups.size === 0) return { marks: Array.copy(marks), groups: [], defs }
         const ids = called()
         return {
           marks: Array.map(marks, (mark) => {
@@ -244,7 +246,7 @@ export const make = (names = ""): Pen => {
             const parent = ids.get(g?.parent)
             return { ...g?.group, id, ...(parent === undefined ? {} : { parent }) }
           }),
-          defs: { fills: Record.fromEntries(fills) }
+          defs
         }
       }
     }

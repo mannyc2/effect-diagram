@@ -322,11 +322,15 @@ const passed = <M>({ minText, width }: Ladder<M>, need: Need, lastRung: boolean)
   return !lastRung || width === 0 || width / need.width < least
 }
 
-/** The attempt kept: its scene at `scale`, its fit recorded, and the problems of its form change and `lost`. */
+/**
+ * The attempt kept: its scene, whose smallest text is `small`, at `scale`, its fit recorded, and the problems of its form
+ * change and `lost`.
+ */
 const fitted = <M>(
   ladder: Ladder<M>,
   at: Attempt<M>,
   scene: Scene.Scene,
+  small: number,
   scale: number,
   lost: ReadonlyArray<Problem.Problem>
 ): Scene.Scene => {
@@ -347,7 +351,7 @@ const fitted = <M>(
       given: ladder.width,
       needed: scene.width,
       scale,
-      smallestText: smallest(scene) * scale,
+      smallestText: small * scale,
       changes,
       problems: [...ladder.strangers, ...moved, ...lost, ...scene.fit.problems]
     }
@@ -386,13 +390,13 @@ const judged = <M>(ladder: Ladder<M>, at: Attempt<M>, scene: Scene.Scene, lastRu
     const room = width ?? 0
     const expected = { room, needs, overflow: needs - room }
     const message = `needs ${expected.overflow} px more than its ${room}; it scrolls`
-    return fitted(ladder, at, scene, least, [
+    return fitted(ladder, at, scene, small, least, [
       Problem.make("scrolls", "", message, { expected }),
       ...(small > 0 ? [Problem.make("text-floor", "", `text at the ${minText} px floor`)] : []),
       ...Array.map(asWritten ? ["forms"] : Array.filter([...blocked], (b) => b !== "direction"), tooNarrow)
     ])
   }
-  return { kept: keeps ? fitted(ladder, at, scene, scale, []) : undefined, scrolled }
+  return { kept: keeps ? fitted(ladder, at, scene, small, scale, []) : undefined, scrolled }
 }
 
 /**

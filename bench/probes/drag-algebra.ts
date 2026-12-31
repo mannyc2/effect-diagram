@@ -15,8 +15,9 @@
  * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start`, each on the event loop (under
  *       `runSync` the actor's fiber never runs, so no render lands) and each move followed by every render landing
  *       (`awaitSettled`) before the next move and the drop, so the drag holds every render it keeps, the worst case,
- *       and what it drops is the same at any load; the drop kept. `diagrams` and `measures` are not this probe's
- *       (they run nothing and read about 0).
+ *       and what it drops is the same at any load; the drop kept. The same on three nodes, for between the readings
+ *       of what thousands of drags keep. `diagrams` and `measures` are not this probe's (they run nothing and read
+ *       about 0).
  *
  * DRAG_NODES (default the fixture's 100) draws a chain of that many nodes, as the fixture is; DRAG_MODEL=nested
  * spreads them over groups in groups (3 outer groups of 2 inner ones per 100 nodes).
@@ -191,44 +192,46 @@ export const probe: Probe = {
   heap: async (ctx) => {
     const L = await load(ctx)
     const { Effect } = L
-    return (fixture: HeapFixture): HeapWork => ({
-      diagrams: () => () => {},
-      measures: () => () => {},
-      drags: () => {
-        const feeds: Any = fixture.feeds
-        let model: Any = {
-          title: feeds.title,
-          nodes: feeds.nodes.map((n: Any) => ({ id: n.id, label: n.label })),
-          edges: feeds.edges.map((e: Any) => ({ from: e.from, to: e.to }))
-        }
-        const ids: ReadonlyArray<string> = model.nodes.map((n: Any) => n.id)
-        return async (index) => {
-          const scene = L.draw(model)
-          const part = ids[index % ids.length]!
-          const onto = ids[(index + 2) % ids.length]!
-          const from = L.Memory.grabIn(scene, `nodes/${part}`, L.Memory.CENTER_GRAB)
-          const to = L.Memory.grabIn(scene, `nodes/${onto}`, L.Memory.CENTER_GRAB)
-          const dropped = await L.runLoop<Any>(Effect.scoped(Effect.gen(function*() {
-            const session = yield* L.Drag.start(L.target, {
-              state: model,
-              scene,
-              part: `nodes/${part}`,
-              pointer: { at: from, t: 0, seq: 0 }
-            })
-            const path = [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]
-            for (const [i, at] of path.entries()) {
-              yield* session.move({ at, t: FRAME_MS * (i + 1), seq: i + 1 })
-              // Every render lands before the pointer goes on: the most the drag holds, whatever the machine's load.
-              yield* Effect.timeout(session.awaitSettled, 60_000)
-            }
-            return yield* session.drop
-          })))
-          if (L.Option.isSome(dropped)) {
-            const next = L.Patch.apply(L.Flowchart)(model, dropped.value.patch)
-            if (L.Result.isSuccess(next)) model = next.success
+    /** Drags of each node of a flowchart in turn onto the one two after it, each drop kept. */
+    const dragsOf = (feeds: Any) => () => {
+      let model: Any = {
+        title: feeds.title,
+        nodes: feeds.nodes.map((n: Any) => ({ id: n.id, label: n.label })),
+        edges: feeds.edges.map((e: Any) => ({ from: e.from, to: e.to }))
+      }
+      const ids: ReadonlyArray<string> = model.nodes.map((n: Any) => n.id)
+      return async (index: number) => {
+        const scene = L.draw(model)
+        const part = ids[index % ids.length]!
+        const onto = ids[(index + 2) % ids.length]!
+        const from = L.Memory.grabIn(scene, `nodes/${part}`, L.Memory.CENTER_GRAB)
+        const to = L.Memory.grabIn(scene, `nodes/${onto}`, L.Memory.CENTER_GRAB)
+        const dropped = await L.runLoop<Any>(Effect.scoped(Effect.gen(function*() {
+          const session = yield* L.Drag.start(L.target, {
+            state: model,
+            scene,
+            part: `nodes/${part}`,
+            pointer: { at: from, t: 0, seq: 0 }
+          })
+          const path = [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]
+          for (const [i, at] of path.entries()) {
+            yield* session.move({ at, t: FRAME_MS * (i + 1), seq: i + 1 })
+            // Every render lands before the pointer goes on: the most the drag holds, whatever the machine's load.
+            yield* Effect.timeout(session.awaitSettled, 60_000)
           }
+          return yield* session.drop
+        })))
+        if (L.Option.isSome(dropped)) {
+          const next = L.Patch.apply(L.Flowchart)(model, dropped.value.patch)
+          if (L.Result.isSuccess(next)) model = next.success
         }
       }
+    }
+    return ({ feeds }: HeapFixture): HeapWork => ({
+      diagrams: () => () => {},
+      measures: () => () => {},
+      drags: dragsOf(feeds),
+      littleDrags: dragsOf({ nodes: [{ id: "a" }, { id: "b" }, { id: "c" }], edges: [{ from: "a", to: "b" }] })
     })
   }
 }

@@ -30,8 +30,8 @@ is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
 ### Faster
 
-- Reading and drawing take a fifth less time than in 4.0.0, writing a tenth, and a layout makes half the garbage: about
-  what 3.0.0 took. Every drawing is the same.
+- Reading and drawing take a fifth less time than in 4.0.0, writing a tenth, and a layout makes half the garbage. That is
+  a tenth more time than 3.0.0 took, and as much garbage. Every drawing is the same.
 
 ## 4.0.0 — 2026-12-30
 

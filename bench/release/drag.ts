@@ -20,15 +20,17 @@ const failedOf = (runs: ReadonlyArray<Ran>): string | undefined =>
   Option.getOrUndefined(Option.map(Array.findFirst(runs, (r) => r.code !== 0), (r) => `${r.cmd} exited ${r.code}`))
 
 /**
- * The heap rows of the 100-node run: the data a thousand drags keep, the kB a first hundred add (nearly all of it code
- * the engine compiles once, so it has no limit), and the rows no probe measures on the rewrite.
+ * The heap rows of the 100-node run, its drags on the heap fixture's own ten nodes: what four thousand drags keep once
+ * warm, in cells of data and in kB, the kB a first hundred add (nearly all of it code the engine compiles once, so it
+ * has no limit), and the rows no probe measures on the rewrite.
  */
 const heapRows = (B: any, M: any): Array<Row> => {
   const heap = (key: string) => first(M?.heap?.rows, (x) => x.key === key)
+  const kept = M?.heap?.kept
+  const kind = kindOf(B.heap.kinds?.drags)
   return [
-    judge("heap: a thousand drags, cells of data kept", M?.heap?.kept?.moreCells, "cells", B.heap.cells.drags, {
-      kind: kindOf(B.heap.kinds?.drags)
-    }),
+    judge("heap: four thousand drags, cells of data kept", kept?.moreCells, "cells", B.heap.kept.cells, { kind }),
+    judge("heap: four thousand drags, kB kept", kept?.moreKB, "kB", B.heap.kept.kB, { kind }),
     judge("heap: a hundred drags, kB held (first pass)", heap("drags")?.moreKB, "kB", undefined, {
       note: "compiled code, nearly all of it"
     }),

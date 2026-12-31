@@ -16,7 +16,7 @@
  *       `runSync` the actor's fiber never runs, so no render lands) and each move followed by every render landing
  *       (`awaitSettled`) before the next move and the drop, so the drag holds every render it keeps, the worst case,
  *       and what it drops is the same at any load; the drop kept. The same on three nodes, for between the readings
- *       of what a thousand drags keep. `diagrams` and `measures` are not this probe's (they run nothing and read
+ *       of what thousands of drags keep. `diagrams` and `measures` are not this probe's (they run nothing and read
  *       about 0).
  *
  * DRAG_NODES (default the fixture's 100) draws a chain of that many nodes, as the fixture is; DRAG_MODEL=nested

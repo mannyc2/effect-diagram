@@ -56,17 +56,22 @@ const place = (st: State, layer: ReadonlyArray<number>): void => {
 /** How hard a node pulls a neighbour: a line's own dummies hold it straight. */
 const pull = (n: number, u: number, o: number): number => (u >= n && o >= n ? 8 : u >= n || o >= n ? 2 : 1)
 
-/** One positioning pass over every rank, pulling each node toward its neighbours (mode 0 up, 1 down, 2 both). */
+/**
+ * One positioning pass over every rank, pulling each node toward its neighbours (mode 0 up, 1 down, 2 both). By index:
+ * iterators here are a sixth of what a layout of 20 nodes allocates in Node (bench: 0.91 MB with them, 0.75 without).
+ */
 const pass = (st: State, mode: number): number => {
   const { anchor, down, layers, n, pinU, up, want, weight, x } = st
   const sides = mode === 0 ? [up] : mode === 1 ? [down] : [up, down]
   let work = 0
   for (let step = 0; step < layers.length; step++) {
     const layer = layers[mode === 1 ? layers.length - 1 - step : step] ?? []
-    for (const u of layer) {
+    for (let j = 0; j < layer.length; j++) {
+      const u = v(layer, j)
       let sum = 0
       let all = 0
-      for (const { start, to } of sides) {
+      for (let side = 0; side < sides.length; side++) {
+        const { start, to } = sides[side] ?? up
         for (let i = start[u] ?? 0, end = start[u + 1] ?? 0; i < end; i++) {
           const o = to[i] ?? 0
           const w = pull(n, u, o)

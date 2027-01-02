@@ -138,9 +138,11 @@ describe("where a drop leaves the keys", () => {
         const named = (label: string) => Array.filter(parts, (p) => p.label === label)
         yield* s.board.select(Array.map([...named("Wake"), ...named("Eat")], (p) => p.part))
         for (const k of ["Space", "ArrowRight", "Enter"] as const) yield* s.key(k)
-        const { model, scene, selection } = yield* s.state
+        const { model, picked, scene, selection } = yield* s.state
         expect(Array.map(model.tasks ?? [], (t) => t.name)).toEqual(["Wash", "Wake", "Eat"])
         expect(Array.map(selection, (part) => labelIn(scene, part))).toEqual(["Wake", "Eat"])
+        // Left there by the drag, not picked: nothing is drawn faint for it.
+        expect(picked).toBe(false)
       }).pipe(Effect.provide(Testing.fixedText()))
     ))
 

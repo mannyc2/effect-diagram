@@ -90,6 +90,8 @@ export interface State<M> {
   readonly camera: Camera.Camera
   readonly interaction: Interaction
   readonly selection: ReadonlyArray<string>
+  /** Whether the selection was picked: what it isn't tied to is faint, till a drag of it ends that. */
+  readonly picked: boolean
   readonly problems: ReadonlyArray<Problem.Problem>
   readonly version: number
   readonly hlc: Hlc

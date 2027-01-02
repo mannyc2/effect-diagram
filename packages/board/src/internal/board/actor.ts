@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
 import * as TxRef from "effect/TxRef"
 import * as Hand from "../stage/hand.ts"
-import type { Size } from "./boardTypes.ts"
+import type { Size, State } from "./boardTypes.ts"
 
 /**
  * A character's drag as the board plays it (`move.ts`): a change of its state as its move (`Diagram.DragTarget.move`),
@@ -37,8 +37,8 @@ export interface Mover<M> {
  */
 export interface Press {
   readonly pointer: number
-  /** The selection before the press. */
-  readonly before: ReadonlyArray<string>
+  /** The selection before the press, and whether it was picked. */
+  readonly before: Pick<State<unknown>, "selection" | "picked">
 }
 
 /** A document's every form, each from the width it starts at: what a view given no width draws until it measures. */

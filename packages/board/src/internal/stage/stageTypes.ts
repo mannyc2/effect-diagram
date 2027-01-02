@@ -140,6 +140,8 @@ export interface Viewed<out M = unknown> {
   readonly interaction: Interaction<unknown>
   /** The parts ringed as chosen: a board's selection, or the part a stage's keys are on. */
   readonly selection: ReadonlyArray<string>
+  /** Whether what the selection isn't tied to is faint (`ViewAdapter.tied`): it is, unless this is false. */
+  readonly picked?: boolean | undefined
   /** The room it is drawn in, in CSS px; none until its view has measured one, and the view then draws `forms`. */
   readonly width: number | undefined
   readonly look?: Look.Look | undefined

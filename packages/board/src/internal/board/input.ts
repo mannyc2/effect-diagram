@@ -52,13 +52,14 @@ const moverFor = <M, E>(live: Live<M, E>, d: Dragging<M>) =>
   }))
 
 /**
- * A preview shown: the state's interaction, and on screen a change of state plays from the scene there, the part held
- * at the pointer throughout; a character's plays as its move (`move.ts`). The drag in hand owns the screen: a change
- * still playing as it begins ends there, its own playing on from the scene on screen to its first preview.
+ * A preview shown: the state's interaction, its selection a pick no more (`State.picked`), and on screen a change of
+ * state plays from the scene there, the part held at the pointer throughout; a character's plays as its move
+ * (`move.ts`). The drag in hand owns the screen: a change still playing as it begins ends there, its own playing on
+ * from the scene on screen to its first preview.
  */
 const show = <M, E>(live: Live<M, E>): Host<M>["show"] => (h, d, preview, before, saying) =>
   Effect.gen(function*() {
-    yield* set(live, { interaction: { _tag: "Dragging", part: h.part, preview } })
+    yield* set(live, { interaction: { _tag: "Dragging", part: h.part, preview }, picked: false })
     yield* saying
     const motion = Drag.transitions(yield* d.session.spec).branch
     const latest = Effect.map(Ref.get(d.now), (now) => now.shown.scene)
@@ -98,13 +99,13 @@ const only = (selection: ReadonlyArray<string>, part: string | undefined): boole
  */
 const press = <M, E>(live: Live<M, E>): Host<M>["press"] => (pointer, part, reached) =>
   Effect.gen(function*() {
-    const { selection: before } = yield* SubscriptionRef.get(live.ref)
+    const { picked, selection } = yield* SubscriptionRef.get(live.ref)
     yield* Ref.update(live.actor, (a) => ({
       ...a,
-      press: { pointer, before },
+      press: { pointer, before: { selection, picked } },
       cost: { ...a.cost, reached: reached ?? a.cost.reached }
     }))
-    const takes = reached !== undefined || (live.options.pin === true && !only(before, part))
+    const takes = reached !== undefined || (live.options.pin === true && !only(selection, part))
     yield* set(live, { selection: part !== undefined && takes ? [part] : [] }, true)
   })
 
@@ -122,11 +123,12 @@ const unpress = <M, E>(live: Live<M, E>): Host<M>["unpress"] => (pointer, how) =
       (a) => a.press?.pointer === pointer ? [a.press, { ...a, press: undefined }] : [undefined, a]
     )
     if (press === undefined) return
-    if (how === "goes") return yield* set(live, { selection: press.before }, true)
+    const { before } = press
+    if (how === "goes") return yield* set(live, before, true)
     const { selection } = yield* SubscriptionRef.get(live.ref)
-    const again = how === "lifts" && live.options.pin === true && only(press.before, selection[0])
+    const again = how === "lifts" && live.options.pin === true && before.picked && only(before.selection, selection[0])
     if (again) yield* set(live, { selection: [] }, true)
-    yield* saySelection(live, press.before)
+    yield* saySelection(live, before)
   })
 
 /** The board as the hand works it. */
@@ -175,7 +177,8 @@ export const hostOf = <M, E>(live: Live<M, E>): Host<M> => ({
       : Effect.flatMap(SubscriptionRef.get(live.ref), ({ selection }) =>
         set(live, {
           interaction: IDLE,
-          selection: Array.dedupe(Array.map(selection, (part) => (part === left.was ? left.part : part)))
+          selection: Array.dedupe(Array.map(selection, (part) => (part === left.was ? left.part : part))),
+          picked: false
         }, true)),
   land: drop(live),
   back: back(live)

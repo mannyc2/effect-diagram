@@ -32,7 +32,7 @@ import * as TxRef from "effect/TxRef"
 import * as Hand from "../stage/hand.ts"
 import { hoveredPart, isDragging, isHover, isInteraction, matchInteraction } from "../stage/stageTypes.ts"
 import type * as A11y from "./a11y.ts"
-import { type Acting, amend, drew, restatus } from "./actor.ts"
+import { type Acting, amend, drew, type Press, restatus } from "./actor.ts"
 import type {
   AcceptResult,
   Author,
@@ -331,7 +331,7 @@ export const say = <M, E>(live: Live<M, E>, words: string, key: string): Effect.
   words === "" ? Effect.void : live.voice.announce(words, { key })
 
 /**
- * What a change of the selection says once it is published, as the board's view said it till M2: the part now selected
+ * What a change of the selection says once it is published, as the board's view said it till M2: the part now picked
  * (pinned where presses pin, and how Space takes it where it moves), or a pin let go. A change that begins or ends a
  * drag says nothing of the selection: the drag says its own words. Whether the part moves asks the page's drags, which
  * may throw: the words go unsaid and the defect is logged, the state published all the same.
@@ -339,11 +339,13 @@ export const say = <M, E>(live: Live<M, E>, words: string, key: string): Effect.
 const told = <M, E>(live: Live<M, E>, before: State<M>, now: State<M>): Effect.Effect<void> => {
   const [was, part] = [before.selection[0], now.selection[0]]
   const pin = live.options.pin === true
-  if (part === was || isDragging(before.interaction) || isDragging(now.interaction)) {
-    return Effect.void
-  }
+  if (
+    (part === was && before.picked === now.picked) || isDragging(before.interaction) || isDragging(now.interaction)
+  ) return Effect.void
   if (part === undefined) {
-    return pin && was !== undefined ? say(live, unpinned(labelOf(before.scene, was)), "selection") : Effect.void
+    return pin && was !== undefined && before.picked
+      ? say(live, unpinned(labelOf(before.scene, was)), "selection")
+      : Effect.void
   }
   return Effect.catchDefect(
     Effect.suspend(() =>
@@ -354,7 +356,7 @@ const told = <M, E>(live: Live<M, E>, before: State<M>, now: State<M>): Effect.E
 }
 
 /** What the state holds of the view's own, beside the document, its drawing and the camera. */
-type Viewing<M> = Pick<State<M>, "selection" | "interaction">
+type Viewing<M> = Pick<State<M>, "selection" | "picked" | "interaction">
 
 /**
  * The state as a view reads it: the document and its drawing as committed, and the camera, over the view's own (`s`'s
@@ -369,6 +371,7 @@ const project = <M>(
 ): State<M> => {
   const present = s.scene === drawn.scene ? undefined : presentParts(drawn.scene)
   const kept = (part: string) => present === undefined || present.has(part)
+  const selection = present === undefined ? s.selection : Array.filter(s.selection, kept)
   const i = s.interaction
   const gone = (isDragging(i) && held === undefined && !ending) || (isHover(i) && !kept(i.part))
   return {
@@ -383,7 +386,8 @@ const project = <M>(
     problems: drawn.problems,
     width: drawn.width,
     camera,
-    selection: present === undefined ? s.selection : Array.filter(s.selection, kept),
+    selection,
+    picked: s.picked && selection.length > 0,
     interaction: gone ? IDLE : i
   }
 }
@@ -401,7 +405,7 @@ const sameParts = /*#__PURE__*/ Array.makeEquivalence<string>((a, b) => a === b)
 const same = <M>(a: State<M>, b: State<M>): boolean =>
   a.model === b.model && a.look === b.look && a.version === b.version && a.hlc === b.hlc &&
   a.canUndo === b.canUndo && a.canRedo === b.canRedo && a.scene === b.scene && a.problems === b.problems &&
-  a.width === b.width && a.camera === b.camera && sameParts(a.selection, b.selection) &&
+  a.width === b.width && a.camera === b.camera && sameParts(a.selection, b.selection) && a.picked === b.picked &&
   sameInteraction(a.interaction, b.interaction)
 
 /** The messages the mailbox holds before an input waits for room. */
@@ -513,8 +517,8 @@ const underMouse = <M>(
 }
 
 /**
- * What a write of the state asks: `next`'s changes to the view's own, a press's own (`quiet`), the camera moved to
- * `camera`, and the hover read again under the mouse (`rehover`).
+ * What a write of the state asks: `next`'s changes to the view's own (a selection it sets is a pick, unless it says
+ * not), a press's own (`quiet`), the camera moved to `camera`, and the hover read again under the mouse (`rehover`).
  */
 interface Ask<M> {
   readonly next?: Partial<Viewing<M>> | undefined
@@ -542,7 +546,7 @@ const write = <M, E>(live: Live<M, E>, ask: Ask<M>) =>
         yield* moved
         const base = yield* baseOf(live)
         const hand = yield* Ref.get(live.hand)
-        const asked = next === undefined ? s : { ...s, ...next }
+        const asked = next === undefined ? s : { ...s, ...(next.selection && { picked: true }), ...next }
         const projected = project(base, yield* SubscriptionRef.get(live.camera), hand, asked)
         const now = ask.rehover === true
           ? { ...projected, interaction: underMouse(hand, projected) }
@@ -595,8 +599,8 @@ export const rehover = <M, E>(live: Live<M, E>, camera?: Camera.Camera): Effect.
   })
 
 /** Says a press's change of the selection as the press lands (`input.ts`): from `before`, the selection before it. */
-export const saySelection = <M, E>(live: Live<M, E>, before: ReadonlyArray<string>): Effect.Effect<void> =>
-  Effect.flatMap(SubscriptionRef.get(live.ref), (now) => told(live, { ...now, selection: before }, now))
+export const saySelection = <M, E>(live: Live<M, E>, before: Press["before"]): Effect.Effect<void> =>
+  Effect.flatMap(SubscriptionRef.get(live.ref), (now) => told(live, { ...now, ...before }, now))
 
 export const emit = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
   Effect.andThen(

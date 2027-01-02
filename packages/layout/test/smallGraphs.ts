@@ -78,10 +78,21 @@ export const points = (graph: Layout.Graph, placed: Layout.Placed, id: string): 
 export const stops = (graph: Layout.Graph, placed: Layout.Placed, id: string): ReadonlyArray<Pair> =>
   Array.filter(points(graph, placed, id), (_, i) => i % 3 === 0)
 
-/** Points all along a line as it is drawn, eight to a cubic. */
-export const drawn = (graph: Layout.Graph, placed: Layout.Placed, id: string): ReadonlyArray<Pair> =>
+/** Where a line that runs along x and y turns, however widely its corners are rounded. */
+export const corners = (graph: Layout.Graph, placed: Layout.Placed, id: string): ReadonlyArray<Pair> => {
+  const way = points(graph, placed, id)
+  return Array.flatMap(Array.chunksOf(Array.drop(way, 1), 3), ([a, b, to], k): ReadonlyArray<Pair> => {
+    const from = way[3 * k]
+    if (from === undefined || a === undefined || b === undefined || to === undefined) return []
+    if (from[1] === a[1] && b[0] === to[0]) return [[to[0], from[1]]]
+    return from[0] === a[0] && b[1] === to[1] ? [[from[0], to[1]]] : []
+  })
+}
+
+/** Points all along a line as it is drawn, so many to a cubic. */
+export const drawn = (graph: Layout.Graph, placed: Layout.Placed, id: string, per = 8): ReadonlyArray<Pair> =>
   Array.map(
-    Array.chunksOf(Geometry.flatten(Array.flatten(points(graph, placed, id)), 8), 2),
+    Array.chunksOf(Geometry.flatten(Array.flatten(points(graph, placed, id)), per), 2),
     ([x, y = NaN]): Pair => [x, y]
   )
 

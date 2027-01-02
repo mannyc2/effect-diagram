@@ -101,7 +101,7 @@ const grow = (s: S.Sheet, kids: Kids, category: Cause, up: boolean) => {
 }
 
 const fish = (model: Ishikawa, attempt: Diagram.DrawAttempt, kids: Kids) => {
-  const s = S.sheet("ishikawa", model, attempt, { collections, compact: true })
+  const s = S.sheet("ishikawa", model, attempt, { collections, compact: true, takes: ["spacing", "routes"] })
   const { stroke } = s.m
   const line = { stroke: "edge", strokeWidth: stroke.edge }
   const head = s.words(model.effect, "body", { weight: 600, width: 200 })

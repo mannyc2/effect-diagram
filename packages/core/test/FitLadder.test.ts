@@ -132,6 +132,14 @@ describe("the attempts", () => {
       expect(Array.map(asked, (a) => a.settings.direction)).toEqual(["TB", "TB"])
     }))
 
+  it.effect("are the drawing as written once, where none of the type's forms is drawn tighter", () =>
+    Effect.gen(function*() {
+      const { asked, draw } = asking(widths)
+      const drawn = yield* Fit.run(draw, loose, {}, { forms: ["as-written"] }, { width: 1 })
+      expect(tried(drawn)).toEqual(["as-written"])
+      expect(Array.map(asked, (a) => a.settings.spacing)).toEqual([undefined])
+    }))
+
   const spaced: ReadonlyArray<readonly [string, Layout.Settings["spacing"], Layout.Settings["spacing"]]> = [
     ["is 16 between parts and 24 between ranks where the form says none", undefined, { node: 16, rank: 24 }],
     ["is the same where the form is wider spaced", { node: 40, rank: 50 }, { node: 16, rank: 24 }],

@@ -56,6 +56,9 @@ export interface ArrowOptions extends Pen.Options {
   readonly radius?: number
 }
 
+/** The settings that place a graph, which a type that places its parts itself may have no use for. */
+const SETTINGS = ["spacing", "routes", "edgeLabels"] as const
+
 /** What a type says of itself: the rules it honours besides `Nudge` (or why none), its parts, what else a rule may name. */
 interface Own {
   readonly honors?: ReadonlyArray<Layout.Tag> | string | undefined
@@ -63,6 +66,8 @@ interface Own {
   readonly names?: ReadonlyArray<string> | undefined
   /** The engines a model may name, a type with more than one drawing, this one first. */
   readonly engines?: ReadonlyArray<string> | undefined
+  /** The settings of the layout it takes in one of its forms: another of `SETTINGS` it is given is said to do nothing. */
+  readonly takes?: ReadonlyArray<typeof SETTINGS[number]> | undefined
   /** Half the margin at a wide size. */
   readonly compact?: boolean | undefined
 }
@@ -119,12 +124,13 @@ const UNSIZED: Sides = { least: 0 }
 const answered = (
   type: string,
   model: unknown,
-  { engine, rules: given = [] }: Layout.Settings,
+  settings: Layout.Settings,
   own: Own,
   em: number
 ) => {
+  const { engine, rules: given = [] } = settings
   const rules = Layout.asked(given)
-  const { engines = [], honors = [], names = [] } = own
+  const { engines = [], honors = [], names = [], takes = [] } = own
   const parts = Array.flatMap(
     own.collections,
     (c) => Array.map(Part.keyed(model, c), ([id, e]) => [c.key, id, e, Part.key({ collection: c.key, id })] as const)
@@ -137,6 +143,12 @@ const answered = (
   if (engine !== undefined && !engines.includes(engine)) {
     const message = `a ${type} has its own layout, not ${engine}`
     problems.push(Problem.removable("unknown-engine", "/layout/engine", message))
+  }
+  for (const key of SETTINGS) {
+    if (settings[key] === undefined || takes.includes(key)) continue
+    problems.push(
+      Problem.removable("unhonored", `/layout/${key}`, `a ${type} places its parts itself: ${key} does nothing`)
+    )
   }
   const honored: ReadonlyArray<Layout.Tag> = Predicate.isString(honors) ? [] : ["Nudge", ...honors]
   // One word on a rule not kept; a name of it that is no part here (`misnamed`) is said beside that, not for it.

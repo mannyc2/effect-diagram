@@ -167,6 +167,7 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
   const s = S.sheet("sequence", model, attempt, {
     honors: ["Order", "Size", "Gap"],
     engines: ["lanes", "list"],
+    takes: ["spacing", "routes", "edgeLabels"],
     collections
   })
   unasked(s, attempt.settings)

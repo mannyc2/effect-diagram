@@ -26,7 +26,12 @@ import {
 
 /** What the list is drawn on: the sheet and its pen, what participants are called, and how far down it has come. */
 const pageOf = (model: Sequence, attempt: Diagram.DrawAttempt) => {
-  const s = S.sheet("sequence", model, attempt, { honors: "it is a list", engines: ["list", "lanes"], collections })
+  const s = S.sheet("sequence", model, attempt, {
+    honors: "it is a list",
+    engines: ["list", "lanes"],
+    takes: ["spacing", "routes", "edgeLabels"],
+    collections
+  })
   const people = peopleOf(s, model)
   const { numbers, roots } = stepsOf(s, model, people)
   const p = pen(s, attempt.look, numbers)

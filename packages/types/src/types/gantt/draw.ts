@@ -318,7 +318,7 @@ const drawTicks = ({ axis, model, room, s, stacked, start }: Chart, bottom: numb
 }
 
 export const drawing: Diagram.Drawing<Gantt> = (model, attempt) => {
-  const s = S.sheet("gantt", model, attempt, { honors: ["Order", "Size", "Gap"], collections })
+  const s = S.sheet("gantt", model, attempt, { honors: ["Order", "Size", "Gap"], takes: ["spacing"], collections })
   const { g } = s
   const { direction, rules = [], spacing } = attempt.settings
   const chart = chartOf(s, model, direction)

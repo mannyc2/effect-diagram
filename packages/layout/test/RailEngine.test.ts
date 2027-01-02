@@ -197,20 +197,28 @@ describe("the cards of a rail", () => {
       expect(card("g")).toEqual([0, 40, 80, 80])
     }))
 
-  it.effect("stand inside one another by their padding, from the top, the left and the bottom", () =>
+  it.effect("stand inside one another by their padding", () =>
     Effect.gen(function*() {
       const { at, card } = yield* cards(page("a b c", "a>b b>c", {
         inside: { b: "in", c: "out" },
         groups: [{ id: "out", padding: 10 }, { id: "in", padding: 15, parent: "out" }]
       }))
       // The outer card from 40; the inner from 50, b from 65 to 85, its end at 100; c from 120 to 140, the end at 150.
+      // Across, b from 25 to 85, the inner card from 10 to 100 and the outer from 0 to 110.
       expect(at).toEqual({ a: [30, 10], b: [55, 75], c: [40, 130] })
-      expect([card("out"), card("in")]).toEqual([[0, 40, expect.any(globalThis.Number), 110], [
-        10,
-        50,
-        expect.any(globalThis.Number),
-        50
-      ]])
+      expect([card("out"), card("in")]).toEqual([[0, 40, 110, 110], [10, 50, 90, 50]])
+    }))
+
+  it.effect("reach round a card inside whose caption is wider than its stops", () =>
+    Effect.gen(function*() {
+      const { card } = yield* cards(page("a b", "a>b", {
+        inside: { a: "in", b: "out" },
+        groups: [{ id: "out", padding: 10 }, { id: "in", padding: 10, parent: "out", label: label(200) }]
+      }))
+      const [left = NaN, , width = NaN] = card("in")
+      expect(left).toBe(10)
+      expect(width).toBeGreaterThanOrEqual(10 + 200 + 10)
+      expect(card("out")[2]).toBe(10 + width + 10)
     }))
 })
 

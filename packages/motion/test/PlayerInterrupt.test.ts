@@ -206,6 +206,41 @@ describe("A player cut into", () => {
       )
     }))
 
+  it.effect("moves what an animation holds on to its place in the next scene", () =>
+    Effect.gen(function*() {
+      const inGroup = (id: string, x: number): Scene.Mark => ({
+        _tag: "Rect",
+        id,
+        role: "node",
+        x,
+        y: 0,
+        width: 10,
+        height: 10,
+        group: "g"
+      })
+      const plain = Scene.overlay(Scene.empty(200, 40), [box, line])
+      const grouped = {
+        ...Scene.overlay(Scene.empty(200, 40), [inGroup("b", 0), inGroup("c", 100)]),
+        groups: [{ id: "g" }]
+      }
+      const next = (scene: Scene.Scene) => Motion.show(scene, { transition: linear })
+      // Held 20 to the right and at 0.4, it is half way home after half of the 100 ms.
+      const first = move({ pose: { x: 20 }, opacity: 0.4 })
+      expect(yield* cut("b", [first, next(plain)], 200)).toEqual(
+        [[20, 10, 0.4], [20, 10, 0.4], [10, 10, 0.7], [0, 10, 1]]
+      )
+      // Twice as large about its middle, 5: from -5 to 15.
+      const larger = move({ pose: { scale: 2 } })
+      expect(yield* cut("b", [larger, next(plain)], 200)).toEqual(
+        [[-5, 20, 1], [-5, 20, 1], [-2.5, 15, 1], [0, 10, 1]]
+      )
+      // A group's marks too, though the next scene has that group.
+      const all = Motion.seq([next(grouped), Motion.animate("g", [{ pose: { x: 20 }, opacity: 0.4 }], linear)])
+      expect(yield* cut("c", [all, next(grouped)], 300)).toEqual(
+        [[120, 10, 0.4], [120, 10, 0.4], [110, 10, 0.7], [100, 10, 1]]
+      )
+    }))
+
   it.effect("lets go of what it left as another scene is shown", () =>
     Effect.gen(function*() {
       const next = Motion.show(Scene.overlay(Scene.empty(200, 40), [box, line]), { transition: { duration: 100 } })

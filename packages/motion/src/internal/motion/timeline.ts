@@ -53,6 +53,7 @@ import {
 import {
   byTurn,
   countWhile,
+  laidAll,
   middleOf,
   type Named,
   namedIn,
@@ -720,7 +721,7 @@ const score = (steps: ReadonlyArray<Motion.Step>, options: Inside, fade: number 
     at: (time: number): Scene.Scene => {
       const inTime = [...under.anims, ...Array.filter(before, isAct("Anim"))].sort(byStart)
       const { scene, wraps } = movedBy(under.seen, under.anims, statesAt(inTime, time))
-      return wrapAll(scene, [...wraps, ...under.wraps])
+      return laidAll(scene, [...wraps, ...under.wraps])
     }
   }
   const byId = showsOf(plan.spots, frame, fade, left)

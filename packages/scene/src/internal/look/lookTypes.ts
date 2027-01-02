@@ -65,7 +65,7 @@ const LookFont: Schema.Codec<Text.Font> = _LookFont
 
 const _Metrics = /*#__PURE__*/ (() =>
   Schema.Struct({
-    /** The face, with its file: the default is a Geist subset (11.6 KB woff2) named "Geist ED". */
+    /** The face, with its file: the default is a Geist subset (19.9 KB woff2) named "Geist ED". */
     font: LookFont,
     /** The monospaced face, for code and figures that line up. */
     mono: LookFont,

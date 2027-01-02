@@ -25,7 +25,7 @@ nodes/zh Rect 40 279 48 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/zh_en Rect 64 319 73 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/en Rect 40 367 68 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/en_en Rect 64 407 68 32 r12 fill=surface stroke=border strokeWidth=1
-nodes/fr Rect 40 455 74 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/fr Rect 40 455 73 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/fr_en Rect 64 495 66 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/ru Rect 40 543 77 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/ru_en Rect 64 583 72 32 r12 fill=surface stroke=border strokeWidth=1
@@ -38,7 +38,7 @@ nodes/zh#label Text 64 300 middle "中文" widths=28 font=14/400 "Geist ED" fill
 nodes/zh_en#label Text 100.5 340 middle "Chinese" widths=52.5 font=14/400 "Geist ED" fill=text
 nodes/en#label Text 74 388 middle "English" widths=47.5 font=14/400 "Geist ED" fill=text
 nodes/en_en#label Text 98 428 middle "English" widths=47.5 font=14/400 "Geist ED" fill=text
-nodes/fr#label Text 77 476 middle "français" widths=53.2 font=14/400 "Geist ED" fill=text
+nodes/fr#label Text 76.5 476 middle "français" widths=52.7 font=14/400 "Geist ED" fill=text
 nodes/fr_en#label Text 97 516 middle "French" widths=45.3 font=14/400 "Geist ED" fill=text
 nodes/ru#label Text 78.5 564 middle "русский" widths=56.9 font=14/400 "Geist ED" fill=text
 nodes/ru_en#label Text 100 604 middle "Russian" widths=51.3 font=14/400 "Geist ED" fill=text

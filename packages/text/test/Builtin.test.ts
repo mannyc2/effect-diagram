@@ -3,6 +3,7 @@ import { geist } from "@effect-diagram/text/fonts/geist"
 import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as String from "effect/String"
 
 /** At size 1000 a px is a unit of the face. */
@@ -18,7 +19,13 @@ describe("the default face's widths", () => {
     ["Hello, diagram", 6623, 6783, 6939],
     ["WAVE 0123", 5412, 5532, 5649],
     ["→∞", 1627, 1630, 1633],
-    ["…", 571, 613, 654]
+    ["…", 571, 613, 654],
+    ["Größe, möchte", 6781, 6950, 7117],
+    ["façade à l'île", 5767, 5927, 6082],
+    ["Dvořák, Łódź", 6059, 6205, 6350],
+    ["Iğdır, Țară", 4566, 4696, 4823],
+    ["STRAẞE, § 5", 5703, 5818, 5930],
+    ["12 m², 20 °C, 5 €", 7622, 7730, 7832]
   ]
   for (const [text, regular, medium, semibold] of read) {
     it(`of "${text}" are the font file's at 400, 500 and 600`, () => {
@@ -26,15 +33,25 @@ describe("the default face's widths", () => {
     })
   }
 
-  // Every character the face holds, in the order of its code points: the sum of their advances in the font files.
+  // Its ASCII, quotes and signs, in the order of their code points: the sum of their advances in the font files.
   const all = `${
     Array.join(Array.map(Array.range(0x20, 0x7e), (c) => globalThis.String.fromCharCode(c)), "")
   }\u00a0·–—’“”…«»×→∞`
   for (const [weight, sum] of [[400, 57_428], [500, 58_818], [600, 60_176]] as const) {
-    it(`of all its characters add up to the font file's at ${weight}`, () => {
+    it(`of its ASCII, quotes and signs add up to the font file's at ${weight}`, () => {
       expect(width(all, weight)).toBe(sum)
     })
   }
+
+  it("are its own for the letters of the languages written in Latin script", () => {
+    // German, French, Spanish, Portuguese, Nordic, Polish, Czech, Hungarian, Turkish, Romanian, Baltic.
+    const letters = "ÄÖÜäöüßàâçéèêëîïôœùûñ¿¡ãõåæøðþąćęłńśźżčďěňřšťůžőűğıİşșțăāēģīķļņūėįų"
+    const lacking = Array.filter(
+      Array.fromIterable(letters),
+      (c) => !Option.exists(String.codePointAt(c, 0), (cp) => Text.builtin.has?.(cp) === true)
+    )
+    expect(lacking).toEqual([])
+  })
 
   it("are those of the nearest of the three weights", () => {
     const at = Array.map([100, 450, 451, 550, 551, 900], (w) => Text.builtin.advance(0x57, w))

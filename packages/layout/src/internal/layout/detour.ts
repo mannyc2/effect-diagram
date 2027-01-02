@@ -697,10 +697,8 @@ export const fixEnd = (k: DetourCtx, out: DetourOut, i: number, id: string, atEn
   const n = route.length
   const px = P.v(route, atEnd ? n - 2 : 0)
   const py = P.v(route, atEnd ? n - 1 : 1)
-  const dx = Math.abs(px - box[0])
-  const dy = Math.abs(py - box[1])
-  const within = dx < box[2] / 2 - 0.5 && dy < box[3] / 2 - 0.5
-  const onBorder = Math.abs(dx - box[2] / 2) < 0.75 || Math.abs(dy - box[3] / 2) < 0.75
-  if (within) out.routes[i] = snapInside(route, box, atEnd)
-  else if (!onBorder) out.routes[i] = extendToBorder(route, box, atEnd, px, py)
+  // How far outside the box the end is; less than nothing inside it.
+  const off = Math.max(Math.abs(px - box[0]) - box[2] / 2, Math.abs(py - box[1]) - box[3] / 2)
+  if (off < -0.5) out.routes[i] = snapInside(route, box, atEnd)
+  else if (off >= 0.75) out.routes[i] = extendToBorder(route, box, atEnd, px, py)
 }

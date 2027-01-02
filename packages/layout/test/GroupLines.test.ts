@@ -258,6 +258,23 @@ describe("a line whose end is a group", () => {
       ])
     }))
 
+  it.effect("is carried on where it stops short in line with one of its sides", () =>
+    Effect.gen(function*() {
+      // 50 px over g, by its left side and its right; then 30 px left of it, by its top and its foot.
+      const cases: ReadonlyArray<readonly [x: number, y: number, side: ReadonlyArray<number>]> = [
+        [154, 50, [200, 100]],
+        [246, 50, [200, 100]],
+        [124, 100, [154, 131]],
+        [124, 162, [154, 131]]
+      ]
+      for (const [x, y, side] of cases) {
+        const forth = yield* ended(to, "sg", [200, 30, 200, 40, x, y, x, y])
+        expect([forth[3], forth.at(-1)]).toEqual([[x, y], side])
+        const back = yield* ended(from, "gs", [x, y, x, y, 200, 40, 200, 30])
+        expect([back[0], back[3]]).toEqual([side, [x, y]])
+      }
+    }))
+
   it.effect("goes straight to the middle of the side it comes to when it ends inside, from its last curve on", () =>
     Effect.gen(function*() {
       // From 170, 55 to 200, 100, in thirds.
